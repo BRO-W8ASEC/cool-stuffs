@@ -1,0 +1,4626 @@
+// ============================================================
+// STICKMAN SWING — the whole game lives in this one file.
+//
+//   1. SETTINGS      numbers you can tweak to change how the game feels
+//   2. LEVELS        where the anchors, trampolines and finish line are
+//   3. PHYSICS       the rules of movement (no drawing in here)
+//   4. SCENE         three.js camera, lights and sky
+//   5. MODELS        islands, anchors, trampolines, the stickman
+//   6. EFFECTS       particles, sound effects and music
+//   7. INPUT         keyboard, mouse and touch
+//   8. GAME LOOP     ties everything together
+// ============================================================
+import * as THREE from '/vendor/three/three.module.js';
+
+/*<PHYSICS>*/
+// ============================================================
+// 1. SETTINGS
+// ============================================================
+const SETTINGS = {
+  gravity: 38,          // how hard the stickman is pulled down
+  hookRange: 13,        // how far away an anchor can be grabbed
+  reelFraction: 0.68,   // a fresh rope reels in until it is this fraction of its length
+  reelSpeed: 14,        // how fast the rope reels in (units per second)
+  ropeMin: 4,           // the rope never gets shorter than this...
+  ropeMax: 8,           // ...or longer than this once it has reeled in
+  catchKeep: 0.92,      // share of your speed that survives when the rope snaps tight
+  releaseBoost: 1.05,   // small speed bonus for letting go
+  rehookDelay: 0.7,     // seconds before the anchor you just left can be grabbed again
+  maxSpeed: 44,         // top speed
+  pumpAccel: 16,        // push from A/D while swinging
+  airAccel: 9,          // push from A/D while flying
+  runSpeed: 7,          // A/D speed on the ground
+  padBounce: 27,        // upward speed from a trampoline
+  landBounce: 0.35,     // how bouncy the ground is (0 = no bounce, 1 = full bounce)
+};
+
+// Hardcore mode: after the first hook, this lava wall advances at a steady
+// speed. It starts just beyond the left edge of the opening camera view.
+const HARDCORE = { lavaSpeed: 31.0, startBehind: 22, touchRadius: 0.55, coinMultiplier: 1.5 };
+
+// Archers give a visible warning while drawing, then fire a straight arrow.
+// Individual levels can override the range, timing and speed for each archer.
+const SLOW_ZONE_RULES = { scale: 0.45 };
+const COIN_CACHE_RULES = { value: 25, radius: 2.2 };
+
+const ARCHER_RULES = {
+  drawTime: 0.8,
+  range: 29,
+  interval: 3.4,
+  reloadMultiplier: 0.65, // every archer reloads 35% faster than its level's base timing
+  aimLead: 0.85,         // aim most of the way towards where a moving player is heading
+  delay: 1.5,
+  arrowSpeed: 22,
+  arrowLife: 4.5,
+  arrowGravity: 3,
+  hitRadius: 0.85,
+  muzzleHeight: 1.35,
+};
+
+// Coins are deliberately scarce: a normal gold run pays 20, while Hardcore
+// pays 50% more. Premium items are long-term goals earned by replaying levels.
+const COIN_REWARDS = { finish: 5, silver: 12, gold: 20 };
+const FLIGHT_POTION = { price: 750, duration: 6, cacheChance: 0.12 };
+const SKINS = [
+  { id: 'classic', name: 'Classic', price: 0, color: 0x2a2d45, scarf: 0xff3b30, rarity: 'common', desc: 'The original look' },
+  { id: 'cherry', name: 'Cherry', price: 50, color: 0xe84393, scarf: 0xffe14d, rarity: 'common', desc: 'Bright pink and bold' },
+  { id: 'ocean', name: 'Ocean', price: 80, color: 0x168de2, scarf: 0x63ff8f, rarity: 'common', desc: 'Cool as a sea breeze' },
+  { id: 'gold', name: 'Golden', price: 120, color: 0xf5b700, scarf: 0xffffff, rarity: 'rare', desc: 'For speedy swingers' },
+  { id: 'ninja', name: 'Shadow Ninja', price: 200, color: 0x25213d, scarf: 0xe84393, accessory: 'visor', rarity: 'rare', desc: 'A mysterious neon visor' },
+  { id: 'magma', name: 'Magma', price: 300, color: 0xa92d25, scarf: 0xffb21f, accessory: 'horns', glow: 0x5a1008, trail: [0xff5a36, 0xffc21a], rarity: 'epic', desc: 'Horns and a fiery trail' },
+  { id: 'neon', name: 'Neon Rider', price: 450, color: 0x17365e, scarf: 0x36ffe1, accessory: 'visor', glow: 0x063d50, trail: [0x36ffe1, 0xff4fd8], rarity: 'epic', desc: 'Glows with electric speed' },
+  { id: 'royal', name: 'Royal', price: 650, color: 0x663399, scarf: 0xffd21f, accessory: 'crown', trail: [0xffd21f, 0xffffff], rarity: 'epic', desc: 'A crown fit for a champion' },
+  { id: 'galaxy', name: 'Galaxy', price: 900, color: 0x35245f, scarf: 0x8f7bff, accessory: 'halo', glow: 0x251b68, trail: [0x8f7bff, 0x36ffe1, 0xffffff], rarity: 'legendary', desc: 'A halo and a stardust trail' },
+  { id: 'diamond', name: 'Diamond', price: 1200, color: 0x8eeeff, scarf: 0xffffff, accessory: 'gem', glow: 0x267a99, trail: [0xffffff, 0x8eeeff, 0xffe14d], rarity: 'legendary', desc: 'The ultimate sparkling flex' },
+  { id: 'frost', name: 'Frost Spirit', price: 550, color: 0x75dfff, scarf: 0xffffff, accessory: 'crystal', glow: 0x164f78, trail: [0xffffff, 0x75dfff, 0x8f7bff], rarity: 'epic', isNew: true, desc: 'Ice crystals and a freezing trail' },
+  { id: 'void', name: 'Voidwalker', price: 1000, color: 0x171329, scarf: 0xc368ff, accessory: 'halo', glow: 0x3d1464, trail: [0xc368ff, 0x5b2cff, 0x36ffe1], rarity: 'legendary', isNew: true, desc: 'A dark halo and dimensional energy' },
+  { id: 'prism', name: 'Prism Legend', price: 1500, color: 0xff4fd8, scarf: 0xffffff, accessory: 'gem', glow: 0x4a147a, trail: [0xff4fd8, 0xffe14d, 0x36ffe1, 0x8f7bff], rarity: 'legendary', isNew: true, desc: 'Animated rainbow armor and four-color trail' },
+];
+const HATS = [
+  { id: 'none', name: 'No Hat', price: 0, rarity: 'common', desc: 'Keep your head bare' },
+  { id: 'cap', name: 'Red Cap', price: 40, rarity: 'common', desc: 'A classic swinging cap' },
+  { id: 'beanie', name: 'Cozy Beanie', price: 75, rarity: 'common', desc: 'Warm, with a pom-pom' },
+  { id: 'party', name: 'Party Hat', price: 110, rarity: 'rare', desc: 'Every swing is a party' },
+  { id: 'cowboy', name: 'Cowboy Hat', price: 170, rarity: 'rare', desc: 'Yeehaw! Ride the rope' },
+  { id: 'top', name: 'Top Hat', price: 250, rarity: 'epic', desc: 'A very fancy swinger' },
+  { id: 'propeller', name: 'Propeller Hat', price: 400, rarity: 'legendary', desc: 'It really spins!' },
+  { id: 'wizard', name: 'Wizard Hat', price: 280, rarity: 'epic', isNew: true, desc: 'A starry hat for magical swings' },
+  { id: 'viking', name: 'Viking Helmet', price: 380, rarity: 'epic', isNew: true, desc: 'Golden horns and battle-ready steel' },
+  { id: 'spacehat', name: 'Space Helmet', price: 550, rarity: 'legendary', isNew: true, desc: 'A glass dome for sky explorers' },
+];
+const SHIRTS = [
+  { id: 'none', name: 'No Shirt', price: 0, rarity: 'common', desc: 'Show off your skin' },
+  { id: 'tee', name: 'Red Tee', price: 35, rarity: 'common', desc: 'Simple and sporty' },
+  { id: 'hoodie', name: 'Blue Hoodie', price: 90, rarity: 'common', desc: 'A cozy hood and pocket' },
+  { id: 'stripes', name: 'Striped Shirt', price: 140, rarity: 'rare', desc: 'Bold blue and white' },
+  { id: 'star', name: 'Star Shirt', price: 200, rarity: 'rare', desc: 'A superstar on the course' },
+  { id: 'tux', name: 'Tuxedo', price: 300, rarity: 'epic', desc: 'Swing in formal style' },
+  { id: 'hero', name: 'Hero Suit', price: 500, rarity: 'legendary', desc: 'For a true sky hero' },
+  { id: 'cape', name: 'Royal Cape', price: 320, rarity: 'epic', isNew: true, desc: 'A flowing cape with a golden clasp' },
+  { id: 'armor', name: 'Dragon Armor', price: 600, rarity: 'legendary', isNew: true, desc: 'Spiked shoulders and a dragon emblem' },
+  { id: 'space', name: 'Astro Suit', price: 700, rarity: 'legendary', isNew: true, desc: 'A control panel and oxygen backpack' },
+];
+const DANCES = [
+  { id: 'cheer', name: 'Cheer', price: 0, rarity: 'common', desc: 'Jump for joy!' },
+  { id: 'robot', name: 'Robot', price: 60, rarity: 'common', desc: 'Beep boop. You win.' },
+  { id: 'disco', name: 'Disco', price: 90, rarity: 'common', desc: 'Groove at the finish' },
+  { id: 'backflip', name: 'Backflip', price: 130, rarity: 'rare', desc: 'Flip out with style' },
+  { id: 'worm', name: 'The Worm', price: 220, rarity: 'rare', desc: 'Wiggle across the finish' },
+  { id: 'moonwalk', name: 'Moonwalk', price: 400, rarity: 'epic', desc: 'Slide like a pop star' },
+  { id: 'tornado', name: 'Tornado', price: 750, rarity: 'legendary', desc: 'Spin into victory' },
+  { id: 'heropose', name: 'Hero Pose', price: 300, rarity: 'epic', isNew: true, desc: 'A mighty floating victory stance' },
+  { id: 'prismparty', name: 'Prism Party', price: 900, rarity: 'legendary', isNew: true, desc: 'Spin, jump and light up the finish' },
+];
+// The same buying, saving and equipping code works for every kind of cosmetic.
+const SHOP_TYPES = {
+  Skins: { items: SKINS, owned: 'ownedSkins', selected: 'selectedSkin' },
+  Hats: { items: HATS, owned: 'ownedHats', selected: 'selectedHat' },
+  Shirts: { items: SHIRTS, owned: 'ownedShirts', selected: 'selectedShirt' },
+  Dances: { items: DANCES, owned: 'ownedDances', selected: 'selectedDance' },
+};
+
+// ============================================================
+// 2. LEVELS
+// ============================================================
+// x grows to the right, y grows upwards. One unit is roughly half a stickman height.
+const LEVELS = [
+  {
+    name: 'Sunny Meadow',
+    camMinY: 8,                 // the camera never sinks lower than this
+    start: { x: -2, y: 0 },     // where the stickman stands at the start
+    platforms: [                // solid ground: x = middle, y = top surface, w = width
+      { x: -3, y: 0, w: 12 },   // start island
+      { x: 266, y: 3, w: 36 },  // finish island
+    ],
+    anchors: [                  // the hook points
+      { x: 5, y: 9 }, { x: 16, y: 10 }, { x: 27, y: 10 }, { x: 38, y: 11 }, { x: 49, y: 12 },        // warm-up
+      { x: 61, y: 14.5 }, { x: 73, y: 17 }, { x: 85, y: 19.5 }, { x: 97, y: 22 },                    // the climb
+      { x: 110, y: 23 }, { x: 124, y: 24 },                                                          // up high
+      { x: 142, y: 22 },                                                                         // the big gap
+      { x: 155, y: 18 }, { x: 168, y: 14.5 }, { x: 181, y: 12 },                                     // swooping down
+      { x: 194, y: 10 }, { x: 207, y: 10 }, { x: 220, y: 11 }, { x: 233, y: 12 }, { x: 246, y: 13 }, // home stretch
+    ],
+    pads: [                     // trampolines: x = middle, y = top surface, w = width
+      { x: 10.5, y: -4, w: 3.2 }, { x: 21.5, y: -4, w: 3.2 }, { x: 32.5, y: -4, w: 3.2 }, { x: 43.5, y: -3.5, w: 3.2 },
+      { x: 135, y: 9, w: 7 },    // safety net under the big gap
+    ],
+    finishX: 247.5,             // reach this line (above finishY) to win
+    finishY: 3,
+    coinTimes: { gold: 50, silver: 70 }, // seconds; gold also beats silver
+  },
+  {
+    name: 'Cloudy Peaks',        // level 2: longer, with bigger gaps and fewer trampolines
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 359, y: 13.5, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 10 }, { x: 29, y: 10.5 }, { x: 42, y: 12 }, { x: 55, y: 12 },         // no safety net
+      { x: 67, y: 14.5 }, { x: 79, y: 17 }, { x: 91, y: 19.5 }, { x: 103, y: 22 }, { x: 116, y: 24.5 }, // the long climb
+      { x: 131, y: 26 }, { x: 148, y: 26 }, { x: 165, y: 25 }, { x: 183, y: 23 },                        // big gaps, high up
+      { x: 198, y: 18.5 }, { x: 212, y: 14 }, { x: 226, y: 10.5 },                                       // the drop
+      { x: 241, y: 9.5 }, { x: 256, y: 9.5 }, { x: 271, y: 10.5 }, { x: 286, y: 12 },                    // low and fast
+      { x: 300, y: 15 }, { x: 313, y: 18 }, { x: 326, y: 21 }, { x: 339, y: 23.5 },                      // last climb
+    ],
+    pads: [
+      { x: 174, y: 10, w: 7 },    // under the big gaps
+      { x: 263, y: -3, w: 5 },    // under the low run
+      { x: 306, y: 0, w: 6 },     // under the last climb
+    ],
+    finishX: 340.5,
+    finishY: 13.5,
+    coinTimes: { gold: 65, silver: 90 },
+  },
+  {
+    name: 'Stormy Ridge',        // level 3: moving anchors and a trampoline bridge
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 405, y: 14, w: 36 },
+    ],
+    anchors: [                  // an anchor with "move" slides back and forth: dx/dy = how far, seconds = one trip
+      { x: 5, y: 9 }, { x: 17, y: 10 }, { x: 30, y: 10.5, move: { dx: 2.5, dy: 0, seconds: 3.2 } }, { x: 43, y: 12 }, { x: 56, y: 12 },   // warm-up with one slider
+      { x: 97, y: 12 }, { x: 110, y: 14.5 }, { x: 122, y: 17 }, { x: 134, y: 19.5 }, { x: 146, y: 22 }, { x: 159, y: 24.5 },             // the long climb
+      { x: 174, y: 25 }, { x: 192, y: 25.5 }, { x: 211, y: 25, move: { dx: 0, dy: 2, seconds: 4 } }, { x: 230, y: 23.5 },               // big gaps, high up
+      { x: 244, y: 18.5 }, { x: 258, y: 14 }, { x: 272, y: 10.5 },                                                                       // the drop
+      { x: 287, y: 9, move: { dx: 2.5, dy: 0, seconds: 3 } }, { x: 302, y: 9.5 },                                                        // low run with sliders
+      { x: 317, y: 10, move: { dx: 2, dy: 0, seconds: 3 } }, { x: 332, y: 11 },
+      { x: 346, y: 15 }, { x: 359, y: 18 }, { x: 372, y: 21 }, { x: 385, y: 24 },                                                         // last climb
+    ],
+    pads: [
+      { x: 30, y: -4, w: 5 },     // under the first slider
+      { x: 62, y: -1, w: 9.5 }, { x: 71.5, y: -1, w: 9.5 }, { x: 81, y: -1, w: 9.5 }, { x: 90.5, y: -1, w: 9.5 },   // the trampoline bridge
+      { x: 220, y: 11, w: 8 },    // under the big gaps
+      { x: 265, y: 1, w: 5 },     // under the drop
+    ],
+    finishX: 386.5,
+    finishY: 14,
+    coinTimes: { gold: 80, silver: 110 },
+  },
+  {
+    name: 'Skyline Slalom',       // level 4: swooping waves followed by a trampoline bridge
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 469, y: 18, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 10 }, { x: 29, y: 12, move: { dx: 0, dy: 1.5, seconds: 3.4 } }, { x: 41, y: 15 },
+      { x: 53, y: 18 }, { x: 65, y: 15 }, { x: 77, y: 12 }, { x: 89, y: 9 },                            // first downhill wave
+      { x: 103, y: 12 }, { x: 117, y: 16 }, { x: 131, y: 20, move: { dx: 2, dy: 0, seconds: 3 } }, { x: 145, y: 24 },
+      { x: 159, y: 20 }, { x: 173, y: 16 }, { x: 187, y: 12 }, { x: 201, y: 9 },                       // high wave and long drop
+      { x: 215, y: 12 }, { x: 229, y: 15 }, { x: 243, y: 18 },                                           // climb into the bridge
+      { x: 275, y: 12, move: { dx: 2.5, dy: 0, seconds: 2.8 } }, { x: 289, y: 15 }, { x: 303, y: 18 }, // cross the bridge to here
+      { x: 317, y: 15 }, { x: 331, y: 12 }, { x: 345, y: 9 },                                            // another downhill run
+      { x: 359, y: 13, move: { dx: 0, dy: 2, seconds: 3.6, start: 1 } }, { x: 375, y: 17 }, { x: 391, y: 21 },
+      { x: 407, y: 18 }, { x: 423, y: 15 }, { x: 437, y: 17 }, { x: 450, y: 20 },                      // final slalom to the finish
+    ],
+    pads: [
+      { x: 29, y: -4, w: 5 },
+      { x: 75, y: 2, w: 6 }, { x: 137, y: 8, w: 7 }, { x: 179, y: 0, w: 6 },
+      { x: 250, y: -1, w: 9 }, { x: 260, y: -1, w: 9 }, { x: 270, y: -1, w: 9 },                     // no anchors above this bridge
+      { x: 331, y: -2, w: 6 }, { x: 392, y: 7, w: 7 },
+    ],
+    finishX: 450.5,
+    finishY: 18,
+    coinTimes: { gold: 90, silver: 120 },
+  },
+  {
+    name: "Champion's Gauntlet",  // level 5: the longest course, mixing every previous challenge
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 529, y: 20, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 30, y: 13, move: { dx: 2.5, dy: 0, seconds: 2.8 } }, { x: 43, y: 10 },
+      { x: 56, y: 14 }, { x: 69, y: 18 }, { x: 82, y: 22, move: { dx: 0, dy: 2, seconds: 3.2 } },       // moving opening climb
+      { x: 96, y: 18 }, { x: 110, y: 14 }, { x: 124, y: 10 }, { x: 138, y: 14 }, { x: 152, y: 18 },
+      { x: 169, y: 22 }, { x: 187, y: 24 }, { x: 205, y: 20, move: { dx: 2.5, dy: 0, seconds: 2.6 } }, { x: 223, y: 16 }, // high-speed gaps
+      { x: 238, y: 11 }, { x: 253, y: 8, move: { dx: 3, dy: 0, seconds: 2.4 } }, { x: 268, y: 11 }, { x: 283, y: 15 }, // low, fast sliders
+      { x: 326, y: 12, move: { dx: 2, dy: 0, seconds: 2.5, start: 2 } },                              // the trampoline bridge ends here
+      { x: 340, y: 16 }, { x: 354, y: 20 }, { x: 368, y: 24, move: { dx: 0, dy: 2, seconds: 2.8 } },
+      { x: 382, y: 20 }, { x: 396, y: 16 }, { x: 410, y: 12 },                                           // steep descent
+      { x: 424, y: 16 }, { x: 438, y: 20, move: { dx: 3, dy: 0, seconds: 2.5, start: 1 } }, { x: 452, y: 24 },
+      { x: 466, y: 20 }, { x: 480, y: 16 }, { x: 494, y: 19 }, { x: 510, y: 22 },                      // championship stretch
+    ],
+    pads: [
+      { x: 30, y: -4, w: 5 }, { x: 80, y: 8, w: 5 }, { x: 125, y: -2, w: 5 },
+      { x: 176, y: 10, w: 7 }, { x: 195, y: 12, w: 6 }, { x: 247, y: -3, w: 5 },
+      { x: 291, y: -1, w: 9 }, { x: 301, y: -1, w: 9 }, { x: 311, y: -1, w: 9 }, { x: 321, y: -1, w: 9 }, // longest trampoline bridge
+      { x: 365, y: 10, w: 6 }, { x: 430, y: 5, w: 5 }, { x: 480, y: 2, w: 5 },
+    ],
+    finishX: 510.5,
+    finishY: 20,
+    coinTimes: { gold: 105, silver: 140 },
+  },
+  {
+    name: 'Turbo Towers',         // level 6: an introduction to boost rings and their huge gaps
+    tip: 'Fly through cyan boost rings to launch across the huge gaps!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 435, y: 16, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 10 }, { x: 29, y: 11 }, { x: 41, y: 13 }, { x: 53, y: 15 }, { x: 65, y: 17 },
+      { x: 112, y: 15 }, { x: 124, y: 18 }, { x: 136, y: 21 }, { x: 148, y: 24 },                    // first boost crosses to 112
+      { x: 205, y: 18 }, { x: 220, y: 15 }, { x: 234, y: 12 }, { x: 248, y: 15 }, { x: 260, y: 18 }, // second boost crosses to 205
+      { x: 325, y: 24 }, { x: 340, y: 20 }, { x: 354, y: 16 }, { x: 368, y: 13 },                    // third boost crosses to 325
+      { x: 416, y: 18 },                                                                                 // final boost to the finish
+    ],
+    boosts: [
+      { x: 78, y: 13, vx: 28, vy: 12 },
+      { x: 165, y: 21, vx: 30, vy: 12 },
+      { x: 278, y: 19, vx: 32, vy: 24 },
+      { x: 382, y: 13, vx: 30, vy: 14 },
+    ],
+    pads: [
+      { x: 92, y: 0, w: 8 }, { x: 183, y: 7, w: 8 },
+      { x: 299, y: 4, w: 9 }, { x: 397, y: 0, w: 6 },
+    ],
+    finishX: 416.5,
+    finishY: 16,
+    coinTimes: { gold: 85, silver: 115 },
+  },
+  {
+    name: 'Supersonic Skyline',   // level 7: longer boost gaps mixed with moving anchors
+    tip: 'Chain boost rings and moving anchors to reach supersonic speed!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 509, y: 22, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13, move: { dx: 2, dy: 0, seconds: 2.8 } }, { x: 43, y: 15 },
+      { x: 102, y: 17 }, { x: 115, y: 21, move: { dx: 0, dy: 2, seconds: 3 } }, { x: 128, y: 24 },
+      { x: 190, y: 26 }, { x: 204, y: 22 }, { x: 218, y: 18 },
+      { x: 281, y: 13, move: { dx: 3, dy: 0, seconds: 2.5 } }, { x: 295, y: 17 }, { x: 309, y: 21 },
+      { x: 372, y: 28, move: { dx: 0, dy: 2, seconds: 2.6, start: 1 } }, { x: 386, y: 24 }, { x: 400, y: 20 },
+      { x: 462, y: 20 }, { x: 476, y: 22 }, { x: 490, y: 24 },
+    ],
+    boosts: [
+      { x: 57, y: 13, vx: 30, vy: 22 },
+      { x: 144, y: 22, vx: 32, vy: 20 },
+      { x: 233, y: 15, vx: 34, vy: 16 },
+      { x: 326, y: 23, vx: 32, vy: 22 },
+      { x: 416, y: 17, vx: 34, vy: 20 },
+    ],
+    pads: [
+      { x: 29, y: -4, w: 5 }, { x: 76, y: 2, w: 7 }, { x: 160, y: 8, w: 7 },
+      { x: 253, y: 0, w: 7 }, { x: 343, y: 10, w: 7 }, { x: 435, y: 4, w: 7 },
+    ],
+    finishX: 490.5,
+    finishY: 22,
+    coinTimes: { gold: 100, silver: 135 },
+  },
+  {
+    name: 'Trampoline Trail',     // level 8: four long trampoline bridges with quiet stretches between
+    tip: 'Keep steering right on the trampolines to cross the long bridges!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 430, y: 10, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 10 }, { x: 29, y: 11 }, { x: 41, y: 12 },
+      { x: 95, y: 14 }, { x: 108, y: 17 }, { x: 121, y: 20 }, { x: 134, y: 17 },
+      { x: 177, y: 13 }, { x: 190, y: 10 }, { x: 203, y: 13 }, { x: 216, y: 16 },
+      { x: 260, y: 18 }, { x: 273, y: 21 }, { x: 286, y: 18 }, { x: 299, y: 15 },
+      { x: 343, y: 14 }, { x: 356, y: 17 }, { x: 369, y: 20 }, { x: 382, y: 17 }, { x: 395, y: 14 }, { x: 411, y: 12 },
+    ],
+    pads: [
+      { x: 49, y: -1, w: 9 }, { x: 59, y: -1, w: 9 }, { x: 69, y: -1, w: 9 }, { x: 79, y: -1, w: 9 }, { x: 89, y: -1, w: 9 },
+      { x: 141, y: 4, w: 9 }, { x: 151, y: 4, w: 9 }, { x: 161, y: 4, w: 9 }, { x: 171, y: 4, w: 9 },
+      { x: 224, y: 0, w: 9 }, { x: 234, y: 0, w: 9 }, { x: 244, y: 0, w: 9 }, { x: 254, y: 0, w: 9 },
+      { x: 307, y: 3, w: 9 }, { x: 317, y: 3, w: 9 }, { x: 327, y: 3, w: 9 }, { x: 337, y: 3, w: 9 },
+    ],
+    finishX: 411.5,
+    finishY: 10,
+    coinTimes: { gold: 80, silver: 110 },
+  },
+  {
+    name: 'Ring Runner',          // level 9: a fast chain of six boost-ring crossings
+    tip: 'Keep moving from ring to ring—every launch sets up the next one!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 475, y: 24, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13 },
+      { x: 88, y: 16 }, { x: 101, y: 20 },
+      { x: 160, y: 26 }, { x: 174, y: 22 },
+      { x: 235, y: 18 }, { x: 249, y: 22 },
+      { x: 310, y: 30 }, { x: 324, y: 26 },
+      { x: 385, y: 20 }, { x: 399, y: 24 },
+      { x: 456, y: 28 },
+    ],
+    boosts: [
+      { x: 43, y: 13, vx: 30, vy: 22 },
+      { x: 115, y: 21, vx: 32, vy: 22 },
+      { x: 188, y: 20, vx: 34, vy: 20 },
+      { x: 263, y: 24, vx: 32, vy: 24 },
+      { x: 338, y: 22, vx: 34, vy: 22 },
+      { x: 413, y: 25, vx: 34, vy: 22 },
+    ],
+    pads: [
+      { x: 65, y: 0, w: 8 }, { x: 136, y: 7, w: 8 }, { x: 207, y: 4, w: 8 },
+      { x: 282, y: 10, w: 8 }, { x: 358, y: 6, w: 8 }, { x: 435, y: 12, w: 8 },
+    ],
+    finishX: 456.5,
+    finishY: 24,
+    coinTimes: { gold: 75, silver: 105 },
+  },
+  {
+    name: 'Moving Madness',       // level 10: nearly every anchor slides along a rail
+    tip: 'Moving anchors are everywhere. Watch their rhythm before you release!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 450, y: 18, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 },
+      { x: 17, y: 11, move: { dx: 2, dy: 0, seconds: 3 } }, { x: 30, y: 13, move: { dx: 0, dy: 1.5, seconds: 2.8 } },
+      { x: 43, y: 11, move: { dx: 2.5, dy: 0, seconds: 2.6 } }, { x: 56, y: 15, move: { dx: 0, dy: 2, seconds: 3.2 } },
+      { x: 70, y: 19, move: { dx: 2, dy: 0, seconds: 2.4 } }, { x: 84, y: 23, move: { dx: 0, dy: 2.5, seconds: 3.4 } },
+      { x: 98, y: 20, move: { dx: 3, dy: 0, seconds: 2.7 } }, { x: 112, y: 16, move: { dx: 0, dy: 2, seconds: 2.9 } },
+      { x: 126, y: 12, move: { dx: 2.5, dy: 0, seconds: 2.5 } }, { x: 140, y: 15, move: { dx: 2, dy: 2, seconds: 3.1 } },
+      { x: 154, y: 19, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 168, y: 23, move: { dx: 2, dy: 0, seconds: 2.8 } },
+      { x: 182, y: 20, move: { dx: 0, dy: 2.5, seconds: 3.2 } }, { x: 196, y: 16, move: { dx: 3, dy: 0, seconds: 2.4 } },
+      { x: 210, y: 12, move: { dx: 0, dy: 1.5, seconds: 2.7 } }, { x: 224, y: 15, move: { dx: 2, dy: 0, seconds: 3 } },
+      { x: 238, y: 19, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 252, y: 23, move: { dx: 2.5, dy: 0, seconds: 2.9 } },
+      { x: 266, y: 20, move: { dx: 0, dy: 2, seconds: 3.3 } }, { x: 280, y: 16, move: { dx: 3, dy: 0, seconds: 2.6 } },
+      { x: 294, y: 12, move: { dx: 0, dy: 2, seconds: 2.8 } }, { x: 308, y: 15, move: { dx: 2, dy: 0, seconds: 2.4 } },
+      { x: 322, y: 19, move: { dx: 0, dy: 2, seconds: 3.1 } }, { x: 336, y: 23, move: { dx: 2.5, dy: 0, seconds: 2.7 } },
+      { x: 350, y: 20, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 364, y: 16, move: { dx: 3, dy: 0, seconds: 3 } },
+      { x: 378, y: 13, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 392, y: 16, move: { dx: 2, dy: 0, seconds: 2.8 } },
+      { x: 406, y: 20, move: { dx: 0, dy: 2, seconds: 3.2 } }, { x: 420, y: 18, move: { dx: 2, dy: 0, seconds: 2.5 } },
+      { x: 431, y: 20 },
+    ],
+    pads: [
+      { x: 70, y: 0, w: 6 }, { x: 140, y: 2, w: 6 }, { x: 210, y: -2, w: 6 },
+      { x: 280, y: 0, w: 6 }, { x: 350, y: 4, w: 6 }, { x: 415, y: 2, w: 6 },
+    ],
+    finishX: 431.5,
+    finishY: 18,
+    coinTimes: { gold: 90, silver: 125 },
+  },
+  {
+    name: 'Cloudbreaker',         // level 11: boost-assisted climbs higher than any previous course
+    tip: 'Use the boost rings to break through the highest cloud layer!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 520, y: 28, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14 }, { x: 41, y: 17 },
+      { x: 53, y: 20 }, { x: 65, y: 23 }, { x: 77, y: 26 }, { x: 89, y: 29 },
+      { x: 149, y: 34 }, { x: 163, y: 30 }, { x: 177, y: 26 },
+      { x: 238, y: 22, move: { dx: 2, dy: 0, seconds: 2.8 } }, { x: 252, y: 26 }, { x: 266, y: 30 }, { x: 280, y: 34 },
+      { x: 341, y: 38, move: { dx: 0, dy: 2, seconds: 3 } }, { x: 355, y: 34 }, { x: 369, y: 30 }, { x: 383, y: 26 },
+      { x: 444, y: 24, move: { dx: 3, dy: 0, seconds: 2.5 } }, { x: 458, y: 28 }, { x: 472, y: 32 }, { x: 486, y: 30 }, { x: 501, y: 30 },
+    ],
+    boosts: [
+      { x: 103, y: 27, vx: 30, vy: 24 },
+      { x: 191, y: 23, vx: 34, vy: 18 },
+      { x: 294, y: 31, vx: 32, vy: 26 },
+      { x: 397, y: 22, vx: 34, vy: 20 },
+    ],
+    pads: [
+      { x: 41, y: 0, w: 6 }, { x: 122, y: 12, w: 8 }, { x: 210, y: 5, w: 8 },
+      { x: 315, y: 16, w: 8 }, { x: 418, y: 8, w: 8 },
+    ],
+    finishX: 501.5,
+    finishY: 28,
+    coinTimes: { gold: 90, silver: 120 },
+  },
+  {
+    name: 'Mega Zipline',         // level 12: a short climb followed by a huge high-speed cable ride
+    tip: 'Hold SPACE and touch the golden zipline handle. Release to jump off early!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 84, y: 24, w: 22 },  // launch island
+      { x: 440, y: 8, w: 80 },  // the zipline carries you over this enormous gap
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 13 }, { x: 29, y: 17 }, { x: 41, y: 21 },
+      { x: 53, y: 25 }, { x: 65, y: 29 }, { x: 77, y: 33 }, { x: 84, y: 36 },
+    ],
+    ziplines: [
+      { start: { x: 92, y: 38 }, end: { x: 400, y: 14 }, startBaseY: 24, endBaseY: 8, radius: 5 },
+    ],
+    pads: [
+      { x: 14, y: -3, w: 6 }, { x: 38, y: 2, w: 7 }, { x: 62, y: 10, w: 7 },
+    ],
+    finishX: 421.5,
+    finishY: 8,
+    coinTimes: { gold: 45, silver: 65 },
+  },
+  {
+    name: 'Grand Finale',         // level 13: the longest mix of boosts, moving anchors and bridges
+    tip: 'The Grand Finale mixes every challenge. Stay calm and keep swinging!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 590, y: 24, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13, move: { dx: 2, dy: 0, seconds: 2.7 } },
+      { x: 88, y: 18 }, { x: 101, y: 22, move: { dx: 0, dy: 2, seconds: 3 } }, { x: 114, y: 26 },
+      { x: 160, y: 24, move: { dx: 2, dy: 0, seconds: 2.6 } }, { x: 174, y: 20 }, { x: 188, y: 16 },
+      { x: 249, y: 20 }, { x: 263, y: 24, move: { dx: 0, dy: 2, seconds: 2.8 } }, { x: 277, y: 28 },
+      { x: 338, y: 34 }, { x: 352, y: 30, move: { dx: 2, dy: 0, seconds: 2.5 } }, { x: 366, y: 26 }, { x: 380, y: 22 },
+      { x: 426, y: 20, move: { dx: 3, dy: 0, seconds: 2.6 } }, { x: 440, y: 24 }, { x: 454, y: 28 },
+      { x: 515, y: 30, move: { dx: 0, dy: 2, seconds: 2.7 } }, { x: 529, y: 26 },
+      { x: 571, y: 26 },
+    ],
+    boosts: [
+      { x: 43, y: 14, vx: 30, vy: 22 },
+      { x: 202, y: 15, vx: 34, vy: 20 },
+      { x: 291, y: 27, vx: 32, vy: 26 },
+      { x: 468, y: 27, vx: 34, vy: 24 },
+      { x: 543, y: 22, vx: 34, vy: 20 },
+    ],
+    pads: [
+      { x: 64, y: 2, w: 8 },
+      { x: 122, y: 8, w: 9 }, { x: 132, y: 8, w: 9 }, { x: 142, y: 8, w: 9 }, { x: 152, y: 8, w: 9 },
+      { x: 225, y: 4, w: 8 }, { x: 315, y: 12, w: 8 },
+      { x: 388, y: 4, w: 9 }, { x: 398, y: 4, w: 9 }, { x: 408, y: 4, w: 9 }, { x: 418, y: 4, w: 9 },
+      { x: 491, y: 10, w: 8 },
+    ],
+    finishX: 571.5,
+    finishY: 24,
+    coinTimes: { gold: 105, silver: 140 },
+  },
+  {
+    name: 'Arrow Alley',          // level 14: a gentle introduction to dodging arrows
+    tip: 'Archers glow red while drawing. Keep moving to dodge their arrows!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 330, y: 12, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 10 }, { x: 29, y: 11 }, { x: 41, y: 12 }, { x: 53, y: 13 },
+      { x: 67, y: 15 }, { x: 81, y: 17 }, { x: 95, y: 15 }, { x: 109, y: 12 },
+      { x: 124, y: 14 }, { x: 139, y: 17 }, { x: 154, y: 20 }, { x: 169, y: 17 }, { x: 184, y: 14 },
+      { x: 199, y: 11 }, { x: 214, y: 13 }, { x: 229, y: 16 }, { x: 244, y: 19 }, { x: 259, y: 16 },
+      { x: 274, y: 13 }, { x: 288, y: 14 }, { x: 302, y: 16 },
+    ],
+    archers: [
+      { x: 58, y: 0, range: 26, delay: 2, interval: 4.2, speed: 18 },
+      { x: 158, y: 4, range: 27, delay: 1.8, interval: 4, speed: 19 },
+      { x: 253, y: 2, range: 28, delay: 1.7, interval: 3.8, speed: 19 },
+    ],
+    pads: [
+      { x: 90, y: -2, w: 7 }, { x: 178, y: 1, w: 7 }, { x: 270, y: 0, w: 7 },
+    ],
+    finishX: 311.5,
+    finishY: 12,
+    coinTimes: { gold: 70, silver: 95 },
+  },
+  {
+    name: "Bowman's Bluff",       // level 15: moving anchors make the player a shifting target
+    tip: 'Moving anchors can carry you out of an archer’s sights!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 420, y: 20, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11, move: { dx: 2, dy: 0, seconds: 3 } }, { x: 30, y: 13 },
+      { x: 43, y: 15, move: { dx: 0, dy: 1.5, seconds: 3.2 } }, { x: 56, y: 12 }, { x: 70, y: 15 },
+      { x: 85, y: 19, move: { dx: 2.5, dy: 0, seconds: 2.8 } }, { x: 100, y: 22 }, { x: 115, y: 18 },
+      { x: 130, y: 14, move: { dx: 0, dy: 2, seconds: 3 } }, { x: 145, y: 12 }, { x: 160, y: 15 },
+      { x: 175, y: 19, move: { dx: 2.5, dy: 0, seconds: 2.7 } }, { x: 190, y: 23 }, { x: 205, y: 20 },
+      { x: 220, y: 16, move: { dx: 0, dy: 2, seconds: 2.8 } }, { x: 235, y: 12 }, { x: 250, y: 14 },
+      { x: 265, y: 17, move: { dx: 3, dy: 0, seconds: 2.6 } }, { x: 280, y: 21 }, { x: 295, y: 24 },
+      { x: 310, y: 20, move: { dx: 0, dy: 2, seconds: 3.1 } }, { x: 325, y: 16 }, { x: 340, y: 13 },
+      { x: 355, y: 16, move: { dx: 2.5, dy: 0, seconds: 2.5 } }, { x: 370, y: 20 }, { x: 385, y: 24 }, { x: 400, y: 25 },
+    ],
+    archers: [
+      { x: 70, y: 1, range: 28, interval: 3.8, speed: 20 },
+      { x: 165, y: 4, range: 29, interval: 3.6, speed: 20 },
+      { x: 266, y: 3, range: 29, delay: 1.3, interval: 3.5, speed: 21 },
+      { x: 361, y: 5, range: 30, delay: 1.3, interval: 3.4, speed: 21 },
+    ],
+    pads: [
+      { x: 55, y: -2, w: 6 }, { x: 145, y: 0, w: 7 }, { x: 240, y: -1, w: 7 },
+      { x: 335, y: 2, w: 7 }, { x: 392, y: 8, w: 6 },
+    ],
+    finishX: 401.5,
+    finishY: 20,
+    coinTimes: { gold: 85, silver: 115 },
+  },
+  {
+    name: 'Quiver Quarry',        // level 16: trampoline crossings watched by five archers
+    tip: 'Bounce high and steer right—arching shots can sneak under the anchors!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 455, y: 10, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13 }, { x: 41, y: 15 },
+      { x: 105, y: 17 }, { x: 118, y: 20 }, { x: 131, y: 17 },
+      { x: 190, y: 14 }, { x: 203, y: 11 }, { x: 216, y: 14 },
+      { x: 278, y: 18 }, { x: 291, y: 21 }, { x: 304, y: 18 },
+      { x: 365, y: 14, move: { dx: 2, dy: 0, seconds: 2.8 } }, { x: 378, y: 17 }, { x: 391, y: 20 },
+      { x: 404, y: 17 }, { x: 417, y: 14 }, { x: 435, y: 13 },
+    ],
+    archers: [
+      { x: 48, y: 0, range: 27, interval: 3.7, speed: 20 },
+      { x: 139, y: 3, range: 28, interval: 3.5, speed: 20 },
+      { x: 224, y: 0, range: 29, interval: 3.4, speed: 21 },
+      { x: 315, y: 3, range: 29, interval: 3.3, speed: 21 },
+      { x: 407, y: 1, range: 30, interval: 3.2, speed: 22 },
+    ],
+    pads: [
+      { x: 50, y: -1, w: 9 }, { x: 60, y: -1, w: 9 }, { x: 70, y: -1, w: 9 }, { x: 80, y: -1, w: 9 }, { x: 90, y: -1, w: 9 },
+      { x: 140, y: 3, w: 9 }, { x: 150, y: 3, w: 9 }, { x: 160, y: 3, w: 9 }, { x: 170, y: 3, w: 9 }, { x: 180, y: 3, w: 9 },
+      { x: 225, y: 0, w: 9 }, { x: 235, y: 0, w: 9 }, { x: 245, y: 0, w: 9 }, { x: 255, y: 0, w: 9 }, { x: 265, y: 0, w: 9 },
+      { x: 315, y: 2, w: 9 }, { x: 325, y: 2, w: 9 }, { x: 335, y: 2, w: 9 }, { x: 345, y: 2, w: 9 }, { x: 355, y: 2, w: 9 },
+    ],
+    finishX: 436.5,
+    finishY: 10,
+    coinTimes: { gold: 90, silver: 125 },
+  },
+  {
+    name: 'Crossfire Canyon',     // level 17: boost-ring jumps through five firing positions
+    tip: 'Crossfire! Watch both sides, then use the boost rings to escape!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 490, y: 24, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13 },
+      { x: 91, y: 18 }, { x: 105, y: 22 }, { x: 119, y: 19 },
+      { x: 181, y: 15 }, { x: 195, y: 19, move: { dx: 2, dy: 0, seconds: 2.8 } }, { x: 209, y: 23 },
+      { x: 273, y: 27 }, { x: 287, y: 23 }, { x: 301, y: 19 },
+      { x: 365, y: 16 }, { x: 379, y: 20 }, { x: 393, y: 24, move: { dx: 0, dy: 2, seconds: 3 } },
+      { x: 455, y: 27 }, { x: 473, y: 29 },
+    ],
+    boosts: [
+      { x: 44, y: 13, vx: 30, vy: 20 },
+      { x: 134, y: 18, vx: 31, vy: 18 },
+      { x: 224, y: 21, vx: 32, vy: 22 },
+      { x: 316, y: 18, vx: 32, vy: 20 },
+      { x: 408, y: 23, vx: 32, vy: 20 },
+    ],
+    archers: [
+      { x: 77, y: 1, range: 28, direction: 1, delay: 1.8, interval: 4, speed: 21 },
+      { x: 166, y: 4, range: 29, interval: 3.5, speed: 21 },
+      { x: 258, y: 7, range: 29, interval: 3.4, speed: 22 },
+      { x: 349, y: 3, range: 30, interval: 3.3, speed: 22 },
+      { x: 443, y: 10, range: 30, interval: 3.2, speed: 22 },
+    ],
+    pads: [
+      { x: 65, y: 0, w: 8 }, { x: 155, y: 2, w: 8 }, { x: 246, y: 5, w: 8 },
+      { x: 338, y: 1, w: 8 }, { x: 430, y: 9, w: 8 },
+    ],
+    finishX: 471.5,
+    finishY: 24,
+    coinTimes: { gold: 85, silver: 120 },
+  },
+  {
+    name: 'Falcon Fortress',      // level 18: a high climb through six elevated watchtowers
+    tip: 'Climb steadily and change height to spoil the fortress archers’ aim!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 530, y: 32, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14 }, { x: 41, y: 17 }, { x: 53, y: 20 },
+      { x: 65, y: 23 }, { x: 77, y: 26 }, { x: 89, y: 29 }, { x: 101, y: 32 },
+      { x: 116, y: 29, move: { dx: 2, dy: 0, seconds: 2.8 } }, { x: 131, y: 26 }, { x: 146, y: 23 },
+      { x: 161, y: 26 }, { x: 176, y: 30 }, { x: 191, y: 34 }, { x: 206, y: 38 },
+      { x: 221, y: 35, move: { dx: 0, dy: 2, seconds: 3 } }, { x: 236, y: 31 }, { x: 251, y: 27 },
+      { x: 266, y: 30 }, { x: 281, y: 34 }, { x: 296, y: 38 }, { x: 311, y: 42 },
+      { x: 326, y: 39, move: { dx: 2.5, dy: 0, seconds: 2.6 } }, { x: 341, y: 35 }, { x: 356, y: 31 },
+      { x: 371, y: 34 }, { x: 386, y: 38 }, { x: 401, y: 42 }, { x: 416, y: 39 },
+      { x: 431, y: 35, move: { dx: 0, dy: 2, seconds: 2.8 } }, { x: 446, y: 32 }, { x: 461, y: 35 },
+      { x: 476, y: 39 }, { x: 491, y: 37 }, { x: 510, y: 36 },
+    ],
+    archers: [
+      { x: 55, y: 5, range: 29, interval: 3.5, speed: 21 },
+      { x: 139, y: 10, range: 29, interval: 3.4, speed: 21 },
+      { x: 225, y: 16, range: 30, interval: 3.3, speed: 22 },
+      { x: 315, y: 22, range: 30, interval: 3.2, speed: 22 },
+      { x: 405, y: 20, range: 30, interval: 3.1, speed: 23 },
+      { x: 488, y: 20, range: 30, interval: 3.1, speed: 23 },
+    ],
+    pads: [
+      { x: 72, y: 3, w: 7 }, { x: 151, y: 8, w: 7 }, { x: 241, y: 12, w: 7 },
+      { x: 331, y: 18, w: 7 }, { x: 421, y: 17, w: 7 }, { x: 496, y: 20, w: 7 },
+    ],
+    finishX: 511.5,
+    finishY: 32,
+    coinTimes: { gold: 105, silver: 140 },
+  },
+  {
+    name: 'Arrowstorm Ascent',    // level 19: quick sliders, boosts and shorter firing intervals
+    tip: 'The Arrowstorm is quicker here. Flow from boost to anchor without stopping!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 565, y: 26, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11, move: { dx: 2, dy: 0, seconds: 2.6 } }, { x: 29, y: 14 },
+      { x: 88, y: 20, move: { dx: 0, dy: 2, seconds: 2.7 } }, { x: 102, y: 24 }, { x: 116, y: 21 },
+      { x: 175, y: 17, move: { dx: 2.5, dy: 0, seconds: 2.5 } }, { x: 189, y: 21 }, { x: 203, y: 25 },
+      { x: 264, y: 29, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 278, y: 33 }, { x: 292, y: 29 },
+      { x: 353, y: 24, move: { dx: 3, dy: 0, seconds: 2.4 } }, { x: 367, y: 20 }, { x: 381, y: 24 },
+      { x: 442, y: 30, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 456, y: 34 }, { x: 470, y: 30 },
+      { x: 530, y: 25, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 546, y: 29 },
+    ],
+    boosts: [
+      { x: 44, y: 14, vx: 31, vy: 21 },
+      { x: 131, y: 20, vx: 32, vy: 19 },
+      { x: 218, y: 24, vx: 33, vy: 22 },
+      { x: 307, y: 28, vx: 33, vy: 20 },
+      { x: 396, y: 23, vx: 33, vy: 23 },
+      { x: 485, y: 28, vx: 32, vy: 18 },
+    ],
+    archers: [
+      { x: 72, y: 2, range: 29, delay: 1.2, interval: 3.1, speed: 22 },
+      { x: 158, y: 5, range: 30, delay: 1.2, interval: 3, speed: 22 },
+      { x: 248, y: 10, range: 30, delay: 1.1, interval: 3, speed: 23 },
+      { x: 338, y: 7, range: 30, delay: 1.1, interval: 2.9, speed: 23 },
+      { x: 427, y: 11, range: 31, delay: 1.1, interval: 2.9, speed: 23 },
+      { x: 515, y: 8, range: 31, delay: 1, interval: 2.8, speed: 24 },
+    ],
+    pads: [
+      { x: 59, y: 0, w: 8 }, { x: 146, y: 3, w: 8 }, { x: 235, y: 8, w: 8 },
+      { x: 324, y: 5, w: 8 }, { x: 413, y: 8, w: 8 }, { x: 502, y: 5, w: 8 },
+    ],
+    finishX: 546.5,
+    finishY: 26,
+    coinTimes: { gold: 100, silver: 135 },
+  },
+  {
+    name: 'Siege of the Sky',     // level 20: a huge zipline crossing through an arrow siege
+    tip: 'Hold the golden zipline through the time bubble. The landing is now forgiving!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 150, y: 24, w: 28 },
+      { x: 480, y: 14, w: 70 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13, move: { dx: 2, dy: 0, seconds: 2.8 } },
+      { x: 41, y: 15 }, { x: 53, y: 17 }, { x: 65, y: 19 }, { x: 77, y: 21 },
+      { x: 89, y: 23, move: { dx: 0, dy: 1.5, seconds: 3 } }, { x: 101, y: 25 }, { x: 113, y: 27 },
+      { x: 125, y: 29 }, { x: 137, y: 31 }, { x: 149, y: 33 },
+    ],
+    ziplines: [
+      { start: { x: 160, y: 36 }, end: { x: 420, y: 20 }, startBaseY: 24, endBaseY: 14, radius: 6 },
+    ],
+    slowZones: [
+      { x: 290, y: 26, w: 64, h: 26, scale: 0.45 },
+    ],
+    archers: [
+      { x: 48, y: 1, range: 28, interval: 3.8, speed: 21 },
+      { x: 105, y: 9, range: 28, delay: 1.8, interval: 3.8, speed: 21 },
+      { x: 143, y: 24, range: 25, delay: 2, interval: 4, speed: 20 },
+      { x: 220, y: 3, range: 23, delay: 2.2, interval: 4.4, speed: 20 },
+      { x: 315, y: 5, range: 24, delay: 2.8, interval: 4.2, speed: 20 },
+      { x: 455, y: 14, range: 25, delay: 2.2, interval: 4.2, speed: 20 },
+    ],
+    pads: [
+      { x: 35, y: -2, w: 7 }, { x: 80, y: 5, w: 7 }, { x: 122, y: 12, w: 7 },
+    ],
+    finishX: 444.5,
+    finishY: 14,
+    coinTimes: { gold: 65, silver: 90 },
+  },
+  {
+    name: 'Royal Arrow Gauntlet', // level 21: a gentler five-archer course with a large time bubble
+    tip: 'Take it easy! Use the huge time bubble, gentle guards and wide safety pads!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 640, y: 30, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11, move: { dx: 2, dy: 0, seconds: 2.6 } }, { x: 29, y: 14 },
+      { x: 88, y: 19 }, { x: 102, y: 23, move: { dx: 0, dy: 2, seconds: 2.7 } }, { x: 116, y: 27 },
+      { x: 175, y: 24 }, { x: 189, y: 20, move: { dx: 2.5, dy: 0, seconds: 2.5 } }, { x: 203, y: 16 },
+      { x: 262, y: 19 }, { x: 276, y: 23 }, { x: 290, y: 27, move: { dx: 0, dy: 2, seconds: 2.6 } },
+      { x: 352, y: 31, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 366, y: 27 }, { x: 380, y: 23 },
+      { x: 438, y: 20 }, { x: 452, y: 24, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 466, y: 28 },
+      { x: 526, y: 34 }, { x: 540, y: 30, move: { dx: 3, dy: 0, seconds: 2.4 } }, { x: 554, y: 26 },
+      { x: 604, y: 30, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 620, y: 34 },
+    ],
+    boosts: [
+      { x: 44, y: 14, vx: 31, vy: 21, radius: 2.8 },
+      { x: 131, y: 25, vx: 32, vy: 19, radius: 2.8 },
+      { x: 218, y: 16, vx: 33, vy: 22, radius: 2.8 },
+      { x: 305, y: 27, vx: 33, vy: 22, radius: 2.8 },
+      { x: 481, y: 28, vx: 33, vy: 23, radius: 2.8 },
+      { x: 569, y: 26, vx: 31, vy: 20, radius: 2.8 },
+    ],
+    slowZones: [
+      { x: 335, y: 22, w: 90, h: 45, scale: 0.35 },
+    ],
+    archers: [
+      { x: 72, y: 2, range: 22, delay: 3, interval: 8, speed: 15, aimLead: 0.2 },
+      { x: 246, y: 4, range: 22, delay: 3.2, interval: 8.2, speed: 15, aimLead: 0.2 },
+      { x: 335, y: 12, range: 23, delay: 3, interval: 8, speed: 16, aimLead: 0.2 },
+      { x: 510, y: 13, range: 22, delay: 3, interval: 8, speed: 15, aimLead: 0.2 },
+      { x: 624, y: 30, range: 20, delay: 3.5, interval: 8.5, speed: 14, aimLead: 0.15 },
+    ],
+    pads: [
+      { x: 59, y: 0, w: 12 }, { x: 145, y: 5, w: 12 }, { x: 233, y: 2, w: 12 },
+      { x: 321, y: 9, w: 12 }, { x: 350, y: 12, w: 12 },
+      { x: 392, y: 3, w: 11 }, { x: 402, y: 3, w: 11 }, { x: 412, y: 3, w: 11 },
+      { x: 496, y: 10, w: 12 }, { x: 581, y: 6, w: 12 }, { x: 615, y: 18, w: 10 },
+    ],
+    finishX: 621.5,
+    finishY: 30,
+    coinTimes: { gold: 120, silver: 160 },
+  },
+  {
+    name: 'Time Bubble Trail',    // level 22: three gentle slow-motion zones
+    tip: 'Enter a glowing clock zone for slow motion. Exit it to speed back up!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 370, y: 14, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 10 }, { x: 29, y: 11 }, { x: 41, y: 12 }, { x: 53, y: 14 },
+      { x: 67, y: 16 }, { x: 81, y: 18 }, { x: 95, y: 16 }, { x: 109, y: 13 },
+      { x: 124, y: 15 }, { x: 139, y: 18 }, { x: 154, y: 21 }, { x: 169, y: 18 },
+      { x: 184, y: 15 }, { x: 199, y: 12 }, { x: 214, y: 15 }, { x: 229, y: 18 },
+      { x: 244, y: 21 }, { x: 259, y: 18 }, { x: 274, y: 15 }, { x: 289, y: 12 },
+      { x: 304, y: 14 }, { x: 319, y: 17 }, { x: 334, y: 19 }, { x: 351, y: 18 },
+    ],
+    slowZones: [
+      { x: 74, y: 10, w: 20, h: 27, scale: 0.45 },
+      { x: 184, y: 13, w: 23, h: 30, scale: 0.4 },
+      { x: 296, y: 11, w: 22, h: 28, scale: 0.5 },
+    ],
+    archers: [
+      { x: 42, y: 0, range: 27, interval: 3.8, speed: 21 },
+      { x: 145, y: 4, range: 28, interval: 3.6, speed: 22 },
+      { x: 255, y: 3, range: 29, interval: 3.5, speed: 22 },
+    ],
+    pads: [
+      { x: 105, y: -1, w: 7 }, { x: 214, y: 0, w: 7 }, { x: 325, y: 3, w: 7 },
+    ],
+    finishX: 351.5,
+    finishY: 14,
+    coinTimes: { gold: 80, silver: 110 },
+  },
+  {
+    name: 'Archer Avalanche',     // level 23: a normal-speed downhill run through five archers
+    tip: 'No time bubbles here—ride the downhill waves and stay ahead of the arrows!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 450, y: 8, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 12 }, { x: 29, y: 16 }, { x: 41, y: 20 }, { x: 53, y: 24 },
+      { x: 67, y: 27 }, { x: 81, y: 24 }, { x: 95, y: 20 }, { x: 109, y: 16 },
+      { x: 123, y: 12 }, { x: 137, y: 9 }, { x: 151, y: 12 }, { x: 165, y: 16 },
+      { x: 179, y: 20, move: { dx: 2, dy: 0, seconds: 2.7 } }, { x: 193, y: 24 }, { x: 207, y: 27 },
+      { x: 221, y: 24 }, { x: 235, y: 20 }, { x: 249, y: 16 }, { x: 263, y: 12 },
+      { x: 277, y: 9, move: { dx: 0, dy: 1.5, seconds: 2.8 } }, { x: 291, y: 12 }, { x: 305, y: 16 },
+      { x: 319, y: 20 }, { x: 333, y: 23 }, { x: 347, y: 20 }, { x: 361, y: 16 },
+      { x: 375, y: 12 }, { x: 389, y: 9 }, { x: 403, y: 11 }, { x: 417, y: 13 }, { x: 431, y: 12 },
+    ],
+    archers: [
+      { x: 74, y: 7, range: 29, interval: 3.3, speed: 23 },
+      { x: 162, y: 1, range: 30, interval: 3.2, speed: 23 },
+      { x: 252, y: 2, range: 30, interval: 3.1, speed: 24 },
+      { x: 342, y: 5, range: 30, interval: 3, speed: 24 },
+      { x: 421, y: 0, range: 29, interval: 3, speed: 24 },
+    ],
+    pads: [
+      { x: 105, y: 3, w: 7 }, { x: 195, y: 8, w: 7 }, { x: 285, y: -2, w: 7 }, { x: 380, y: -3, w: 7 },
+    ],
+    finishX: 431.5,
+    finishY: 8,
+    coinTimes: { gold: 90, silver: 125 },
+  },
+  {
+    name: 'Slowmo Springs',       // level 24: slow zones above three trampoline bridges
+    tip: 'Slow-motion bouncing gives you more time to steer across the long bridges!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 480, y: 12, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13 }, { x: 41, y: 15 },
+      { x: 110, y: 17 }, { x: 123, y: 20 }, { x: 136, y: 17 },
+      { x: 195, y: 14 }, { x: 208, y: 11 }, { x: 221, y: 14 },
+      { x: 285, y: 18 }, { x: 298, y: 21 }, { x: 311, y: 18 },
+      { x: 370, y: 14, move: { dx: 2, dy: 0, seconds: 2.8 } }, { x: 383, y: 17 },
+      { x: 445, y: 16 }, { x: 461, y: 15 },
+    ],
+    slowZones: [
+      { x: 76, y: 7, w: 38, h: 25, scale: 0.45 },
+      { x: 245, y: 8, w: 38, h: 27, scale: 0.4 },
+      { x: 410, y: 9, w: 38, h: 28, scale: 0.45 },
+    ],
+    archers: [
+      { x: 126, y: 3, range: 29, interval: 3.4, speed: 22 },
+      { x: 199, y: 0, range: 29, interval: 3.3, speed: 23 },
+      { x: 320, y: 4, range: 30, interval: 3.2, speed: 23 },
+      { x: 450, y: 2, range: 30, interval: 3.1, speed: 24 },
+    ],
+    pads: [
+      { x: 50, y: -1, w: 9 }, { x: 60, y: -1, w: 9 }, { x: 70, y: -1, w: 9 }, { x: 80, y: -1, w: 9 }, { x: 90, y: -1, w: 9 }, { x: 100, y: -1, w: 9 },
+      { x: 140, y: 3, w: 9 }, { x: 150, y: 3, w: 9 }, { x: 160, y: 3, w: 9 }, { x: 170, y: 3, w: 9 }, { x: 180, y: 3, w: 9 },
+      { x: 230, y: 0, w: 9 }, { x: 240, y: 0, w: 9 }, { x: 250, y: 0, w: 9 }, { x: 260, y: 0, w: 9 }, { x: 270, y: 0, w: 9 },
+      { x: 320, y: 3, w: 9 }, { x: 330, y: 3, w: 9 }, { x: 340, y: 3, w: 9 }, { x: 350, y: 3, w: 9 }, { x: 360, y: 3, w: 9 },
+      { x: 395, y: 1, w: 9 }, { x: 405, y: 1, w: 9 }, { x: 415, y: 1, w: 9 }, { x: 425, y: 1, w: 9 },
+    ],
+    finishX: 461.5,
+    finishY: 12,
+    coinTimes: { gold: 105, silver: 140 },
+  },
+  {
+    name: 'Hourglass Heights',    // level 25: slow bubbles punctuate a high fortress climb
+    tip: 'Use the hourglass bubbles to line up your next hook, then launch out at full speed!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 520, y: 32, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14 }, { x: 41, y: 17 }, { x: 53, y: 20 },
+      { x: 65, y: 23 }, { x: 77, y: 26 }, { x: 89, y: 29 }, { x: 101, y: 32 },
+      { x: 116, y: 29 }, { x: 131, y: 26, move: { dx: 2, dy: 0, seconds: 2.7 } }, { x: 146, y: 29 },
+      { x: 161, y: 33 }, { x: 176, y: 37 }, { x: 191, y: 34 }, { x: 206, y: 30 },
+      { x: 221, y: 27 }, { x: 236, y: 30 }, { x: 251, y: 34 }, { x: 266, y: 38 },
+      { x: 281, y: 42, move: { dx: 0, dy: 2, seconds: 2.8 } }, { x: 296, y: 38 }, { x: 311, y: 34 },
+      { x: 326, y: 31 }, { x: 341, y: 34 }, { x: 356, y: 38 }, { x: 371, y: 42 },
+      { x: 386, y: 39, move: { dx: 2.5, dy: 0, seconds: 2.5 } }, { x: 401, y: 35 }, { x: 416, y: 32 },
+      { x: 431, y: 35 }, { x: 446, y: 39 }, { x: 461, y: 37 }, { x: 476, y: 34 }, { x: 501, y: 36 },
+    ],
+    slowZones: [
+      { x: 105, y: 24, w: 24, h: 34, scale: 0.4 },
+      { x: 270, y: 31, w: 26, h: 36, scale: 0.45 },
+      { x: 425, y: 30, w: 26, h: 36, scale: 0.4 },
+    ],
+    archers: [
+      { x: 59, y: 5, range: 29, interval: 3.3, speed: 23 },
+      { x: 155, y: 14, range: 30, interval: 3.2, speed: 23 },
+      { x: 238, y: 15, range: 30, interval: 3.1, speed: 24 },
+      { x: 345, y: 20, range: 31, interval: 3, speed: 24 },
+      { x: 468, y: 20, range: 31, interval: 3, speed: 24 },
+    ],
+    pads: [
+      { x: 80, y: 5, w: 7 }, { x: 182, y: 12, w: 7 }, { x: 306, y: 16, w: 7 }, { x: 446, y: 20, w: 7 },
+    ],
+    finishX: 501.5,
+    finishY: 32,
+    coinTimes: { gold: 115, silver: 150 },
+  },
+  {
+    name: 'Quicksilver Quarry',   // level 26: six archers and fast rails without slow zones
+    tip: 'Quicksilver is full-speed only. Read the moving rails and keep flowing!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 500, y: 18, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11, move: { dx: 2, dy: 0, seconds: 2.5 } }, { x: 29, y: 14 },
+      { x: 41, y: 17, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 53, y: 20 }, { x: 65, y: 17, move: { dx: 2.5, dy: 0, seconds: 2.4 } },
+      { x: 77, y: 14 }, { x: 89, y: 11, move: { dx: 0, dy: 1.5, seconds: 2.5 } }, { x: 101, y: 14 },
+      { x: 113, y: 18, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 125, y: 22 }, { x: 137, y: 25, move: { dx: 0, dy: 2, seconds: 2.6 } },
+      { x: 149, y: 22 }, { x: 161, y: 18, move: { dx: 3, dy: 0, seconds: 2.3 } }, { x: 173, y: 14 },
+      { x: 185, y: 11, move: { dx: 0, dy: 1.5, seconds: 2.4 } }, { x: 197, y: 14 }, { x: 209, y: 18, move: { dx: 2.5, dy: 0, seconds: 2.4 } },
+      { x: 221, y: 22 }, { x: 233, y: 26, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 245, y: 23 },
+      { x: 257, y: 19, move: { dx: 3, dy: 0, seconds: 2.3 } }, { x: 269, y: 15 }, { x: 281, y: 12, move: { dx: 0, dy: 2, seconds: 2.4 } },
+      { x: 293, y: 15 }, { x: 305, y: 19, move: { dx: 2.5, dy: 0, seconds: 2.3 } }, { x: 317, y: 23 },
+      { x: 329, y: 26, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 341, y: 22 }, { x: 353, y: 18, move: { dx: 3, dy: 0, seconds: 2.4 } },
+      { x: 365, y: 14 }, { x: 377, y: 12, move: { dx: 0, dy: 1.5, seconds: 2.4 } }, { x: 389, y: 15 },
+      { x: 401, y: 19, move: { dx: 2.5, dy: 0, seconds: 2.3 } }, { x: 413, y: 23 }, { x: 425, y: 26, move: { dx: 0, dy: 2, seconds: 2.5 } },
+      { x: 437, y: 22 }, { x: 449, y: 19, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 463, y: 18 }, { x: 481, y: 21 },
+    ],
+    archers: [
+      { x: 70, y: 2, range: 30, interval: 3, speed: 24 },
+      { x: 155, y: 5, range: 30, interval: 3, speed: 24 },
+      { x: 240, y: 7, range: 31, interval: 2.9, speed: 24 },
+      { x: 325, y: 6, range: 31, interval: 2.9, speed: 25 },
+      { x: 410, y: 5, range: 31, interval: 2.8, speed: 25 },
+      { x: 475, y: 5, range: 29, interval: 2.8, speed: 25 },
+    ],
+    pads: [
+      { x: 90, y: -2, w: 7 }, { x: 180, y: -2, w: 7 }, { x: 270, y: 0, w: 7 },
+      { x: 360, y: 1, w: 7 }, { x: 450, y: 2, w: 7 },
+    ],
+    finishX: 481.5,
+    finishY: 18,
+    coinTimes: { gold: 100, silver: 135 },
+  },
+  {
+    name: 'Warp Ring Crossing',   // level 27: boost gaps and four slow-motion safety bubbles
+    tip: 'Use the new rescue anchors between rings, and grab the 75-coin chest in the middle bubble!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 560, y: 28, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14 }, { x: 65, y: 18, rescue: true },
+      { x: 91, y: 19 }, { x: 105, y: 23, move: { dx: 0, dy: 2, seconds: 2.7 } }, { x: 119, y: 20 }, { x: 150, y: 22, rescue: true },
+      { x: 181, y: 16 }, { x: 195, y: 20, move: { dx: 2, dy: 0, seconds: 2.5 } }, { x: 209, y: 24 }, { x: 240, y: 27, rescue: true },
+      { x: 271, y: 28 }, { x: 285, y: 32 }, { x: 299, y: 28, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 330, y: 29, rescue: true },
+      { x: 361, y: 23 }, { x: 375, y: 19, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 389, y: 23 }, { x: 420, y: 26, rescue: true },
+      { x: 451, y: 29 }, { x: 465, y: 33, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 479, y: 29 }, { x: 510, y: 30, rescue: true },
+      { x: 539, y: 31 },
+    ],
+    boosts: [
+      { x: 44, y: 14, vx: 31, vy: 23, radius: 3.1 },
+      { x: 134, y: 19, vx: 32, vy: 21, radius: 3.1 },
+      { x: 224, y: 23, vx: 33, vy: 24, radius: 3.1 },
+      { x: 314, y: 27, vx: 33, vy: 22, radius: 3.1 },
+      { x: 404, y: 22, vx: 33, vy: 25, radius: 3.1 },
+      { x: 494, y: 28, vx: 32, vy: 22, radius: 3.1 },
+    ],
+    coinCaches: [
+      { x: 260, y: 24, value: 75, radius: 2.8 },
+    ],
+    slowZones: [
+      { x: 80, y: 14, w: 30, h: 28, scale: 0.35 },
+      { x: 260, y: 22, w: 36, h: 32, scale: 0.35 },
+      { x: 440, y: 23, w: 32, h: 32, scale: 0.35 },
+      { x: 525, y: 24, w: 30, h: 30, scale: 0.4 },
+    ],
+    archers: [
+      { x: 145, y: 4, range: 22, delay: 3.2, interval: 8, speed: 15, aimLead: 0.2 },
+      { x: 330, y: 10, range: 23, delay: 3.2, interval: 8.2, speed: 16, aimLead: 0.2 },
+      { x: 480, y: 12, range: 22, delay: 3.2, interval: 8.2, speed: 15, aimLead: 0.2 },
+      { x: 545, y: 12, range: 20, delay: 3.5, interval: 8.5, speed: 14, aimLead: 0.15 },
+    ],
+    pads: [
+      { x: 65, y: 0, w: 12 }, { x: 155, y: 3, w: 12 }, { x: 245, y: 7, w: 12 },
+      { x: 335, y: 7, w: 12 }, { x: 425, y: 6, w: 12 }, { x: 515, y: 11, w: 12 }, { x: 545, y: 16, w: 10 },
+    ],
+    finishX: 541.5,
+    finishY: 28,
+    coinTimes: { gold: 110, silver: 145 },
+  },
+  {
+    name: 'Temporal Zipline',     // level 28: two slow zones on the approach and cable
+    tip: 'Hold the zipline through the time bubbles—the endpoint now leads safely to the finish!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 160, y: 26, w: 28 },
+      { x: 540, y: 16, w: 70 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13, move: { dx: 2, dy: 0, seconds: 2.7 } },
+      { x: 41, y: 15 }, { x: 53, y: 17 }, { x: 65, y: 19 }, { x: 77, y: 21 },
+      { x: 89, y: 23 }, { x: 101, y: 25, move: { dx: 0, dy: 1.5, seconds: 2.8 } },
+      { x: 113, y: 27 }, { x: 125, y: 29 }, { x: 137, y: 31 }, { x: 149, y: 33 }, { x: 160, y: 35 },
+    ],
+    ziplines: [
+      { start: { x: 172, y: 38 }, end: { x: 480, y: 22 }, startBaseY: 26, endBaseY: 16, radius: 6 },
+    ],
+    slowZones: [
+      { x: 94, y: 17, w: 24, h: 30, scale: 0.45 },
+      { x: 305, y: 27, w: 36, h: 25, scale: 0.4 },
+    ],
+    archers: [
+      { x: 52, y: 1, range: 26, delay: 2, interval: 4.2, speed: 21 },
+      { x: 135, y: 12, range: 26, delay: 2, interval: 4.2, speed: 21 },
+      { x: 225, y: 5, range: 24, delay: 2.4, interval: 4.4, speed: 21 },
+      { x: 355, y: 7, range: 24, delay: 2.8, interval: 4.4, speed: 20 },
+      { x: 455, y: 16, range: 23, delay: 2.2, interval: 4.2, speed: 21 },
+    ],
+    pads: [
+      { x: 38, y: -2, w: 7 }, { x: 82, y: 5, w: 7 }, { x: 128, y: 13, w: 7 },
+    ],
+    finishX: 504.5,
+    finishY: 16,
+    coinTimes: { gold: 85, silver: 115 },
+  },
+  {
+    name: 'Crossfire Crown',      // level 29: seven full-speed archers fire from both sides
+    tip: 'The crown is gentler now: use rescue anchors, two time bubbles and seven big boost rings!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 600, y: 24, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11, move: { dx: 2, dy: 0, seconds: 3.2 } }, { x: 29, y: 14 }, { x: 65, y: 18, rescue: true },
+      { x: 88, y: 19 }, { x: 102, y: 23, move: { dx: 0, dy: 2, seconds: 3.2 } }, { x: 116, y: 27 }, { x: 150, y: 25, rescue: true },
+      { x: 175, y: 24 }, { x: 189, y: 20, move: { dx: 2.5, dy: 0, seconds: 3.1 } }, { x: 203, y: 16 }, { x: 240, y: 22, rescue: true },
+      { x: 262, y: 19 }, { x: 276, y: 23 }, { x: 290, y: 27, move: { dx: 0, dy: 2, seconds: 3.1 } }, { x: 330, y: 30, rescue: true },
+      { x: 352, y: 31, move: { dx: 2.5, dy: 0, seconds: 3 } }, { x: 366, y: 27 }, { x: 380, y: 23 }, { x: 410, y: 25, rescue: true },
+      { x: 438, y: 20 }, { x: 452, y: 24, move: { dx: 0, dy: 2, seconds: 3.1 } }, { x: 466, y: 28 }, { x: 505, y: 31, rescue: true },
+      { x: 526, y: 32 }, { x: 540, y: 28, move: { dx: 3, dy: 0, seconds: 3 } }, { x: 554, y: 24 },
+      { x: 582, y: 27 },
+    ],
+    boosts: [
+      { x: 44, y: 14, vx: 31, vy: 23, radius: 2.8 },
+      { x: 131, y: 25, vx: 32, vy: 21, radius: 2.8 },
+      { x: 218, y: 16, vx: 33, vy: 24, radius: 2.8 },
+      { x: 305, y: 27, vx: 33, vy: 24, radius: 2.8 },
+      { x: 395, y: 25, vx: 33, vy: 23, radius: 2.8 },
+      { x: 481, y: 28, vx: 33, vy: 25, radius: 2.8 },
+      { x: 566, y: 25, vx: 29, vy: 20, radius: 2.8 },
+    ],
+    slowZones: [
+      { x: 175, y: 20, w: 50, h: 32, scale: 0.4 },
+      { x: 440, y: 24, w: 55, h: 34, scale: 0.4 },
+    ],
+    archers: [
+      { x: 75, y: 2, range: 22, direction: 1, delay: 3, interval: 8, speed: 15, aimLead: 0.2 },
+      { x: 245, y: 4, range: 22, delay: 3.2, interval: 8.2, speed: 15, aimLead: 0.2 },
+      { x: 425, y: 5, range: 22, direction: 1, delay: 3.2, interval: 8.2, speed: 15, aimLead: 0.2 },
+      { x: 580, y: 10, range: 20, delay: 3.5, interval: 8.5, speed: 14, aimLead: 0.15 },
+    ],
+    pads: [
+      { x: 59, y: 0, w: 12 }, { x: 145, y: 5, w: 12 }, { x: 233, y: 2, w: 12 },
+      { x: 321, y: 9, w: 12 }, { x: 350, y: 14, w: 12 },
+      { x: 392, y: 3, w: 12 }, { x: 402, y: 3, w: 12 }, { x: 412, y: 3, w: 12 },
+      { x: 440, y: 8, w: 12 }, { x: 496, y: 10, w: 12 }, { x: 568, y: 7, w: 12 }, { x: 590, y: 18, w: 10 },
+    ],
+    finishX: 581.5,
+    finishY: 24,
+    coinTimes: { gold: 115, silver: 155 },
+  },
+  {
+    name: 'Chronosphere Crown',   // level 30: five time bubbles and the final eight-archer gauntlet
+    tip: 'Bounce beneath every time bubble to collect five 50-coin caches—250 coins in all!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [
+      { x: -3, y: 0, w: 12 },
+      { x: 700, y: 36, w: 36 },
+    ],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14, move: { dx: 2, dy: 0, seconds: 2.5 } },
+      { x: 88, y: 20 }, { x: 102, y: 24, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 116, y: 28 },
+      { x: 175, y: 25 }, { x: 189, y: 21, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 203, y: 17 },
+      { x: 262, y: 20 }, { x: 276, y: 24 }, { x: 290, y: 28, move: { dx: 0, dy: 2, seconds: 2.5 } },
+      { x: 352, y: 34 }, { x: 366, y: 30, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 380, y: 26 },
+      { x: 438, y: 23 }, { x: 452, y: 27, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 466, y: 31 },
+      { x: 526, y: 37 }, { x: 540, y: 33, move: { dx: 3, dy: 0, seconds: 2.4 } }, { x: 554, y: 29 },
+      { x: 612, y: 31 }, { x: 626, y: 35, move: { dx: 0, dy: 2, seconds: 2.4 } }, { x: 640, y: 39 },
+      { x: 654, y: 36, move: { dx: 2.5, dy: 0, seconds: 2.3 } }, { x: 680, y: 40 },
+    ],
+    boosts: [
+      { x: 44, y: 14, vx: 31, vy: 22 },
+      { x: 131, y: 26, vx: 32, vy: 19 },
+      { x: 218, y: 17, vx: 33, vy: 22 },
+      { x: 395, y: 25, vx: 33, vy: 21 },
+      { x: 481, y: 31, vx: 33, vy: 24 },
+      { x: 569, y: 29, vx: 32, vy: 20 },
+    ],
+    slowZones: [
+      { x: 80, y: 14, w: 22, h: 29, scale: 0.45 },
+      { x: 250, y: 18, w: 24, h: 31, scale: 0.4 },
+      { x: 350, y: 27, w: 24, h: 34, scale: 0.45 },
+      { x: 525, y: 30, w: 25, h: 35, scale: 0.4 },
+      { x: 640, y: 31, w: 26, h: 35, scale: 0.45 },
+    ],
+    coinCaches: [
+      { x: 80, y: 4, value: 50, radius: 3 },
+      { x: 250, y: 7, value: 50, radius: 3 },
+      { x: 350, y: 15, value: 50, radius: 3 },
+      { x: 525, y: 17.5, value: 50, radius: 3 },
+      { x: 640, y: 18.5, value: 50, radius: 3 },
+    ],
+    archers: [
+      { x: 145, y: 7, range: 30, interval: 3, speed: 24 },
+      { x: 205, y: 5, range: 30, direction: 1, delay: 1.5, interval: 3.4, speed: 24 },
+      { x: 315, y: 11, range: 31, interval: 2.9, speed: 24 },
+      { x: 415, y: 8, range: 31, interval: 2.9, speed: 25 },
+      { x: 490, y: 14, range: 31, direction: 1, delay: 1.5, interval: 3.3, speed: 25 },
+      { x: 585, y: 12, range: 31, interval: 2.8, speed: 25 },
+      { x: 655, y: 18, range: 31, interval: 2.8, speed: 25 },
+      { x: 684, y: 36, range: 27, delay: 1.4, interval: 3.1, speed: 23 },
+    ],
+    pads: [
+      { x: 59, y: 0, w: 8 }, { x: 145, y: 5, w: 8 }, { x: 233, y: 2, w: 8 },
+      { x: 305, y: 12, w: 9 }, { x: 315, y: 12, w: 9 }, { x: 325, y: 12, w: 9 }, { x: 335, y: 12, w: 9 },
+      { x: 408, y: 4, w: 9 }, { x: 418, y: 4, w: 9 }, { x: 428, y: 4, w: 9 },
+      { x: 500, y: 12, w: 8 }, { x: 595, y: 8, w: 8 }, { x: 666, y: 20, w: 7 },
+      // One wide trampoline along the bottom edge of every slow-motion zone.
+      { x: 80, y: -0.5, w: 20 }, { x: 250, y: 2.5, w: 22 }, { x: 350, y: 10, w: 22 },
+      { x: 525, y: 12.5, w: 23 }, { x: 640, y: 13.5, w: 24 },
+    ],
+    finishX: 681.5,
+    finishY: 36,
+    coinTimes: { gold: 140, silver: 185 },
+  },
+  {
+    name: 'Treasure Trail',       // level 31: three easy-to-reach introductory coin caches
+    tip: 'Touch golden chests to open coin caches. Their shop coins are yours immediately!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 380, y: 16, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 10 }, { x: 29, y: 11 }, { x: 41, y: 12 }, { x: 53, y: 14 },
+      { x: 67, y: 16 }, { x: 81, y: 18 }, { x: 95, y: 16 }, { x: 109, y: 13 },
+      { x: 124, y: 15 }, { x: 139, y: 18 }, { x: 154, y: 20 }, { x: 169, y: 17 },
+      { x: 184, y: 14 }, { x: 199, y: 12 }, { x: 214, y: 15 }, { x: 229, y: 18 },
+      { x: 244, y: 20 }, { x: 259, y: 17 }, { x: 274, y: 14 }, { x: 289, y: 12 },
+      { x: 304, y: 14 }, { x: 319, y: 17 }, { x: 334, y: 19 }, { x: 360, y: 20 },
+    ],
+    coinCaches: [
+      { x: 65, y: 8, value: 25 }, { x: 185, y: 7, value: 30 }, { x: 300, y: 7, value: 35 },
+    ],
+    archers: [
+      { x: 45, y: 0, range: 24, delay: 2.5, interval: 5, speed: 18, aimLead: 0.5 },
+      { x: 155, y: 4, range: 25, delay: 2.3, interval: 4.8, speed: 19, aimLead: 0.5 },
+      { x: 270, y: 3, range: 25, delay: 2.2, interval: 4.6, speed: 19, aimLead: 0.5 },
+    ],
+    pads: [{ x: 105, y: -1, w: 8 }, { x: 210, y: 0, w: 8 }, { x: 320, y: 3, w: 8 }],
+    finishX: 361.5,
+    finishY: 16,
+    coinTimes: { gold: 80, silver: 110 },
+  },
+  {
+    name: 'Golden Gust',          // level 32: full-speed moving rails with one time bubble
+    tip: 'No treasure on this course—ride the golden rails and enjoy the speed!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 450, y: 20, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11, move: { dx: 2, dy: 0, seconds: 2.7 } }, { x: 29, y: 14 },
+      { x: 43, y: 17, move: { dx: 0, dy: 2, seconds: 2.8 } }, { x: 57, y: 20 }, { x: 71, y: 17 },
+      { x: 85, y: 14, move: { dx: 2.5, dy: 0, seconds: 2.6 } }, { x: 99, y: 11 }, { x: 113, y: 14 },
+      { x: 127, y: 18 }, { x: 141, y: 22, move: { dx: 0, dy: 2, seconds: 2.7 } }, { x: 155, y: 19 },
+      { x: 169, y: 15 }, { x: 183, y: 12, move: { dx: 2.5, dy: 0, seconds: 2.5 } }, { x: 197, y: 15 },
+      { x: 211, y: 19 }, { x: 225, y: 23 }, { x: 239, y: 26, move: { dx: 0, dy: 2, seconds: 2.6 } },
+      { x: 253, y: 22 }, { x: 267, y: 18 }, { x: 281, y: 14, move: { dx: 3, dy: 0, seconds: 2.5 } },
+      { x: 295, y: 12 }, { x: 309, y: 15 }, { x: 323, y: 19, move: { dx: 0, dy: 2, seconds: 2.6 } },
+      { x: 337, y: 23 }, { x: 351, y: 26 }, { x: 365, y: 22, move: { dx: 2.5, dy: 0, seconds: 2.5 } },
+      { x: 379, y: 18 }, { x: 393, y: 15 }, { x: 407, y: 18 }, { x: 430, y: 23 },
+    ],
+    slowZones: [{ x: 240, y: 19, w: 26, h: 32, scale: 0.45 }],
+    archers: [
+      { x: 70, y: 2, range: 27, interval: 4, speed: 21 }, { x: 165, y: 4, range: 28, interval: 3.8, speed: 21 },
+      { x: 285, y: 3, range: 28, interval: 3.6, speed: 22 }, { x: 395, y: 5, range: 29, interval: 3.5, speed: 22 },
+    ],
+    pads: [{ x: 95, y: -2, w: 7 }, { x: 190, y: 0, w: 7 }, { x: 290, y: 0, w: 7 }, { x: 390, y: 3, w: 7 }],
+    finishX: 431.5,
+    finishY: 20,
+    coinTimes: { gold: 90, silver: 125 },
+  },
+  {
+    name: 'Bandit Bounce',        // level 33: four caches hidden along trampoline routes
+    tip: 'Bandits left treasure near the trampolines. Bounce through every golden chest!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 480, y: 12, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13 }, { x: 41, y: 15 },
+      { x: 110, y: 17 }, { x: 123, y: 20 }, { x: 136, y: 17 }, { x: 195, y: 14 },
+      { x: 208, y: 11 }, { x: 221, y: 14 }, { x: 285, y: 18 }, { x: 298, y: 21 },
+      { x: 311, y: 18 }, { x: 370, y: 14, move: { dx: 2, dy: 0, seconds: 2.8 } },
+      { x: 383, y: 17 }, { x: 445, y: 16 }, { x: 461, y: 15 },
+    ],
+    coinCaches: [
+      { x: 75, y: 3, value: 30 }, { x: 170, y: 7, value: 30 },
+      { x: 280, y: 4, value: 30 }, { x: 410, y: 5, value: 30 },
+    ],
+    slowZones: [{ x: 255, y: 9, w: 45, h: 28, scale: 0.4 }],
+    archers: [
+      { x: 125, y: 3, range: 27, interval: 4, speed: 21 }, { x: 200, y: 0, range: 28, interval: 3.8, speed: 21 },
+      { x: 325, y: 4, range: 28, interval: 3.7, speed: 22 }, { x: 450, y: 2, range: 29, interval: 3.5, speed: 22 },
+    ],
+    pads: [
+      { x: 50, y: -1, w: 9 }, { x: 60, y: -1, w: 9 }, { x: 70, y: -1, w: 9 }, { x: 80, y: -1, w: 9 }, { x: 90, y: -1, w: 9 }, { x: 100, y: -1, w: 9 },
+      { x: 140, y: 3, w: 9 }, { x: 150, y: 3, w: 9 }, { x: 160, y: 3, w: 9 }, { x: 170, y: 3, w: 9 }, { x: 180, y: 3, w: 9 },
+      { x: 230, y: 0, w: 9 }, { x: 240, y: 0, w: 9 }, { x: 250, y: 0, w: 9 }, { x: 260, y: 0, w: 9 }, { x: 270, y: 0, w: 9 },
+      { x: 320, y: 3, w: 9 }, { x: 330, y: 3, w: 9 }, { x: 340, y: 3, w: 9 }, { x: 350, y: 3, w: 9 }, { x: 360, y: 3, w: 9 },
+      { x: 395, y: 1, w: 9 }, { x: 405, y: 1, w: 9 }, { x: 415, y: 1, w: 9 }, { x: 425, y: 1, w: 9 },
+    ],
+    finishX: 461.5,
+    finishY: 12,
+    coinTimes: { gold: 105, silver: 140 },
+  },
+  {
+    name: 'Chestkeeper Cliffs',   // level 34: three valuable caches on a high climbing route
+    tip: 'The Chestkeepers guard valuable loot. Use the time bubbles to plan each detour!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 520, y: 30, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14 }, { x: 41, y: 17 }, { x: 53, y: 20 },
+      { x: 65, y: 23 }, { x: 77, y: 26 }, { x: 89, y: 29 }, { x: 101, y: 32 },
+      { x: 116, y: 29 }, { x: 131, y: 26, move: { dx: 2, dy: 0, seconds: 2.8 } }, { x: 146, y: 29 },
+      { x: 161, y: 33 }, { x: 176, y: 36 }, { x: 191, y: 33 }, { x: 206, y: 29 },
+      { x: 221, y: 26 }, { x: 236, y: 29 }, { x: 251, y: 33 }, { x: 266, y: 37 },
+      { x: 281, y: 40, move: { dx: 0, dy: 2, seconds: 2.8 } }, { x: 296, y: 36 }, { x: 311, y: 32 },
+      { x: 326, y: 29 }, { x: 341, y: 32 }, { x: 356, y: 36 }, { x: 371, y: 39 },
+      { x: 386, y: 36, move: { dx: 2.5, dy: 0, seconds: 2.6 } }, { x: 401, y: 32 }, { x: 416, y: 29 },
+      { x: 431, y: 32 }, { x: 446, y: 35 }, { x: 461, y: 33 }, { x: 476, y: 30 }, { x: 501, y: 34 },
+    ],
+    coinCaches: [
+      { x: 110, y: 23, value: 35 }, { x: 275, y: 29, value: 40 }, { x: 440, y: 25, value: 45 },
+    ],
+    slowZones: [{ x: 115, y: 25, w: 28, h: 34, scale: 0.45 }, { x: 420, y: 28, w: 30, h: 34, scale: 0.4 }],
+    archers: [
+      { x: 60, y: 5, range: 28, interval: 3.8, speed: 21 }, { x: 155, y: 14, range: 29, interval: 3.7, speed: 22 },
+      { x: 240, y: 15, range: 29, interval: 3.6, speed: 22 }, { x: 345, y: 20, range: 30, interval: 3.5, speed: 23 },
+      { x: 468, y: 20, range: 30, interval: 3.4, speed: 23 },
+    ],
+    pads: [{ x: 80, y: 5, w: 8 }, { x: 182, y: 12, w: 8 }, { x: 306, y: 16, w: 8 }, { x: 446, y: 20, w: 8 }],
+    finishX: 501.5,
+    finishY: 30,
+    coinTimes: { gold: 115, silver: 150 },
+  },
+  {
+    name: 'Ruby Ring Rush',       // level 35: boost rings and slow zones, but no treasure
+    tip: 'Ruby rings mark the fastest line. Boost through the bubbles and do not look back!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 550, y: 26, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14 }, { x: 91, y: 19 },
+      { x: 105, y: 23, move: { dx: 0, dy: 2, seconds: 2.7 } }, { x: 119, y: 20 },
+      { x: 181, y: 16 }, { x: 195, y: 20, move: { dx: 2, dy: 0, seconds: 2.5 } }, { x: 209, y: 24 },
+      { x: 271, y: 28 }, { x: 285, y: 32 }, { x: 299, y: 28, move: { dx: 0, dy: 2, seconds: 2.6 } },
+      { x: 361, y: 23 }, { x: 375, y: 19, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 389, y: 23 },
+      { x: 451, y: 29 }, { x: 465, y: 33, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 479, y: 29 }, { x: 531, y: 29 },
+    ],
+    boosts: [
+      { x: 44, y: 14, vx: 31, vy: 21 }, { x: 134, y: 19, vx: 32, vy: 19 },
+      { x: 224, y: 23, vx: 33, vy: 22 }, { x: 314, y: 27, vx: 33, vy: 20 },
+      { x: 404, y: 22, vx: 33, vy: 23 }, { x: 494, y: 28, vx: 32, vy: 20 },
+    ],
+    slowZones: [{ x: 90, y: 15, w: 24, h: 29, scale: 0.45 }, { x: 450, y: 25, w: 26, h: 32, scale: 0.4 }],
+    archers: [
+      { x: 145, y: 4, range: 29, interval: 3.6, speed: 22 }, { x: 205, y: 5, range: 29, interval: 3.5, speed: 22 },
+      { x: 330, y: 10, range: 30, interval: 3.4, speed: 23 }, { x: 385, y: 6, range: 30, interval: 3.3, speed: 23 },
+      { x: 480, y: 12, range: 30, interval: 3.2, speed: 24 },
+    ],
+    pads: [{ x: 65, y: 0, w: 9 }, { x: 155, y: 3, w: 9 }, { x: 245, y: 7, w: 9 }, { x: 335, y: 7, w: 9 }, { x: 425, y: 6, w: 9 }, { x: 515, y: 11, w: 9 }],
+    finishX: 531.5,
+    finishY: 26,
+    coinTimes: { gold: 105, silver: 140 },
+  },
+  {
+    name: 'Vault in the Clouds',  // level 36: five caches along the approach, zipline and finish
+    tip: 'The cloud vault is open! Collect chests on the way up and during the zipline ride!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 160, y: 26, w: 28 }, { x: 540, y: 16, w: 70 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13, move: { dx: 2, dy: 0, seconds: 2.8 } },
+      { x: 41, y: 15 }, { x: 53, y: 17 }, { x: 65, y: 19 }, { x: 77, y: 21 }, { x: 89, y: 23 },
+      { x: 101, y: 25, move: { dx: 0, dy: 1.5, seconds: 2.8 } }, { x: 113, y: 27 },
+      { x: 125, y: 29 }, { x: 137, y: 31 }, { x: 149, y: 33 }, { x: 160, y: 35 },
+    ],
+    ziplines: [{ start: { x: 172, y: 38 }, end: { x: 480, y: 22 }, startBaseY: 26, endBaseY: 16, radius: 6 }],
+    coinCaches: [
+      { x: 80, y: 15, value: 30 }, { x: 150, y: 29, value: 30 }, { x: 250, y: 31, value: 30 },
+      { x: 360, y: 26, value: 30 }, { x: 470, y: 20, value: 30 },
+    ],
+    slowZones: [{ x: 305, y: 27, w: 36, h: 25, scale: 0.45 }],
+    archers: [
+      { x: 52, y: 1, range: 26, delay: 2, interval: 4.2, speed: 21 }, { x: 135, y: 12, range: 26, delay: 2, interval: 4.2, speed: 21 },
+      { x: 225, y: 5, range: 24, delay: 2.4, interval: 4.4, speed: 21 }, { x: 355, y: 7, range: 24, delay: 2.6, interval: 4.4, speed: 21 },
+      { x: 455, y: 16, range: 25, delay: 2.2, interval: 4.2, speed: 21 },
+    ],
+    pads: [{ x: 38, y: -2, w: 8 }, { x: 82, y: 5, w: 8 }, { x: 128, y: 13, w: 8 }],
+    finishX: 504.5,
+    finishY: 16,
+    coinTimes: { gold: 85, silver: 115 },
+  },
+  {
+    name: 'Loot Lagoon',         // level 37: four rich caches above a trampoline lagoon
+    tip: 'The lagoon is full of loot! Steer through the chests while the trampolines keep you safe.',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 500, y: 10, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13 }, { x: 41, y: 15 },
+      { x: 105, y: 17 }, { x: 118, y: 20 }, { x: 131, y: 17 }, { x: 190, y: 14 },
+      { x: 203, y: 11 }, { x: 216, y: 14 }, { x: 278, y: 18 }, { x: 291, y: 21 },
+      { x: 304, y: 18 }, { x: 365, y: 14 }, { x: 378, y: 17 }, { x: 391, y: 20 },
+      { x: 404, y: 17 }, { x: 417, y: 14 }, { x: 435, y: 13 }, { x: 461, y: 13 },
+    ],
+    coinCaches: [
+      { x: 75, y: 3, value: 35 }, { x: 165, y: 7, value: 35 }, { x: 250, y: 4, value: 35 }, { x: 405, y: 6, value: 35 },
+    ],
+    slowZones: [{ x: 335, y: 9, w: 40, h: 28, scale: 0.4 }],
+    archers: [
+      { x: 125, y: 3, range: 27, interval: 3.8, speed: 21 }, { x: 205, y: 0, range: 28, interval: 3.7, speed: 22 },
+      { x: 320, y: 4, range: 28, interval: 3.6, speed: 22 }, { x: 450, y: 2, range: 29, interval: 3.5, speed: 23 },
+    ],
+    pads: [
+      { x: 50, y: -1, w: 9 }, { x: 60, y: -1, w: 9 }, { x: 70, y: -1, w: 9 }, { x: 80, y: -1, w: 9 }, { x: 90, y: -1, w: 9 },
+      { x: 140, y: 3, w: 9 }, { x: 150, y: 3, w: 9 }, { x: 160, y: 3, w: 9 }, { x: 170, y: 3, w: 9 }, { x: 180, y: 3, w: 9 },
+      { x: 225, y: 0, w: 9 }, { x: 235, y: 0, w: 9 }, { x: 245, y: 0, w: 9 }, { x: 255, y: 0, w: 9 }, { x: 265, y: 0, w: 9 },
+      { x: 315, y: 2, w: 9 }, { x: 325, y: 2, w: 9 }, { x: 335, y: 2, w: 9 }, { x: 345, y: 2, w: 9 }, { x: 355, y: 2, w: 9 },
+      { x: 390, y: 1, w: 9 }, { x: 400, y: 1, w: 9 }, { x: 410, y: 1, w: 9 }, { x: 420, y: 1, w: 9 },
+    ],
+    finishX: 481.5,
+    finishY: 10,
+    coinTimes: { gold: 105, silver: 140 },
+  },
+  {
+    name: 'Treasure Tempest',     // level 38: a full-speed boost course with no caches
+    tip: 'The tempest has blown the treasure away. This one is all about speed!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 580, y: 24, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11, move: { dx: 2, dy: 0, seconds: 2.5 } }, { x: 29, y: 14 },
+      { x: 88, y: 19 }, { x: 102, y: 23, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 116, y: 27 },
+      { x: 175, y: 24 }, { x: 189, y: 20, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 203, y: 16 },
+      { x: 262, y: 19 }, { x: 276, y: 23 }, { x: 290, y: 27, move: { dx: 0, dy: 2, seconds: 2.5 } },
+      { x: 352, y: 31, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 366, y: 27 }, { x: 380, y: 23 },
+      { x: 438, y: 20 }, { x: 452, y: 24, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 466, y: 28 },
+      { x: 526, y: 32 }, { x: 540, y: 28, move: { dx: 3, dy: 0, seconds: 2.4 } }, { x: 561, y: 27 },
+    ],
+    boosts: [
+      { x: 44, y: 14, vx: 31, vy: 21 }, { x: 131, y: 25, vx: 32, vy: 19 }, { x: 218, y: 16, vx: 33, vy: 22 },
+      { x: 305, y: 27, vx: 33, vy: 22 }, { x: 481, y: 28, vx: 33, vy: 23 }, { x: 552, y: 26, vx: 28, vy: 18 },
+    ],
+    archers: [
+      { x: 75, y: 2, range: 30, direction: 1, delay: 1.8, interval: 3.6, speed: 23 }, { x: 155, y: 8, range: 30, interval: 3, speed: 24 },
+      { x: 245, y: 4, range: 30, interval: 2.9, speed: 24 }, { x: 335, y: 12, range: 31, interval: 2.9, speed: 24 },
+      { x: 425, y: 5, range: 31, direction: 1, delay: 1.5, interval: 3.3, speed: 25 }, { x: 530, y: 13, range: 31, interval: 2.8, speed: 25 },
+    ],
+    pads: [{ x: 59, y: 0, w: 9 }, { x: 145, y: 5, w: 9 }, { x: 233, y: 2, w: 9 }, { x: 321, y: 9, w: 9 }, { x: 392, y: 3, w: 9 }, { x: 402, y: 3, w: 9 }, { x: 412, y: 3, w: 9 }, { x: 496, y: 10, w: 9 }, { x: 555, y: 7, w: 9 }],
+    finishX: 561.5,
+    finishY: 24,
+    coinTimes: { gold: 115, silver: 155 },
+  },
+  {
+    name: 'Royal Mint',           // level 39: five valuable caches protected by six guards
+    tip: 'The Royal Mint is packed with coins. Three time bubbles help you empty every chest!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 620, y: 30, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14, move: { dx: 2, dy: 0, seconds: 2.6 } },
+      { x: 88, y: 20 }, { x: 102, y: 24, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 116, y: 28 },
+      { x: 175, y: 25 }, { x: 189, y: 21, move: { dx: 2.5, dy: 0, seconds: 2.5 } }, { x: 203, y: 17 },
+      { x: 262, y: 20 }, { x: 276, y: 24 }, { x: 290, y: 28, move: { dx: 0, dy: 2, seconds: 2.5 } },
+      { x: 352, y: 34 }, { x: 366, y: 30, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 380, y: 26 },
+      { x: 438, y: 23 }, { x: 452, y: 27, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 466, y: 31 },
+      { x: 526, y: 35 }, { x: 540, y: 31, move: { dx: 3, dy: 0, seconds: 2.4 } }, { x: 554, y: 27 },
+      { x: 582, y: 30 }, { x: 601, y: 34 },
+    ],
+    boosts: [{ x: 44, y: 14, vx: 31, vy: 22 }, { x: 131, y: 26, vx: 32, vy: 19 }, { x: 218, y: 17, vx: 33, vy: 22 }, { x: 395, y: 25, vx: 33, vy: 21 }, { x: 481, y: 31, vx: 33, vy: 20 }],
+    coinCaches: [
+      { x: 80, y: 12, value: 40 }, { x: 190, y: 13, value: 40 }, { x: 350, y: 24, value: 40 },
+      { x: 490, y: 23, value: 40 }, { x: 580, y: 22, value: 40 },
+    ],
+    slowZones: [{ x: 85, y: 15, w: 25, h: 30, scale: 0.45 }, { x: 350, y: 27, w: 26, h: 34, scale: 0.4 }, { x: 535, y: 29, w: 27, h: 34, scale: 0.45 }],
+    archers: [
+      { x: 145, y: 7, range: 29, interval: 3.5, speed: 23 }, { x: 205, y: 5, range: 29, direction: 1, delay: 1.8, interval: 3.8, speed: 23 },
+      { x: 315, y: 11, range: 30, interval: 3.4, speed: 23 }, { x: 415, y: 8, range: 30, interval: 3.3, speed: 24 },
+      { x: 500, y: 14, range: 30, direction: 1, delay: 1.8, interval: 3.7, speed: 24 }, { x: 590, y: 12, range: 30, interval: 3.2, speed: 24 },
+    ],
+    pads: [{ x: 59, y: 0, w: 9 }, { x: 145, y: 5, w: 9 }, { x: 233, y: 2, w: 9 }, { x: 305, y: 12, w: 9 }, { x: 315, y: 12, w: 9 }, { x: 325, y: 12, w: 9 }, { x: 335, y: 12, w: 9 }, { x: 408, y: 4, w: 9 }, { x: 418, y: 4, w: 9 }, { x: 428, y: 4, w: 9 }, { x: 500, y: 12, w: 9 }, { x: 575, y: 8, w: 9 }],
+    finishX: 601.5,
+    finishY: 30,
+    coinTimes: { gold: 125, silver: 165 },
+  },
+  {
+    name: 'Fortune Finale',       // level 40: six big caches and every major game mechanic
+    tip: 'The Fortune Finale has 300 coins in chests. Use every skill and claim your fortune!',
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 700, y: 36, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14, move: { dx: 2, dy: 0, seconds: 2.5 } },
+      { x: 88, y: 20 }, { x: 102, y: 24, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 116, y: 28 },
+      { x: 175, y: 25 }, { x: 189, y: 21, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 203, y: 17 },
+      { x: 262, y: 20 }, { x: 276, y: 24 }, { x: 290, y: 28, move: { dx: 0, dy: 2, seconds: 2.5 } },
+      { x: 352, y: 34 }, { x: 366, y: 30, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 380, y: 26 },
+      { x: 438, y: 23 }, { x: 452, y: 27, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 466, y: 31 },
+      { x: 526, y: 37 }, { x: 540, y: 33, move: { dx: 3, dy: 0, seconds: 2.4 } }, { x: 554, y: 29 },
+      { x: 612, y: 31 }, { x: 626, y: 35, move: { dx: 0, dy: 2, seconds: 2.4 } }, { x: 640, y: 39 },
+      { x: 654, y: 36, move: { dx: 2.5, dy: 0, seconds: 2.3 } }, { x: 680, y: 40 },
+    ],
+    boosts: [{ x: 44, y: 14, vx: 31, vy: 22 }, { x: 131, y: 26, vx: 32, vy: 19 }, { x: 218, y: 17, vx: 33, vy: 22 }, { x: 395, y: 25, vx: 33, vy: 21 }, { x: 481, y: 31, vx: 33, vy: 24 }, { x: 569, y: 29, vx: 32, vy: 20 }],
+    coinCaches: [
+      { x: 80, y: 12, value: 50 }, { x: 190, y: 13, value: 50 }, { x: 350, y: 25, value: 50 },
+      { x: 450, y: 20, value: 50 }, { x: 590, y: 21, value: 50 }, { x: 670, y: 29, value: 50 },
+    ],
+    slowZones: [{ x: 80, y: 14, w: 22, h: 29, scale: 0.45 }, { x: 250, y: 18, w: 24, h: 31, scale: 0.4 }, { x: 525, y: 30, w: 25, h: 35, scale: 0.4 }, { x: 640, y: 31, w: 26, h: 35, scale: 0.45 }],
+    archers: [
+      { x: 145, y: 7, range: 30, interval: 3.2, speed: 24 }, { x: 205, y: 5, range: 30, direction: 1, delay: 1.5, interval: 3.4, speed: 24 },
+      { x: 315, y: 11, range: 31, interval: 3.1, speed: 24 }, { x: 415, y: 8, range: 31, interval: 3, speed: 25 },
+      { x: 490, y: 14, range: 31, direction: 1, delay: 1.5, interval: 3.3, speed: 25 }, { x: 585, y: 12, range: 31, interval: 3, speed: 25 },
+      { x: 655, y: 18, range: 31, interval: 3, speed: 25 }, { x: 684, y: 36, range: 27, delay: 1.4, interval: 3.1, speed: 23 },
+    ],
+    pads: [{ x: 59, y: 0, w: 9 }, { x: 145, y: 5, w: 9 }, { x: 233, y: 2, w: 9 }, { x: 305, y: 12, w: 9 }, { x: 315, y: 12, w: 9 }, { x: 325, y: 12, w: 9 }, { x: 335, y: 12, w: 9 }, { x: 408, y: 4, w: 9 }, { x: 418, y: 4, w: 9 }, { x: 428, y: 4, w: 9 }, { x: 500, y: 12, w: 9 }, { x: 595, y: 8, w: 9 }, { x: 666, y: 20, w: 8 }],
+    finishX: 681.5,
+    finishY: 36,
+    coinTimes: { gold: 140, silver: 185 },
+  },
+  {
+    name: 'Neon Night Flight',
+    tip: 'Neon rings, electric treasure and midnight time bubbles. Light up the night!',
+    theme: { skyTop: 0x100b35, skyMid: 0x442177, horizon: 0xb264c7, sea: 0x332b68, cloud: 0xb9a7ff, mountainA: 0x28204f, mountainB: 0x4c2a70, snow: 0x36ffe1 },
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 480, y: 22, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14 }, { x: 88, y: 19 }, { x: 102, y: 23, move: { dx: 0, dy: 2, seconds: 2.8 } },
+      { x: 116, y: 20 }, { x: 175, y: 17 }, { x: 189, y: 21, move: { dx: 2, dy: 0, seconds: 2.6 } }, { x: 203, y: 25 },
+      { x: 262, y: 29 }, { x: 276, y: 25 }, { x: 290, y: 21 }, { x: 352, y: 24 }, { x: 366, y: 28, move: { dx: 0, dy: 2, seconds: 2.7 } },
+      { x: 380, y: 24 }, { x: 438, y: 22 }, { x: 461, y: 25 },
+    ],
+    boosts: [{ x: 44, y: 14, vx: 31, vy: 21 }, { x: 131, y: 19, vx: 32, vy: 19 }, { x: 218, y: 24, vx: 33, vy: 22 }, { x: 395, y: 23, vx: 32, vy: 19 }],
+    coinCaches: [{ x: 80, y: 12, value: 35 }, { x: 260, y: 21, value: 35 }, { x: 420, y: 15, value: 35 }],
+    slowZones: [{ x: 85, y: 14, w: 25, h: 29, scale: 0.45 }, { x: 350, y: 23, w: 28, h: 32, scale: 0.4 }],
+    archers: [
+      { x: 145, y: 4, range: 27, interval: 4, speed: 21 }, { x: 205, y: 5, range: 28, interval: 3.8, speed: 21 },
+      { x: 325, y: 8, range: 28, interval: 3.7, speed: 22 }, { x: 445, y: 10, range: 28, interval: 3.6, speed: 22 },
+    ],
+    pads: [{ x: 60, y: 0, w: 9 }, { x: 150, y: 3, w: 9 }, { x: 240, y: 7, w: 9 }, { x: 410, y: 6, w: 9 }],
+    finishX: 461.5,
+    finishY: 22,
+    coinTimes: { gold: 100, silver: 135 },
+  },
+  {
+    name: "Dragon's Hoard",
+    tip: 'Four dragon chests sit off the main line. Risk the detours for 180 coins!',
+    theme: { skyTop: 0x6f1d2b, skyMid: 0xe85d35, horizon: 0xffd08a, sea: 0x9c4d4a, cloud: 0xffd6ae, mountainA: 0x71323a, mountainB: 0xa94335, snow: 0xffd21f },
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 540, y: 32, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14 }, { x: 41, y: 17 }, { x: 53, y: 20 }, { x: 65, y: 23 },
+      { x: 77, y: 26 }, { x: 89, y: 29 }, { x: 101, y: 32 }, { x: 116, y: 29, move: { dx: 2, dy: 0, seconds: 2.8 } },
+      { x: 131, y: 26 }, { x: 146, y: 29 }, { x: 161, y: 33 }, { x: 176, y: 36 }, { x: 191, y: 33 },
+      { x: 206, y: 29 }, { x: 221, y: 26 }, { x: 236, y: 29 }, { x: 251, y: 33 }, { x: 266, y: 37 },
+      { x: 281, y: 40, move: { dx: 0, dy: 2, seconds: 2.8 } }, { x: 296, y: 36 }, { x: 311, y: 32 }, { x: 326, y: 29 },
+      { x: 341, y: 32 }, { x: 356, y: 36 }, { x: 371, y: 39 }, { x: 386, y: 36, move: { dx: 2.5, dy: 0, seconds: 2.6 } },
+      { x: 401, y: 32 }, { x: 416, y: 29 }, { x: 431, y: 32 }, { x: 446, y: 35 }, { x: 461, y: 33 }, { x: 476, y: 30 }, { x: 501, y: 34 }, { x: 521, y: 36 },
+    ],
+    coinCaches: [{ x: 110, y: 23, value: 45 }, { x: 275, y: 29, value: 45 }, { x: 380, y: 27, value: 45 }, { x: 490, y: 24, value: 45 }],
+    archers: [
+      { x: 60, y: 5, range: 28, interval: 3.8, speed: 22 }, { x: 155, y: 14, range: 29, interval: 3.7, speed: 22 },
+      { x: 240, y: 15, range: 29, interval: 3.6, speed: 23 }, { x: 345, y: 20, range: 30, interval: 3.5, speed: 23 },
+      { x: 480, y: 20, range: 30, interval: 3.4, speed: 24 },
+    ],
+    pads: [{ x: 80, y: 5, w: 9 }, { x: 182, y: 12, w: 9 }, { x: 306, y: 16, w: 9 }, { x: 446, y: 20, w: 9 }],
+    finishX: 521.5,
+    finishY: 32,
+    coinTimes: { gold: 115, silver: 150 },
+  },
+  {
+    name: 'Crystal Cloud Garden',
+    tip: 'Bounce through crystal treasure and three sparkling garden time bubbles!',
+    theme: { skyTop: 0x3476c8, skyMid: 0x75dfff, horizon: 0xe3dcff, sea: 0xb9eafa, cloud: 0xf3efff, mountainA: 0x8f7bff, mountainB: 0x75c9c8, snow: 0xffffff },
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 500, y: 12, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13 }, { x: 41, y: 15 }, { x: 110, y: 17 }, { x: 123, y: 20 },
+      { x: 136, y: 17 }, { x: 195, y: 14 }, { x: 208, y: 11 }, { x: 221, y: 14 }, { x: 285, y: 18 },
+      { x: 298, y: 21 }, { x: 311, y: 18 }, { x: 370, y: 14, move: { dx: 2, dy: 0, seconds: 2.8 } },
+      { x: 383, y: 17 }, { x: 445, y: 16 }, { x: 481, y: 15 },
+    ],
+    coinCaches: [{ x: 75, y: 3, value: 35 }, { x: 170, y: 7, value: 35 }, { x: 280, y: 4, value: 35 }, { x: 410, y: 5, value: 35 }],
+    slowZones: [{ x: 75, y: 8, w: 34, h: 27, scale: 0.45 }, { x: 255, y: 9, w: 38, h: 28, scale: 0.4 }, { x: 420, y: 9, w: 36, h: 28, scale: 0.45 }],
+    archers: [
+      { x: 125, y: 3, range: 26, interval: 4.2, speed: 20 }, { x: 200, y: 0, range: 27, interval: 4, speed: 21 },
+      { x: 325, y: 4, range: 27, interval: 3.9, speed: 21 }, { x: 450, y: 2, range: 28, interval: 3.8, speed: 22 },
+    ],
+    pads: [
+      { x: 50, y: -1, w: 9 }, { x: 60, y: -1, w: 9 }, { x: 70, y: -1, w: 9 }, { x: 80, y: -1, w: 9 }, { x: 90, y: -1, w: 9 }, { x: 100, y: -1, w: 9 },
+      { x: 140, y: 3, w: 9 }, { x: 150, y: 3, w: 9 }, { x: 160, y: 3, w: 9 }, { x: 170, y: 3, w: 9 }, { x: 180, y: 3, w: 9 },
+      { x: 230, y: 0, w: 9 }, { x: 240, y: 0, w: 9 }, { x: 250, y: 0, w: 9 }, { x: 260, y: 0, w: 9 }, { x: 270, y: 0, w: 9 },
+      { x: 320, y: 3, w: 9 }, { x: 330, y: 3, w: 9 }, { x: 340, y: 3, w: 9 }, { x: 350, y: 3, w: 9 }, { x: 360, y: 3, w: 9 },
+      { x: 395, y: 1, w: 9 }, { x: 405, y: 1, w: 9 }, { x: 415, y: 1, w: 9 }, { x: 425, y: 1, w: 9 },
+    ],
+    finishX: 481.5,
+    finishY: 12,
+    coinTimes: { gold: 105, silver: 140 },
+  },
+  {
+    name: 'Thunderbolt Railway',
+    tip: 'Ride the storm railway! Moving anchors lead to a lightning-fast cable crossing.',
+    theme: { skyTop: 0x101c3d, skyMid: 0x35527a, horizon: 0xa9c3d9, sea: 0x607c9c, cloud: 0xb9c7dc, mountainA: 0x263b5b, mountainB: 0x3f5773, snow: 0xffe45c },
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 150, y: 24, w: 28 }, { x: 460, y: 18, w: 70 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13, move: { dx: 2, dy: 0, seconds: 2.5 } }, { x: 41, y: 15 },
+      { x: 53, y: 17, move: { dx: 0, dy: 1.5, seconds: 2.6 } }, { x: 65, y: 19 }, { x: 77, y: 21 },
+      { x: 89, y: 23, move: { dx: 2, dy: 0, seconds: 2.5 } }, { x: 101, y: 25 }, { x: 113, y: 27 },
+      { x: 125, y: 29, move: { dx: 0, dy: 1.5, seconds: 2.6 } }, { x: 137, y: 31 }, { x: 149, y: 33 },
+    ],
+    ziplines: [{ start: { x: 160, y: 36 }, end: { x: 420, y: 22 }, startBaseY: 24, endBaseY: 18, radius: 6 }],
+    slowZones: [{ x: 285, y: 27, w: 34, h: 25, scale: 0.45 }],
+    archers: [
+      { x: 50, y: 1, range: 26, delay: 2, interval: 4.2, speed: 21 }, { x: 110, y: 10, range: 26, delay: 2, interval: 4.2, speed: 21 },
+      { x: 230, y: 4, range: 23, delay: 2.4, interval: 4.4, speed: 21 }, { x: 360, y: 8, range: 24, delay: 2.6, interval: 4.4, speed: 21 },
+    ],
+    pads: [{ x: 38, y: -2, w: 8 }, { x: 82, y: 5, w: 8 }, { x: 128, y: 13, w: 8 }],
+    finishX: 424.5,
+    finishY: 18,
+    coinTimes: { gold: 75, silver: 105 },
+  },
+  {
+    name: 'Candy Cloud Carnival',
+    tip: 'Pink skies, bouncy clouds, sweet treasure and four carnival boost rings!',
+    theme: { skyTop: 0xb64ab8, skyMid: 0xff8ac2, horizon: 0xffe4f2, sea: 0xf1c6ec, cloud: 0xfff2fb, mountainA: 0xff8ad8, mountainB: 0x8f7bff, snow: 0xffe14d },
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 540, y: 18, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14 }, { x: 91, y: 19 }, { x: 105, y: 23 }, { x: 119, y: 20 },
+      { x: 181, y: 16 }, { x: 195, y: 20, move: { dx: 2, dy: 0, seconds: 2.7 } }, { x: 209, y: 24 },
+      { x: 271, y: 28 }, { x: 285, y: 32 }, { x: 299, y: 28 }, { x: 361, y: 23 }, { x: 375, y: 19 },
+      { x: 389, y: 23 }, { x: 451, y: 27 }, { x: 465, y: 31 }, { x: 479, y: 27 }, { x: 521, y: 22 },
+    ],
+    boosts: [{ x: 44, y: 14, vx: 31, vy: 21, radius: 2.5 }, { x: 134, y: 19, vx: 32, vy: 19, radius: 2.5 }, { x: 224, y: 23, vx: 33, vy: 22, radius: 2.5 }, { x: 404, y: 22, vx: 33, vy: 21, radius: 2.5 }],
+    coinCaches: [{ x: 80, y: 12, value: 40 }, { x: 250, y: 18, value: 40 }, { x: 420, y: 16, value: 40 }, { x: 500, y: 15, value: 40 }],
+    slowZones: [{ x: 90, y: 15, w: 26, h: 29, scale: 0.45 }, { x: 450, y: 24, w: 28, h: 32, scale: 0.4 }],
+    archers: [
+      { x: 145, y: 4, range: 26, interval: 4.2, speed: 20 }, { x: 205, y: 5, range: 27, interval: 4, speed: 21 },
+      { x: 335, y: 10, range: 27, interval: 3.9, speed: 21 }, { x: 500, y: 10, range: 28, interval: 3.8, speed: 22 },
+    ],
+    pads: [{ x: 65, y: 0, w: 10 }, { x: 155, y: 3, w: 10 }, { x: 245, y: 7, w: 10 }, { x: 335, y: 7, w: 10 }, { x: 425, y: 6, w: 10 }, { x: 505, y: 10, w: 10 }],
+    finishX: 521.5,
+    finishY: 18,
+    coinTimes: { gold: 105, silver: 140 },
+  },
+  {
+    name: 'Meteor Mile',
+    tip: 'A red-hot sprint! Chain six meteor rings and outrun the crossfire.',
+    theme: { skyTop: 0x3b1025, skyMid: 0xa52b36, horizon: 0xffa45e, sea: 0x713344, cloud: 0xe9a08e, mountainA: 0x541d31, mountainB: 0x7f2934, snow: 0xffb21f },
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 600, y: 26, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11, move: { dx: 2, dy: 0, seconds: 2.5 } }, { x: 29, y: 14 }, { x: 88, y: 19 },
+      { x: 102, y: 23, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 116, y: 27 }, { x: 175, y: 24 },
+      { x: 189, y: 20, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 203, y: 16 }, { x: 262, y: 19 },
+      { x: 276, y: 23 }, { x: 290, y: 27, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 352, y: 31 },
+      { x: 366, y: 27, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 380, y: 23 }, { x: 438, y: 20 },
+      { x: 452, y: 24, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 466, y: 28 }, { x: 526, y: 32 }, { x: 540, y: 28 }, { x: 581, y: 29 },
+    ],
+    boosts: [{ x: 44, y: 14, vx: 31, vy: 21 }, { x: 131, y: 25, vx: 32, vy: 19 }, { x: 218, y: 16, vx: 33, vy: 22 }, { x: 305, y: 27, vx: 33, vy: 22 }, { x: 481, y: 28, vx: 33, vy: 23 }, { x: 552, y: 27, vx: 30, vy: 20 }],
+    archers: [
+      { x: 75, y: 2, range: 30, direction: 1, delay: 1.8, interval: 3.6, speed: 23 }, { x: 155, y: 8, range: 30, interval: 3, speed: 24 },
+      { x: 245, y: 4, range: 30, interval: 2.9, speed: 24 }, { x: 335, y: 12, range: 31, interval: 2.9, speed: 24 },
+      { x: 425, y: 5, range: 31, direction: 1, delay: 1.5, interval: 3.3, speed: 25 }, { x: 550, y: 13, range: 31, interval: 2.8, speed: 25 },
+    ],
+    pads: [{ x: 59, y: 0, w: 10 }, { x: 145, y: 5, w: 10 }, { x: 233, y: 2, w: 10 }, { x: 321, y: 9, w: 10 }, { x: 392, y: 3, w: 10 }, { x: 402, y: 3, w: 10 }, { x: 412, y: 3, w: 10 }, { x: 496, y: 10, w: 10 }, { x: 565, y: 8, w: 10 }],
+    finishX: 581.5,
+    finishY: 26,
+    coinTimes: { gold: 115, silver: 155 },
+  },
+  {
+    name: 'Clockwork Citadel',
+    tip: 'Five mint chests, four clock bubbles and a castle full of moving machinery!',
+    theme: { skyTop: 0x39639b, skyMid: 0xe0a34c, horizon: 0xffedba, sea: 0xc4b183, cloud: 0xffe9bd, mountainA: 0x80684d, mountainB: 0xa9884e, snow: 0xffd21f },
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 620, y: 30, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14, move: { dx: 2, dy: 0, seconds: 2.6 } }, { x: 88, y: 20 },
+      { x: 102, y: 24, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 116, y: 28 }, { x: 175, y: 25 },
+      { x: 189, y: 21, move: { dx: 2.5, dy: 0, seconds: 2.5 } }, { x: 203, y: 17 }, { x: 262, y: 20 },
+      { x: 276, y: 24 }, { x: 290, y: 28, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 352, y: 34 },
+      { x: 366, y: 30, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 380, y: 26 }, { x: 438, y: 23 },
+      { x: 452, y: 27, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 466, y: 31 }, { x: 526, y: 35 },
+      { x: 540, y: 31, move: { dx: 3, dy: 0, seconds: 2.4 } }, { x: 554, y: 27 }, { x: 582, y: 30 }, { x: 601, y: 34 },
+    ],
+    boosts: [{ x: 44, y: 14, vx: 31, vy: 22 }, { x: 131, y: 26, vx: 32, vy: 19 }, { x: 218, y: 17, vx: 33, vy: 22 }, { x: 395, y: 25, vx: 33, vy: 21 }, { x: 481, y: 31, vx: 33, vy: 20 }],
+    coinCaches: [{ x: 80, y: 12, value: 40 }, { x: 190, y: 13, value: 40 }, { x: 350, y: 24, value: 40 }, { x: 490, y: 23, value: 40 }, { x: 580, y: 22, value: 40 }],
+    slowZones: [{ x: 85, y: 15, w: 25, h: 30, scale: 0.45 }, { x: 260, y: 19, w: 25, h: 31, scale: 0.4 }, { x: 350, y: 27, w: 26, h: 34, scale: 0.4 }, { x: 535, y: 29, w: 27, h: 34, scale: 0.45 }],
+    archers: [
+      { x: 145, y: 7, range: 29, interval: 3.5, speed: 23 }, { x: 205, y: 5, range: 29, direction: 1, delay: 1.8, interval: 3.8, speed: 23 },
+      { x: 315, y: 11, range: 30, interval: 3.4, speed: 23 }, { x: 415, y: 8, range: 30, interval: 3.3, speed: 24 },
+      { x: 500, y: 14, range: 30, direction: 1, delay: 1.8, interval: 3.7, speed: 24 }, { x: 590, y: 12, range: 30, interval: 3.2, speed: 24 },
+    ],
+    pads: [{ x: 59, y: 0, w: 9 }, { x: 145, y: 5, w: 9 }, { x: 233, y: 2, w: 9 }, { x: 305, y: 12, w: 9 }, { x: 315, y: 12, w: 9 }, { x: 325, y: 12, w: 9 }, { x: 335, y: 12, w: 9 }, { x: 408, y: 4, w: 9 }, { x: 418, y: 4, w: 9 }, { x: 428, y: 4, w: 9 }, { x: 500, y: 12, w: 9 }, { x: 575, y: 8, w: 9 }],
+    finishX: 601.5,
+    finishY: 30,
+    coinTimes: { gold: 125, silver: 165 },
+  },
+  {
+    name: 'Sky Pirate Plunder',
+    tip: 'Six pirate chests and 270 coins! Swing aboard, ride the cable and plunder the sky!',
+    theme: { skyTop: 0x087e9b, skyMid: 0x36b8b0, horizon: 0xc9f4df, sea: 0x69c9bd, cloud: 0xe4fff1, mountainA: 0x237b72, mountainB: 0x3c9b75, snow: 0xffd21f },
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 160, y: 26, w: 28 }, { x: 540, y: 16, w: 70 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 13, move: { dx: 2, dy: 0, seconds: 2.8 } }, { x: 41, y: 15 },
+      { x: 53, y: 17 }, { x: 65, y: 19 }, { x: 77, y: 21 }, { x: 89, y: 23 }, { x: 101, y: 25, move: { dx: 0, dy: 1.5, seconds: 2.8 } },
+      { x: 113, y: 27 }, { x: 125, y: 29 }, { x: 137, y: 31 }, { x: 149, y: 33 }, { x: 160, y: 35 },
+    ],
+    ziplines: [{ start: { x: 172, y: 38 }, end: { x: 480, y: 22 }, startBaseY: 26, endBaseY: 16, radius: 6 }],
+    coinCaches: [
+      { x: 80, y: 15, value: 45 }, { x: 150, y: 29, value: 45 }, { x: 250, y: 31, value: 45 },
+      { x: 360, y: 26, value: 45 }, { x: 470, y: 20, value: 45 }, { x: 500, y: 18, value: 45 },
+    ],
+    slowZones: [{ x: 95, y: 18, w: 25, h: 30, scale: 0.45 }, { x: 305, y: 27, w: 36, h: 25, scale: 0.4 }],
+    archers: [
+      { x: 52, y: 1, range: 26, delay: 2, interval: 4.2, speed: 21 }, { x: 135, y: 12, range: 26, delay: 2, interval: 4.2, speed: 21 },
+      { x: 225, y: 5, range: 24, delay: 2.4, interval: 4.4, speed: 21 }, { x: 355, y: 7, range: 24, delay: 2.6, interval: 4.4, speed: 21 },
+      { x: 495, y: 16, range: 23, delay: 2.2, interval: 4.2, speed: 21 },
+    ],
+    pads: [{ x: 38, y: -2, w: 8 }, { x: 82, y: 5, w: 8 }, { x: 128, y: 13, w: 8 }],
+    finishX: 504.5,
+    finishY: 16,
+    coinTimes: { gold: 90, silver: 120 },
+  },
+  {
+    name: 'Voidwalker Gauntlet',
+    tip: 'The void bends time and space. Survive its eight guardians and escape!',
+    theme: { skyTop: 0x070513, skyMid: 0x241344, horizon: 0x78539b, sea: 0x211b3c, cloud: 0x806f9e, mountainA: 0x171329, mountainB: 0x35245f, snow: 0xc368ff },
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 680, y: 34, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14, move: { dx: 2, dy: 0, seconds: 2.4 } }, { x: 88, y: 20 },
+      { x: 102, y: 24, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 116, y: 28 }, { x: 175, y: 25 },
+      { x: 189, y: 21, move: { dx: 2.5, dy: 0, seconds: 2.4 } }, { x: 203, y: 17 }, { x: 262, y: 20 },
+      { x: 276, y: 24 }, { x: 290, y: 28, move: { dx: 0, dy: 2, seconds: 2.4 } }, { x: 352, y: 34 },
+      { x: 366, y: 30, move: { dx: 2.5, dy: 0, seconds: 2.3 } }, { x: 380, y: 26 }, { x: 438, y: 23 },
+      { x: 452, y: 27, move: { dx: 0, dy: 2, seconds: 2.4 } }, { x: 466, y: 31 }, { x: 526, y: 37 },
+      { x: 540, y: 33, move: { dx: 3, dy: 0, seconds: 2.3 } }, { x: 554, y: 29 }, { x: 612, y: 31 }, { x: 626, y: 35 }, { x: 661, y: 38 },
+    ],
+    boosts: [{ x: 44, y: 14, vx: 31, vy: 22 }, { x: 131, y: 26, vx: 32, vy: 19 }, { x: 218, y: 17, vx: 33, vy: 22 }, { x: 395, y: 25, vx: 33, vy: 21 }, { x: 481, y: 31, vx: 33, vy: 24 }, { x: 569, y: 29, vx: 32, vy: 20 }],
+    slowZones: [{ x: 80, y: 14, w: 22, h: 29, scale: 0.45 }, { x: 350, y: 27, w: 24, h: 34, scale: 0.4 }, { x: 630, y: 30, w: 27, h: 35, scale: 0.4 }],
+    archers: [
+      { x: 145, y: 7, range: 30, interval: 3.2, speed: 24 }, { x: 205, y: 5, range: 30, direction: 1, delay: 1.5, interval: 3.4, speed: 24 },
+      { x: 315, y: 11, range: 31, interval: 3.1, speed: 24 }, { x: 415, y: 8, range: 31, interval: 3, speed: 25 },
+      { x: 490, y: 14, range: 31, direction: 1, delay: 1.5, interval: 3.3, speed: 25 }, { x: 585, y: 12, range: 31, interval: 3, speed: 25 },
+      { x: 640, y: 18, range: 31, interval: 3, speed: 25 }, { x: 665, y: 34, range: 27, delay: 1.4, interval: 3.1, speed: 23 },
+    ],
+    pads: [{ x: 59, y: 0, w: 9 }, { x: 145, y: 5, w: 9 }, { x: 233, y: 2, w: 9 }, { x: 305, y: 12, w: 9 }, { x: 315, y: 12, w: 9 }, { x: 325, y: 12, w: 9 }, { x: 335, y: 12, w: 9 }, { x: 408, y: 4, w: 9 }, { x: 418, y: 4, w: 9 }, { x: 428, y: 4, w: 9 }, { x: 500, y: 12, w: 9 }, { x: 595, y: 8, w: 9 }, { x: 650, y: 18, w: 9 }],
+    finishX: 661.5,
+    finishY: 34,
+    coinTimes: { gold: 135, silver: 180 },
+  },
+  {
+    name: 'Celebration Universe',
+    tip: 'The ultimate celebration: 600 coins in chests and every trick in the universe!',
+    theme: { skyTop: 0x2464d8, skyMid: 0x36c5e8, horizon: 0xfff0b8, sea: 0xb9eafa, cloud: 0xffffff, mountainA: 0xff8ad8, mountainB: 0x63d878, snow: 0xffe14d },
+    camMinY: 8,
+    start: { x: -2, y: 0 },
+    platforms: [{ x: -3, y: 0, w: 12 }, { x: 760, y: 40, w: 36 }],
+    anchors: [
+      { x: 5, y: 9 }, { x: 17, y: 11 }, { x: 29, y: 14, move: { dx: 2, dy: 0, seconds: 2.6 } }, { x: 88, y: 20 },
+      { x: 102, y: 24, move: { dx: 0, dy: 2, seconds: 2.7 } }, { x: 116, y: 28 }, { x: 175, y: 25 },
+      { x: 189, y: 21, move: { dx: 2.5, dy: 0, seconds: 2.5 } }, { x: 203, y: 17 }, { x: 262, y: 20 },
+      { x: 276, y: 24 }, { x: 290, y: 28, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 352, y: 34 },
+      { x: 366, y: 30, move: { dx: 2.5, dy: 0, seconds: 2.5 } }, { x: 380, y: 26 }, { x: 438, y: 23 },
+      { x: 452, y: 27, move: { dx: 0, dy: 2, seconds: 2.6 } }, { x: 466, y: 31 }, { x: 526, y: 37 },
+      { x: 540, y: 33, move: { dx: 3, dy: 0, seconds: 2.5 } }, { x: 554, y: 29 }, { x: 612, y: 31 },
+      { x: 626, y: 35, move: { dx: 0, dy: 2, seconds: 2.5 } }, { x: 640, y: 39 }, { x: 700, y: 42 }, { x: 740, y: 44 },
+    ],
+    boosts: [{ x: 44, y: 14, vx: 31, vy: 22 }, { x: 131, y: 26, vx: 32, vy: 19 }, { x: 218, y: 17, vx: 33, vy: 22 }, { x: 395, y: 25, vx: 33, vy: 21 }, { x: 481, y: 31, vx: 33, vy: 24 }, { x: 655, y: 38, vx: 33, vy: 22 }],
+    coinCaches: [
+      { x: 80, y: 12, value: 75 }, { x: 190, y: 13, value: 75 }, { x: 350, y: 25, value: 75 }, { x: 450, y: 20, value: 75 },
+      { x: 590, y: 21, value: 75 }, { x: 635, y: 30, value: 75 }, { x: 690, y: 32, value: 75 }, { x: 735, y: 36, value: 75 },
+    ],
+    slowZones: [{ x: 80, y: 14, w: 24, h: 29, scale: 0.45 }, { x: 250, y: 18, w: 25, h: 31, scale: 0.4 }, { x: 350, y: 27, w: 25, h: 34, scale: 0.45 }, { x: 525, y: 30, w: 26, h: 35, scale: 0.4 }, { x: 650, y: 32, w: 28, h: 36, scale: 0.45 }],
+    archers: [
+      { x: 145, y: 7, range: 27, interval: 4, speed: 21, aimLead: 0.65 }, { x: 205, y: 5, range: 27, direction: 1, delay: 2, interval: 4.2, speed: 21, aimLead: 0.65 },
+      { x: 315, y: 11, range: 28, interval: 3.9, speed: 22, aimLead: 0.65 }, { x: 415, y: 8, range: 28, interval: 3.8, speed: 22, aimLead: 0.65 },
+      { x: 490, y: 14, range: 28, direction: 1, delay: 2, interval: 4.1, speed: 22, aimLead: 0.65 }, { x: 585, y: 12, range: 28, interval: 3.8, speed: 22, aimLead: 0.65 },
+      { x: 655, y: 18, range: 28, interval: 3.7, speed: 23, aimLead: 0.65 }, { x: 730, y: 30, range: 25, delay: 2, interval: 4, speed: 21, aimLead: 0.65 },
+    ],
+    pads: [{ x: 59, y: 0, w: 10 }, { x: 145, y: 5, w: 10 }, { x: 233, y: 2, w: 10 }, { x: 305, y: 12, w: 10 }, { x: 315, y: 12, w: 10 }, { x: 325, y: 12, w: 10 }, { x: 335, y: 12, w: 10 }, { x: 408, y: 4, w: 10 }, { x: 418, y: 4, w: 10 }, { x: 428, y: 4, w: 10 }, { x: 500, y: 12, w: 10 }, { x: 595, y: 8, w: 10 }, { x: 680, y: 18, w: 10 }, { x: 725, y: 24, w: 10 }],
+    finishX: 741.5,
+    finishY: 40,
+    coinTimes: { gold: 155, silver: 200 },
+  },
+];
+
+// ============================================================
+// 3. PHYSICS
+// ============================================================
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+// The stickman's raised hands sit this far below a zipline cable.
+const ZIPLINE_DROP = 1.65;
+
+// A "sim" is the stickman's physical state: where it is, how fast it moves,
+// and what it is hanging from.
+function createSim(level) {
+  return {
+    x: level.start.x, y: level.start.y,
+    vx: 0, vy: 0,
+    hook: -1,          // index of the anchor we hang from (-1 = not hooked)
+    rope: 0,           // current rope length
+    ropeGoal: 0,       // the length the rope is reeling in to
+    taut: false,       // is the rope pulled tight?
+    grounded: true,    // standing on the ground? (the stickman starts on the start island)
+    target: -1,        // the anchor we would grab if we pressed the button now
+    lastHook: -1,      // the anchor we let go of most recently
+    sinceRelease: 99,  // seconds since we last let go
+    t: 0,              // seconds since the level started (moving anchors use it)
+    boostCooldowns: (level.boosts || []).map(() => 0), // seconds until each boost ring can fire again
+    archerCooldowns: (level.archers || []).map((a) => a.delay ?? ARCHER_RULES.delay),
+    arrows: [],        // arrows currently flying: x/y, velocity and remaining life
+    arrowHit: false,   // the game loop turns this into the retry screen
+    cacheCollected: (level.coinCaches || []).map(() => false),
+    finished: false,   // stops chests being collected after a win or death
+    flightTime: 0,     // seconds of potion flight remaining (0 = normal grappling)
+    slowZone: -1,      // which slow-motion zone contains the player (-1 = normal speed)
+    timeScale: 1,      // 1 = normal physics speed, lower = slow motion
+    zip: -1,           // index of the zipline being ridden (-1 = not riding)
+    zipDistance: 0,    // distance travelled along the cable
+    zipSpeed: 0,       // current speed along the cable
+    zipCooldown: 0,    // prevents instantly grabbing the handle again after letting go
+    events: [],        // things that just happened: 'hook:3', 'boost:1', 'arrow:0', 'cache:2'
+  };
+}
+
+// Where an anchor is right now, and how fast it is moving. Most anchors stay
+// put. One with a "move" slides back and forth around its spot: dx/dy say how
+// far, seconds says how long one full there-and-back trip takes.
+// The answer is written into "out" so no new objects are created while playing.
+function anchorAt(anchor, time, out) {
+  const m = anchor.move;
+  if (!m) {
+    out.x = anchor.x; out.y = anchor.y; out.vx = 0; out.vy = 0;
+    return out;
+  }
+  const turn = (Math.PI * 2) / m.seconds;                  // how fast it goes round its loop
+  const angle = time * turn + (m.start || 0);
+  out.x = anchor.x + m.dx * Math.sin(angle);
+  out.y = anchor.y + m.dy * Math.sin(angle);
+  out.vx = m.dx * turn * Math.cos(angle);
+  out.vy = m.dy * turn * Math.cos(angle);
+  return out;
+}
+const probe = { x: 0, y: 0, vx: 0, vy: 0 };               // scratch space for findAnchor
+const anchorNow = { x: 0, y: 0, vx: 0, vy: 0 };            // scratch space for the anchor we hang from
+
+// Which anchor should the hook go to? The closest one, with a penalty for
+// anchors that are behind us or below us.
+function findAnchor(sim, level) {
+  let best = -1, bestScore = Infinity;
+  for (let i = 0; i < level.anchors.length; i++) {
+    const a = anchorAt(level.anchors[i], sim.t, probe);
+    const dx = a.x - sim.x, dy = a.y - sim.y;
+    const d = Math.hypot(dx, dy);
+    if (d > SETTINGS.hookRange || d < 1.5) continue;
+    if (i === sim.lastHook && sim.sinceRelease < SETTINGS.rehookDelay) continue; // just let go of this one
+    let score = d;
+    if (dx < -1) score += 8;
+    if (dy < -1) score += 4;
+    if (score < bestScore) { bestScore = score; best = i; }
+  }
+  return best;
+}
+
+// Move along a zipline without gravity. Releasing the button jumps off early;
+// reaching the bottom automatically launches the stickman towards the finish.
+function stepZipline(sim, zipline, input, dt) {
+  const dx = zipline.end.x - zipline.start.x, dy = zipline.end.y - zipline.start.y;
+  const length = Math.hypot(dx, dy);
+  if (!input.hold) {
+    sim.zip = -1;
+    sim.zipCooldown = 0.55;
+    sim.sinceRelease = 0;
+    sim.vx *= SETTINGS.releaseBoost;
+    sim.vy *= SETTINGS.releaseBoost;
+    sim.events.push('release');
+    return false;                                            // normal flying physics takes over this step
+  }
+  sim.zipSpeed = Math.min(SETTINGS.maxSpeed, sim.zipSpeed + 16 * dt);
+  sim.zipDistance = Math.min(length, sim.zipDistance + sim.zipSpeed * dt);
+  const t = sim.zipDistance / length;
+  sim.x = zipline.start.x + dx * t;
+  sim.y = zipline.start.y + dy * t - ZIPLINE_DROP;
+  sim.vx = dx / length * sim.zipSpeed;
+  sim.vy = dy / length * sim.zipSpeed;
+  sim.grounded = false;
+  sim.target = -1;
+  if (sim.zipDistance >= length) {
+    sim.zip = -1;
+    sim.zipCooldown = 0.8;
+    sim.vy += 7;                                             // a little upward kick makes the final launch exciting
+    sim.events.push('zipline-end');
+  }
+  return true;
+}
+
+// Touching a treasure chest opens it once per attempt. The game loop turns the
+// event into real shop coins; restarting resets every chest on the course.
+function stepCoinCaches(sim, level) {
+  if (sim.finished) return;
+  const caches = level.coinCaches || [];
+  for (let i = 0; i < caches.length; i++) {
+    if (sim.cacheCollected[i]) continue;
+    const cache = caches[i];
+    const radius = cache.radius || COIN_CACHE_RULES.radius;
+    if (Math.hypot(sim.x - cache.x, sim.y + 0.65 - (cache.y + 0.8)) > radius) continue;
+    sim.cacheCollected[i] = true;
+    sim.events.push('cache:' + i);
+  }
+}
+
+// Archers only count down while their target is in front of them and in range.
+// That gives the player a short, visible draw animation whenever they enter range.
+function stepArchers(sim, level, dt) {
+  if (sim.arrowHit) return;
+  const archers = level.archers || [];
+  for (let i = 0; i < archers.length; i++) {
+    const a = archers[i];
+    const direction = a.direction ?? -1;                  // -1 shoots left, +1 shoots right
+    const dx = sim.x - a.x;
+    const dy = sim.y + 0.65 - (a.y + ARCHER_RULES.muzzleHeight);
+    const range = a.range || ARCHER_RULES.range;
+    const inFront = direction === 0 || dx * direction >= 2;
+    if (!inFront || Math.hypot(dx, dy) > range) continue;
+
+    sim.archerCooldowns[i] -= dt;
+    if (sim.archerCooldowns[i] > 0) continue;
+    const startX = a.x + (direction || -1) * 0.7;
+    const startY = a.y + ARCHER_RULES.muzzleHeight;
+    const speed = a.speed || ARCHER_RULES.arrowSpeed;
+    const aimLead = a.aimLead ?? ARCHER_RULES.aimLead;
+    // Lead the target instead of always aiming at where it used to be. Two small
+    // passes improve the flight-time estimate without making the shot perfect:
+    // swinging, steering, or dropping can still make the archer miss.
+    let flightTime = Math.hypot(sim.x - startX, sim.y + 0.65 - startY) / speed;
+    let targetX = sim.x, targetY = sim.y + 0.65;
+    for (let pass = 0; pass < 2; pass++) {
+      targetX = sim.x + sim.vx * flightTime * aimLead;
+      targetY = sim.y + 0.65 + sim.vy * flightTime * aimLead
+        + 0.5 * ARCHER_RULES.arrowGravity * flightTime * flightTime;
+      flightTime = Math.hypot(targetX - startX, targetY - startY) / speed;
+    }
+    const angle = Math.atan2(targetY - startY, targetX - startX);
+    sim.arrows.push({
+      x: startX, y: startY,
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      life: a.arrowLife || ARCHER_RULES.arrowLife,
+    });
+    sim.archerCooldowns[i] = (a.interval || ARCHER_RULES.interval) * ARCHER_RULES.reloadMultiplier;
+    sim.events.push('arrow:' + i);
+  }
+
+  // Test the whole small segment travelled this step, not just the endpoint.
+  // This stops a quick arrow from jumping through the player between steps.
+  const targetX = sim.x, targetY = sim.y + 0.65;
+  const hitRadiusSquared = ARCHER_RULES.hitRadius * ARCHER_RULES.hitRadius;
+  for (let i = sim.arrows.length - 1; i >= 0; i--) {
+    const arrow = sim.arrows[i];
+    const oldX = arrow.x, oldY = arrow.y;
+    arrow.life -= dt;
+    arrow.vy -= ARCHER_RULES.arrowGravity * dt;
+    arrow.x += arrow.vx * dt;
+    arrow.y += arrow.vy * dt;
+    if (arrow.life <= 0) { sim.arrows.splice(i, 1); continue; }
+
+    const sx = arrow.x - oldX, sy = arrow.y - oldY;
+    const lengthSquared = sx * sx + sy * sy;
+    const along = lengthSquared > 0
+      ? clamp(((targetX - oldX) * sx + (targetY - oldY) * sy) / lengthSquared, 0, 1)
+      : 0;
+    const closestX = oldX + sx * along, closestY = oldY + sy * along;
+    const hitX = targetX - closestX, hitY = targetY - closestY;
+    if (hitX * hitX + hitY * hitY > hitRadiusSquared) continue;
+    sim.arrows.splice(i, 1);
+    sim.arrowHit = true;
+    sim.events.push('arrow-hit');
+    return;
+  }
+}
+
+// Move the stickman forward in time by dt seconds.
+// input.hold = is the hook button held down?   input.move = -1 (left), 0, or +1 (right)
+function stepPhysics(sim, level, input, dt) {
+  const S = SETTINGS;
+  sim.t += dt;
+  sim.sinceRelease += dt;
+  sim.zipCooldown = Math.max(0, sim.zipCooldown - dt);
+
+  // --- Flight potion: forward flight with gentle vertical steering ---
+  if (sim.flightTime > 0) {
+    sim.hook = -1;
+    sim.zip = -1;
+    sim.taut = false;
+    sim.target = -1;
+    sim.grounded = false;
+    const targetVx = 16 + input.move * 10;
+    const targetVy = input.hold ? 14 : -4;
+    sim.vx += (targetVx - sim.vx) * (1 - Math.exp(-4 * dt));
+    sim.vy += (targetVy - sim.vy) * (1 - Math.exp(-5 * dt));
+    sim.x += sim.vx * dt;
+    sim.y += sim.vy * dt;
+    sim.flightTime = Math.max(0, sim.flightTime - dt);
+    stepCoinCaches(sim, level);
+    stepArchers(sim, level, dt);
+    if (sim.flightTime === 0) sim.events.push('flight-end');
+    return;
+  }
+
+  // --- Ziplines: grab a nearby golden handle, ride, or jump off ---
+  if (sim.zip >= 0) {
+    if (stepZipline(sim, level.ziplines[sim.zip], input, dt)) {
+      stepCoinCaches(sim, level);                          // treasure can be collected from the cable
+      stepArchers(sim, level, dt);                         // arrows keep flying during a cable ride
+      return;
+    }
+  } else if (input.hold && sim.zipCooldown <= 0) {
+    const ziplines = level.ziplines || [];
+    for (let i = 0; i < ziplines.length; i++) {
+      const z = ziplines[i];
+      if (Math.hypot(sim.x - z.start.x, sim.y - (z.start.y - ZIPLINE_DROP)) > (z.radius || 4.5)) continue;
+      const dx = z.end.x - z.start.x, dy = z.end.y - z.start.y;
+      const length = Math.hypot(dx, dy);
+      sim.zip = i;
+      sim.zipDistance = 0;
+      sim.zipSpeed = clamp((sim.vx * dx + sim.vy * dy) / length, 22, S.maxSpeed);
+      sim.hook = -1;
+      sim.taut = false;
+      sim.lastHook = -1;
+      sim.events.push('zipline:' + i);
+      stepZipline(sim, z, input, dt);
+      stepCoinCaches(sim, level);
+      stepArchers(sim, level, dt);
+      return;
+    }
+  }
+  sim.target = sim.hook < 0 ? findAnchor(sim, level) : -1;
+
+  // --- Hook on, or let go ---
+  if (sim.hook >= 0 && !input.hold) {
+    sim.lastHook = sim.hook;
+    sim.sinceRelease = 0;
+    sim.hook = -1;
+    sim.taut = false;
+    sim.vx *= S.releaseBoost;
+    sim.vy *= S.releaseBoost;
+    sim.events.push('release');
+  } else if (sim.hook < 0 && input.hold && sim.target >= 0) {
+    const a = anchorAt(level.anchors[sim.target], sim.t, anchorNow);
+    const d = Math.hypot(a.x - sim.x, a.y - sim.y);
+    sim.hook = sim.target;
+    sim.rope = d;
+    sim.ropeGoal = clamp(d * S.reelFraction, S.ropeMin, S.ropeMax);
+    // Standing on the ground? Then reel in far enough to lift the stickman off it.
+    if (sim.grounded) sim.ropeGoal = Math.min(sim.ropeGoal, Math.max(S.ropeMin, a.y - sim.y - 0.5));
+    sim.taut = false;
+    sim.events.push('hook:' + sim.hook);
+  }
+
+  // --- Forces ---
+  const wasGrounded = sim.grounded;
+  if (!sim.grounded) sim.vy -= S.gravity * dt;
+
+  if (sim.grounded) {
+    sim.vx = input.move * S.runSpeed;
+  } else if (sim.hook >= 0 && sim.taut) {
+    // Swinging: push along the arc.
+    const a = anchorAt(level.anchors[sim.hook], sim.t, anchorNow);
+    const dx = sim.x - a.x, dy = sim.y - a.y, d = Math.hypot(dx, dy) || 1;
+    const tx = -dy / d, ty = dx / d;                      // direction along the arc
+    const push = input.move * S.pumpAccel * tx;           // a sideways push only works where the arc runs sideways
+    sim.vx += tx * push * dt;
+    sim.vy += ty * push * dt;
+  } else {
+    sim.vx += input.move * S.airAccel * dt;               // flying: a little steering
+  }
+
+  // --- Move ---
+  const prevY = sim.y;
+  sim.x += sim.vx * dt;
+  sim.y += sim.vy * dt;
+
+  // --- Rope: it can pull but never push, and it never stretches ---
+  if (sim.hook >= 0) {
+    const a = anchorAt(level.anchors[sim.hook], sim.t, anchorNow);
+    if (sim.rope > sim.ropeGoal) sim.rope = Math.max(sim.ropeGoal, sim.rope - S.reelSpeed * dt);
+    const dx = sim.x - a.x, dy = sim.y - a.y, d = Math.hypot(dx, dy);
+    if (d > sim.rope) {
+      const nx = dx / d, ny = dy / d;                     // unit vector from the anchor to the stickman
+      sim.x = a.x + nx * sim.rope;                        // pull the stickman back onto the circle
+      sim.y = a.y + ny * sim.rope;
+      // Speed directly away from the anchor, compared with the anchor's own movement.
+      const rvx = sim.vx - a.vx, rvy = sim.vy - a.vy;
+      const outward = rvx * nx + rvy * ny;
+      if (outward > 0) {
+        const before = Math.hypot(rvx, rvy);
+        sim.vx -= outward * nx;
+        sim.vy -= outward * ny;
+        if (!sim.taut) {
+          // The rope just snapped tight: turn most of the speed into swing speed.
+          const after = Math.hypot(sim.vx - a.vx, sim.vy - a.vy);
+          if (after > 0.25 * before) {
+            const k = before * S.catchKeep / after;
+            sim.vx = a.vx + (sim.vx - a.vx) * k;
+            sim.vy = a.vy + (sim.vy - a.vy) * k;
+          }
+          sim.events.push('catch');
+        }
+      }
+      sim.taut = true;
+    } else {
+      sim.taut = false;
+    }
+  }
+
+  // --- Platforms: you can stand on top, but you can also fly up through them from below ---
+  sim.grounded = false;
+  if (sim.vy <= 0) {
+    for (const p of level.platforms) {
+      const over = sim.x > p.x - p.w / 2 && sim.x < p.x + p.w / 2;
+      if (over && prevY >= p.y - 0.001 && sim.y <= p.y) {
+        sim.y = p.y;
+        if (sim.vy < -10) {                               // hit hard: bounce a little
+          sim.vy = -sim.vy * S.landBounce;
+          sim.vx *= 0.85;
+        } else {
+          sim.vy = 0;
+        }
+        sim.grounded = sim.vy === 0;
+        if (!wasGrounded) sim.events.push('land');
+        break;
+      }
+    }
+  }
+
+  // --- Trampolines ---
+  if (sim.vy < 0) {
+    for (let i = 0; i < level.pads.length; i++) {
+      const pad = level.pads[i];
+      if (Math.abs(sim.x - pad.x) < pad.w / 2 && prevY >= pad.y && sim.y <= pad.y) {
+        sim.vy = S.padBounce;
+        sim.events.push('bounce:' + i);
+      }
+    }
+  }
+
+  // --- Boost rings ---
+  // Touching a cyan ring gives an immediate launch. A short cooldown stops a
+  // ring from firing over and over while the player is still inside it.
+  const boosts = level.boosts || [];
+  for (let i = 0; i < boosts.length; i++) {
+    sim.boostCooldowns[i] = Math.max(0, sim.boostCooldowns[i] - dt);
+    const b = boosts[i];
+    if (sim.boostCooldowns[i] > 0 || Math.hypot(sim.x - b.x, sim.y - b.y) > (b.radius || 2.1)) continue;
+    sim.vx = Math.max(sim.vx, b.vx || 30);
+    sim.vy = Math.max(sim.vy, b.vy || 10);
+    sim.boostCooldowns[i] = 0.8;
+    sim.events.push('boost:' + i);
+  }
+
+  // --- Coin caches, archers and flying arrows ---
+  stepCoinCaches(sim, level);
+  stepArchers(sim, level, dt);
+
+  // --- Speed limit ---
+  const speed = Math.hypot(sim.vx, sim.vy);
+  if (speed > S.maxSpeed) {
+    const k = S.maxSpeed / speed;
+    sim.vx *= k;
+    sim.vy *= k;
+  }
+}
+
+// A slow zone is a rectangle: x/y is its middle and w/h is its size.
+function slowZoneAt(level, x, y) {
+  const zones = level.slowZones || [];
+  for (let i = 0; i < zones.length; i++) {
+    const z = zones[i];
+    if (Math.abs(x - z.x) <= z.w / 2 && Math.abs(y - z.y) <= z.h / 2) return i;
+  }
+  return -1;
+}
+
+// Only the level simulation slows down. The game loop still adds real time to
+// the speed-run clock, so waiting in a slow zone cannot improve a best time.
+function stepPhysicsWithZones(sim, level, input, dt) {
+  const previous = sim.slowZone;
+  sim.slowZone = slowZoneAt(level, sim.x, sim.y);
+  const zone = level.slowZones?.[sim.slowZone];
+  sim.timeScale = zone ? clamp(zone.scale || SLOW_ZONE_RULES.scale, 0.1, 1) : 1;
+  if (sim.slowZone !== previous) {
+    sim.events.push(sim.slowZone >= 0 ? 'slow-enter' : 'slow-exit');
+  }
+  stepPhysics(sim, level, input, dt * sim.timeScale);
+}
+
+// The camera rig is just an x/y point that chases the stickman.
+function createCameraRig(level) {
+  return { x: level.start.x + 7, y: level.camMinY };
+}
+
+function updateCameraRig(cam, sim, level, dt) {
+  const targetX = sim.x + 7 + clamp(sim.vx * 0.22, -6, 10);   // look ahead in the direction of travel
+  const targetY = Math.max(level.camMinY, sim.y + 4);           // keep some sky above the stickman
+  const rateY = targetY > cam.y ? 5 : 3.5;                      // follow quickly upwards, slower downwards
+  cam.x += (targetX - cam.x) * (1 - Math.exp(-6 * dt));
+  cam.y += (targetY - cam.y) * (1 - Math.exp(-rateY * dt));
+  if (cam.y < level.camMinY) cam.y = level.camMinY;
+}
+/*</PHYSICS>*/
+
+// ============================================================
+// 4. SCENE (camera, lights, sky)
+// ============================================================
+const RETRO_HEIGHT = 480;      // The 3D picture is drawn only this many pixels tall, then stretched to fill the window.
+const FOV = 45;                // camera field of view
+const CAMERA_DISTANCE = 34;    // how far the camera sits from the action
+const HORIZON_COLOR = 0xcdeeff;
+
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.setPixelRatio(1);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(HORIZON_COLOR, 70, 320);            // far-away things fade into the horizon colour
+
+const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 1500);
+
+// Soft light from the whole sky, plus a warm sun from the upper left.
+scene.add(new THREE.HemisphereLight(0xffffff, 0xa8d8ff, 2.0));
+const sun = new THREE.DirectionalLight(0xfff1cf, 2.2);
+sun.position.set(-0.5, 1, 0.8);
+scene.add(sun);
+
+// --- Small helpers ---
+const plainMaterials = {};
+function mat(color) {                                         // one shared flat-shaded material per colour
+  if (!plainMaterials[color]) plainMaterials[color] = new THREE.MeshLambertMaterial({ color, flatShading: true });
+  return plainMaterials[color];
+}
+
+function texturedMat(texture) {
+  return new THREE.MeshLambertMaterial({ map: texture, flatShading: true });
+}
+
+// Draw a picture on a hidden <canvas> and use it as a texture.
+function makeTexture(width, height, draw) {
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  draw(c.getContext('2d'), width, height);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.NearestFilter;                          // keep the pixels chunky, like an old console
+  return t;
+}
+
+function checkerTexture(colorA, colorB, cellsX, cellsY, repeatX = 1, repeatY = 1) {
+  const t = makeTexture(cellsX * 16, cellsY * 16, (g) => {
+    for (let y = 0; y < cellsY; y++) {
+      for (let x = 0; x < cellsX; x++) {
+        g.fillStyle = (x + y) % 2 === 0 ? colorA : colorB;
+        g.fillRect(x * 16, y * 16, 16, 16);
+      }
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeatX, repeatY);
+  return t;
+}
+
+// A repeatable random number generator, so the scenery looks the same every time.
+function makeRandom(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const range = (rnd, lo, hi) => lo + rnd() * (hi - lo);
+
+// Turn angle a towards angle b by the fraction t, always the short way round.
+function angleTowards(a, b, t) {
+  const twoPi = Math.PI * 2;
+  let d = (b - a) % twoPi;
+  if (d > Math.PI) d -= twoPi;
+  if (d < -Math.PI) d += twoPi;
+  return a + d * t;
+}
+
+// --- Sky and far-away scenery ---
+function buildSky(theme = {}) {
+  const top = theme.skyTop ?? 0x1668d8;
+  const middle = theme.skyMid ?? 0x4f9ff0;
+  const horizon = theme.horizon ?? HORIZON_COLOR;
+  scene.fog.color.set(horizon);
+  scene.background = makeTexture(4, 256, (g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0.0, colorCss(top));
+    grad.addColorStop(0.32, colorCss(middle));
+    grad.addColorStop(0.5, colorCss(horizon));                  // the horizon sits in the middle of the picture
+    grad.addColorStop(1.0, colorCss(horizon));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+  });
+}
+
+function makeCloud(cloudColor = 0xffffff) {
+  const g = new THREE.Group();
+  const geo = new THREE.IcosahedronGeometry(1, 1);
+  const blobs = [[0, 0, 0, 1.7], [1.6, -0.15, 0.3, 1.25], [-1.6, -0.2, -0.2, 1.2], [0.7, 0.6, -0.3, 1.0], [-0.6, 0.5, 0.2, 0.9]];
+  for (const [x, y, z, s] of blobs) {
+    const m = new THREE.Mesh(geo, mat(0xffffff));
+    m.position.set(x, y, z);
+    m.material = mat(cloudColor);
+    m.scale.set(s, s * 0.72, s * 0.9);
+    g.add(m);
+  }
+  return g;
+}
+
+const driftingClouds = [];
+let sceneryGroup = null;        // everything that is only decoration
+
+function buildScenery(xFrom, xTo, seaY, theme = {}) {
+  if (sceneryGroup) scene.remove(sceneryGroup);             // throw away the old decoration
+  sceneryGroup = new THREE.Group();
+  scene.add(sceneryGroup);
+  driftingClouds.length = 0;
+  const rnd = makeRandom(7);
+
+  // A flat "ocean" of cloud far below, with lumpy cloud tops poking out of it.
+  const seaColor = theme.sea ?? 0xb9defa;
+  const cloudColor = theme.cloud ?? 0xffffff;
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 1400), new THREE.MeshLambertMaterial({ color: seaColor }));
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.set((xFrom + xTo) / 2, seaY, -400);
+  sceneryGroup.add(sea);
+
+  const puffCount = 170;
+  const puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mat(cloudColor), puffCount);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+  for (let i = 0; i < puffCount; i++) {
+    p.set(range(rnd, xFrom - 150, xTo + 150), seaY - 0.6, range(rnd, -280, 12));
+    s.set(range(rnd, 5, 13), range(rnd, 1.2, 3.0), range(rnd, 4, 9));
+    puffs.setMatrixAt(i, m4.compose(p, q, s));
+  }
+  sceneryGroup.add(puffs);
+
+  // Mountains rising out of the clouds in the distance.
+  for (let i = 0; i < 11; i++) {
+    const h = range(rnd, 50, 120), r = range(rnd, 28, 60);
+    const mountainColor = i % 2 ? (theme.mountainA ?? 0x58b97a) : (theme.mountainB ?? 0x6cc98a);
+    const mountain = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), mat(mountainColor));
+    const x = range(rnd, xFrom - 200, xTo + 200);
+    mountain.position.set(x, seaY + h / 2 - 8, range(rnd, -300, -170));
+    mountain.rotation.y = range(rnd, 0, 3);
+    sceneryGroup.add(mountain);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.3, h * 0.3, 6), mat(theme.snow ?? 0xffffff)); // snowy top
+    cap.position.set(x, seaY + h - 8 - h * 0.15 + 0.3, mountain.position.z);
+    cap.rotation.y = mountain.rotation.y;
+    sceneryGroup.add(cap);
+  }
+
+  // Floating islands in the background (they slide past slowly because they are far away).
+  for (let i = 0; i < 9; i++) {
+    const w = range(rnd, 7, 16);
+    const island = makeIsland(w, 6, 100 + i);
+    island.position.set(range(rnd, xFrom - 40, xTo + 40), range(rnd, seaY + 6, 46), range(rnd, -120, -40));
+    island.scale.setScalar(range(rnd, 0.7, 1.3));
+    sceneryGroup.add(island);
+  }
+
+  // Clouds floating in the sky.
+  for (let i = 0; i < 16; i++) {
+    const cloud = makeCloud(cloudColor);
+    cloud.position.set(range(rnd, xFrom - 80, xTo + 80), range(rnd, 22, 80), range(rnd, -170, -30));
+    cloud.scale.setScalar(range(rnd, 2.2, 5));
+    sceneryGroup.add(cloud);
+    driftingClouds.push({ cloud, speed: range(rnd, 0.3, 0.9), xFrom: xFrom - 100, xTo: xTo + 100 });
+  }
+}
+
+// ============================================================
+// 5. MODELS
+// ============================================================
+function makeTree(kind) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.6, 5), mat(0x8a5a2b));
+  trunk.position.y = 0.8;
+  g.add(trunk);
+  if (kind === 'pine') {
+    const layers = [[1.5, 1.9, 1.9, 0x1e9a52], [1.15, 1.6, 3.0, 0x25ab5e], [0.75, 1.3, 4.0, 0x2fbd6b]];
+    for (const [r, h, y, color] of layers) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), mat(color));
+      cone.position.y = y;
+      g.add(cone);
+    }
+  } else {
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4, 0), mat(0x35b83c));
+    crown.position.y = 2.7;
+    crown.scale.y = 0.9;
+    g.add(crown);
+    const crown2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95, 0), mat(0x58d548));
+    crown2.position.set(0.7, 3.5, 0.2);
+    g.add(crown2);
+  }
+  return g;
+}
+
+// A floating island: grass on top, dirt, then rock tapering to a point.
+function makeIsland(width, depth = 8, seed = 1) {
+  const rnd = makeRandom(seed);
+  const g = new THREE.Group();
+
+  const side = mat(0x4cc733);
+  const top = texturedMat(checkerTexture('#62dc46', '#4fcb35', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4))));
+  const grass = new THREE.Mesh(new THREE.BoxGeometry(width, 0.7, depth), [side, side, top, side, side, side]);
+  grass.position.y = -0.35;                                   // the top surface sits exactly at y = 0
+  g.add(grass);
+
+  const dirt = new THREE.Mesh(new THREE.BoxGeometry(width * 0.97, 1.0, depth * 0.97), mat(0xc98b4a));
+  dirt.position.y = -1.2;
+  g.add(dirt);
+
+  const rockHeight = Math.min(width, 16) * 0.5;
+  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(0x9b5d34));
+  rock.scale.set(width * 0.9, rockHeight, depth * 0.9);
+  rock.position.y = -1.7 - rockHeight / 2;
+  rock.rotation.y = Math.PI / 7;
+  g.add(rock);
+
+  // Scenery: trees at the back, flowers at the front (the stickman runs down the middle).
+  const treeCount = Math.max(1, Math.round(width / 5));
+  for (let i = 0; i < treeCount; i++) {
+    const tree = makeTree(rnd() < 0.4 ? 'pine' : 'round');
+    tree.position.set(range(rnd, -width / 2 + 1.2, width / 2 - 1.2), 0, range(rnd, -depth / 2 + 0.8, -depth / 2 + 2.2));
+    tree.scale.setScalar(range(rnd, 0.85, 1.25));
+    g.add(tree);
+  }
+  const flowerColors = [0xff5a5a, 0xffe14d, 0xffffff, 0xff8ad8, 0xffa53a];
+  const flowerCount = Math.round(width * 0.8);
+  for (let i = 0; i < flowerCount; i++) {
+    const flower = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 0), mat(flowerColors[i % flowerColors.length]));
+    flower.position.set(range(rnd, -width / 2 + 0.6, width / 2 - 0.6), 0.18, range(rnd, 1.3, depth / 2 - 0.6));
+    g.add(flower);
+  }
+  return g;
+}
+
+const anchorMaterial = new THREE.MeshLambertMaterial({ color: 0xffc21a, emissive: 0x8a5200, flatShading: true });
+const hookedMaterial = new THREE.MeshLambertMaterial({ color: 0x63ff8f, emissive: 0x127a30, flatShading: true });
+const haloMaterial = new THREE.MeshBasicMaterial({ color: 0x3dff8f, fog: false });
+const boostMaterial = new THREE.MeshLambertMaterial({ color: 0x36ffe1, emissive: 0x087a80, flatShading: true });
+const boostGlowMaterial = new THREE.MeshBasicMaterial({ color: 0xb9ffff, fog: false });
+const boostCooldownMaterial = new THREE.MeshLambertMaterial({ color: 0x347985, emissive: 0x102a38, flatShading: true });
+
+function makeAnchor() {
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), anchorMaterial);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.1, 5, 10), mat(0x2a2d45));
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.09, 4, 20), haloMaterial);   // shown when this anchor is the target
+  halo.visible = false;
+  g.add(core, ring, halo);
+  return { group: g, core, ring, halo, pop: 0 };
+}
+
+// A boost ring is a bright cyan hoop with two arrows pointing forwards.
+function makeBoostRing(boost) {
+  const group = new THREE.Group();
+  group.position.set(boost.x, boost.y, 0);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.18, 6, 16), boostMaterial);
+  const inner = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.055, 4, 16), boostGlowMaterial);
+  const arrows = new THREE.Group();
+  for (const x of [-0.42, 0.35]) {
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.68, 3), boostGlowMaterial);
+    arrow.position.x = x;
+    arrow.rotation.z = -Math.PI / 2;
+    arrows.add(arrow);
+  }
+  group.add(ring, inner, arrows);
+  return { group, ring, inner, arrows, flash: 0 };
+}
+
+function makePad(pad) {
+  const g = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(pad.w + 0.3, 0.35, 3.3), mat(0x2f4fb0));
+  frame.position.y = -0.42;
+  g.add(frame);
+  const cloth = new THREE.Mesh(
+    new THREE.BoxGeometry(pad.w, 0.3, 3.0),
+    texturedMat(checkerTexture('#ff4b4b', '#ffe14d', 2, 2, Math.max(1, Math.round(pad.w / 1.6)), 2)),
+  );
+  cloth.position.y = -0.15;                                  // the bouncy top sits exactly at y = 0
+  g.add(cloth);
+  for (const x of [-pad.w / 3, pad.w / 3]) {
+    const spring = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.8, 6), mat(0xffd21f));
+    spring.position.set(x, -1.0, 0);
+    g.add(spring);
+  }
+  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.12, 1, 6, 1), mat(0x9b5d34));
+  rock.scale.set(pad.w * 0.85, 2.4, 2.6);
+  rock.position.y = -2.6;
+  g.add(rock);
+  g.position.set(pad.x, pad.y, 0);
+  return { group: g, squash: 0 };
+}
+
+function makeStar() {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 1 : 0.45;
+    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.2, bevelSegments: 1, curveSegments: 1 });
+  geo.center();
+  return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xffd21f, emissive: 0x8a6200, flatShading: true }));
+}
+
+// The finish: two striped poles, a banner, and a spinning star.
+function makeFinishGate(x, y) {
+  const g = new THREE.Group();
+  const stripe = texturedMat(checkerTexture('#ff4b4b', '#ffffff', 1, 6));
+  for (const dx of [-5.5, 5.5]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 9, 6), stripe);
+    pole.position.set(x + dx, y + 4.5, -2);
+    g.add(pole);
+  }
+  const bannerTexture = makeTexture(512, 128, (c, w, h) => {
+    for (let yy = 0; yy < 4; yy++) {
+      for (let xx = 0; xx < 16; xx++) {
+        c.fillStyle = (xx + yy) % 2 ? '#151515' : '#ffffff';
+        c.fillRect(xx * 32, yy * 32, 32, 32);
+      }
+    }
+    c.fillStyle = '#ffd21f';
+    c.fillRect(92, 16, 328, 96);
+    c.font = '900 78px "Trebuchet MS", Arial, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineWidth = 10;
+    c.strokeStyle = '#1b2a6b';
+    c.strokeText('FINISH', w / 2, h / 2 + 5);
+    c.fillText('FINISH', w / 2, h / 2 + 5);
+  });
+  const plain = mat(0xffd21f);
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(11.6, 2.6, 0.3), [plain, plain, plain, plain, texturedMat(bannerTexture), plain]);
+  banner.position.set(x, y + 8, -2);
+  g.add(banner);
+  const star = makeStar();
+  star.position.set(x, y + 12, 0);
+  star.scale.setScalar(1.5);
+  g.add(star);
+  return { group: g, star };
+}
+
+// A long cable with two towers and a golden handle. The handle follows the
+// player during a ride; the arrows make the downhill direction easy to read.
+function makeZipline(zipline) {
+  const group = new THREE.Group();
+  const { start, end } = zipline;
+  const dx = end.x - start.x, dy = end.y - start.y;
+  const length = Math.hypot(dx, dy);
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, length, 6), mat(0x34425f));
+  cable.position.set((start.x + end.x) / 2, (start.y + end.y) / 2, -0.35);
+  cable.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+  group.add(cable);
+
+  for (const [point, baseY] of [[start, zipline.startBaseY], [end, zipline.endBaseY]]) {
+    const height = point.y + 1 - baseY;
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.65, height, 0.65), mat(0x286cb5));
+    tower.position.set(point.x, baseY + height / 2, -0.8);
+    group.add(tower);
+    const crossbar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.45, 0.65), mat(0xffd21f));
+    crossbar.position.set(point.x, point.y + 0.65, -0.8);
+    group.add(crossbar);
+  }
+  const signTexture = makeTexture(256, 96, (c, w, h) => {
+    c.fillStyle = '#ffe45c';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#1b2a6b';
+    c.font = '900 48px "Trebuchet MS", Arial, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('ZIPLINE', w / 2, h / 2 + 3);
+  });
+  const signSide = mat(0xffd21f);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2, 0.25), [signSide, signSide, signSide, signSide, texturedMat(signTexture), signSide]);
+  sign.position.set(start.x, start.y + 3, -0.8);
+  group.add(sign);
+
+  for (let distance = 35; distance < length - 15; distance += 35) {
+    const t = distance / length;
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.75, 5), mat(0xffd21f));
+    arrow.position.set(start.x + dx * t, start.y + dy * t, -0.15);
+    arrow.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+    group.add(arrow);
+  }
+
+  const handle = new THREE.Group();
+  const pulley = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.1, 6, 12), mat(0xffd21f));
+  handle.add(pulley);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.5, 6), mat(0xe8590c));
+  grip.position.y = -0.43;
+  handle.add(grip);
+  const handhold = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.12, 0.18), mat(0xe8590c));
+  handhold.position.y = -0.68;
+  handle.add(handhold);
+  handle.position.set(start.x, start.y, 0.2);
+  group.add(handle);
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.07, 5, 16), new THREE.MeshBasicMaterial({ color: 0xffe45c, transparent: true, opacity: 0.8 }));
+  halo.position.set(start.x, start.y, 0.1);
+  group.add(halo);
+  return { group, handle, halo };
+}
+
+// A treasure chest with real gold pieces, a hinged lid and a collection halo.
+function makeCoinCache() {
+  const group = new THREE.Group();
+  const rock = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.45, 0.8, 6), mat(0x75819b));
+  rock.position.y = -0.4;
+  group.add(rock);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.9, 1.35), mat(0x8a4f26));
+  body.position.y = 0.48;
+  group.add(body);
+  for (const x of [-0.72, 0.72]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 1.42), mat(0xffd21f));
+    band.position.set(x, 0.5, 0);
+    group.add(band);
+  }
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.13), mat(0xffe45c));
+  lock.position.set(0, 0.67, 0.73);
+  group.add(lock);
+  const lid = new THREE.Group();
+  lid.position.set(0, 0.93, -0.58);
+  const lidWood = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.38, 1.4), mat(0xa96028));
+  lidWood.position.set(0, 0.12, 0.58);
+  lid.add(lidWood);
+  const lidBand = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.12, 1.43), mat(0xffd21f));
+  lidBand.position.set(0, 0.31, 0.58);
+  lid.add(lidBand);
+  group.add(lid);
+
+  const coins = new THREE.Group();
+  for (let i = 0; i < 7; i++) {
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.09, 10), mat(i % 2 ? 0xffd21f : 0xffe45c));
+    coin.rotation.x = Math.PI / 2;
+    coin.position.set((i % 3 - 1) * 0.36, 1.02 + Math.floor(i / 3) * 0.17, (i % 2) * 0.25);
+    coins.add(coin);
+  }
+  group.add(coins);
+  const halo = new THREE.Mesh(
+    new THREE.TorusGeometry(1.35, 0.07, 5, 20),
+    new THREE.MeshBasicMaterial({ color: 0xffe45c, transparent: true, opacity: 0.8, fog: false }),
+  );
+  halo.position.y = 0.75;
+  group.add(halo);
+  return { group, lid, coins, halo, open: 0 };
+}
+
+// A translucent time bubble marks the exact rectangle that slows the physics.
+// Its clocks spin gently, and the whole bubble brightens while it is active.
+function makeSlowZone(zone) {
+  const group = new THREE.Group();
+  group.position.set(zone.x, zone.y, -0.3);
+  const panel = new THREE.Mesh(
+    new THREE.BoxGeometry(zone.w, zone.h, 1.8),
+    new THREE.MeshBasicMaterial({ color: 0x8f7bff, transparent: true, opacity: 0.11, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  group.add(panel);
+  const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x9ffff3, transparent: true, opacity: 0.75 });
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(zone.w, zone.h, 1.8)), edgeMaterial);
+  group.add(edges);
+
+  const clocks = [];
+  const clockCount = Math.max(2, Math.min(4, Math.floor(zone.h / 7)));
+  for (let i = 0; i < clockCount; i++) {
+    const clock = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.07, 5, 12), mat(0x9ffff3));
+    clock.add(ring);
+    const minute = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.38, 0.07), mat(0xffffff));
+    minute.position.y = 0.16;
+    clock.add(minute);
+    const hour = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.08), mat(0xffffff));
+    hour.position.x = 0.12;
+    clock.add(hour);
+    clock.position.set(0, (i - (clockCount - 1) / 2) * Math.min(6, zone.h / clockCount), 1.05);
+    group.add(clock);
+    clocks.push(clock);
+  }
+  return { group, panel, edges, clocks };
+}
+
+// An archer stands on a little floating watchtower. The bow and loaded arrow
+// are separate pieces so the game can turn towards the player and show the draw.
+const archerWarningMaterial = new THREE.MeshBasicMaterial({ color: 0xff4b3e, fog: false });
+
+function makeArrow() {
+  const group = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.35, 5), mat(0x7b4a27));
+  shaft.rotation.z = Math.PI / 2;
+  group.add(shaft);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.4, 5), mat(0xd9e5ed));
+  tip.position.x = -0.86;
+  tip.rotation.z = Math.PI / 2;
+  group.add(tip);
+  for (const z of [-0.09, 0.09]) {
+    const feather = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, 0.055), mat(0xff4b4b));
+    feather.position.set(0.53, 0.08, z);
+    feather.rotation.z = -0.25;
+    group.add(feather);
+  }
+  return group;
+}
+
+function makeArcher(archer) {
+  const group = new THREE.Group();
+  group.position.set(archer.x, archer.y, -0.15);
+
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.35, 2.5, 6), mat(0x75819b));
+  tower.position.y = -1.5;
+  group.add(tower);
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.45, 3), mat(0x9aa8be));
+  platform.position.y = -0.23;
+  group.add(platform);
+  for (const x of [-1.25, 0, 1.25]) {
+    const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.55, 0.5), mat(0x9aa8be));
+    merlon.position.set(x, 0.15, -1.2);
+    group.add(merlon);
+  }
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.1, 0.08), mat(0xe84353));
+  banner.position.set(0, -1.1, 1.02);
+  group.add(banner);
+
+  const actor = new THREE.Group();
+  actor.scale.x = archer.direction === 1 ? -1 : 1;
+  group.add(actor);
+  for (const x of [-0.18, 0.18]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.65, 5), mat(0x3c2d35));
+    leg.position.set(x, 0.35, 0);
+    actor.add(leg);
+  }
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.8, 6), mat(0x8e44ad));
+  torso.position.y = 0.95;
+  actor.add(torso);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.13, 6), mat(0xffd21f));
+  belt.position.y = 0.62;
+  actor.add(belt);
+  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.29, 1), mat(0xf2b27d));
+  head.position.y = 1.62;
+  actor.add(head);
+  const hood = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.58, 6), mat(0x63307d));
+  hood.position.y = 1.98;
+  actor.add(hood);
+  const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.8, 6), mat(0x714225));
+  quiver.position.set(0.32, 1.03, -0.25);
+  quiver.rotation.z = -0.22;
+  actor.add(quiver);
+  for (const x of [0.25, 0.38]) {
+    const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 4), mat(0xd7b27a));
+    spare.position.set(x, 1.52, -0.25);
+    spare.rotation.z = -0.22;
+    actor.add(spare);
+  }
+
+  const bow = new THREE.Group();
+  bow.position.set(-0.48, ARCHER_RULES.muzzleHeight, 0.3);
+  actor.add(bow);
+  const bowCurve = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.055, 5, 12, Math.PI), mat(0xffb21f));
+  bowCurve.rotation.z = Math.PI / 2;
+  bow.add(bowCurve);
+  const stringGeometry = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0, 0.62, 0), new THREE.Vector3(0.12, 0, 0), new THREE.Vector3(0, -0.62, 0),
+  ]);
+  bow.add(new THREE.Line(stringGeometry, new THREE.LineBasicMaterial({ color: 0xffffff })));
+  const loaded = makeArrow();
+  loaded.scale.setScalar(0.8);
+  bow.add(loaded);
+
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.65, 5), mat(0xf2b27d));
+  arm.position.set(-0.27, 1.24, 0.15);
+  arm.rotation.z = -1.05;
+  actor.add(arm);
+  const drawArm = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.65, 5), mat(0xf2b27d));
+  drawArm.position.set(0.05, 1.25, 0.05);
+  drawArm.rotation.z = 1.05;
+  actor.add(drawArm);
+
+  const warning = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.075, 5, 16), archerWarningMaterial);
+  warning.position.set(0, 2.35, 0.2);
+  warning.visible = false;
+  group.add(warning);
+  return { group, actor, bow, loaded, drawArm, warning, flash: 0 };
+}
+
+// Everything that belongs to one level lives in one group, so a new level
+// can simply replace it.
+let levelGroup = null;
+let anchorViews = [];
+let boostViews = [];
+let ziplineViews = [];
+let padViews = [];
+let archerViews = [];
+let arrowViews = [];
+let slowZoneViews = [];
+let cacheViews = [];
+let starView = null;
+let starBaseY = 0;
+
+function buildLevel(level) {
+  if (levelGroup) scene.remove(levelGroup);
+  levelGroup = new THREE.Group();
+  scene.add(levelGroup);
+  anchorViews = [];
+  boostViews = [];
+  ziplineViews = [];
+  padViews = [];
+  archerViews = [];
+  arrowViews = [];
+  slowZoneViews = [];
+  cacheViews = [];
+
+  for (const p of level.platforms) {
+    const island = makeIsland(p.w, 8, Math.round(p.x) + 50);
+    island.position.set(p.x, p.y, 0);
+    levelGroup.add(island);
+  }
+  for (const a of level.anchors) {
+    const view = makeAnchor();
+    view.group.position.set(a.x, a.y, 0);
+    if (a.move) {                                           // a rail shows where a moving anchor slides
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(a.move.dx, a.move.dy) * 2 + 1, 0.16, 0.16), mat(0x2a2d45));
+      rail.position.set(a.x, a.y, -0.7);
+      rail.rotation.z = Math.atan2(a.move.dy, a.move.dx);
+      levelGroup.add(rail);
+    }
+    levelGroup.add(view.group);
+    anchorViews.push(view);
+  }
+  for (const boost of level.boosts || []) {
+    const view = makeBoostRing(boost);
+    levelGroup.add(view.group);
+    boostViews.push(view);
+  }
+  for (const zipline of level.ziplines || []) {
+    const view = makeZipline(zipline);
+    levelGroup.add(view.group);
+    ziplineViews.push(view);
+  }
+  for (const pad of level.pads) {
+    const view = makePad(pad);
+    levelGroup.add(view.group);
+    padViews.push(view);
+  }
+  for (const cache of level.coinCaches || []) {
+    const view = makeCoinCache();
+    view.group.position.set(cache.x, cache.y, 0.4);
+    levelGroup.add(view.group);
+    cacheViews.push(view);
+  }
+  for (const zone of level.slowZones || []) {
+    const view = makeSlowZone(zone);
+    levelGroup.add(view.group);
+    slowZoneViews.push(view);
+  }
+  for (const archer of level.archers || []) {
+    const view = makeArcher(archer);
+    levelGroup.add(view.group);
+    archerViews.push(view);
+  }
+  // Reuse a fixed set of arrow models; old arrows only need to be hidden.
+  for (let i = 0; i < (level.archers || []).length * 4; i++) {
+    const view = makeArrow();
+    view.visible = false;
+    levelGroup.add(view);
+    arrowViews.push(view);
+  }
+  const last = level.platforms[level.platforms.length - 1];
+  const gate = makeFinishGate(last.x - last.w / 2 + 9, last.y);
+  levelGroup.add(gate.group);
+  starView = gate.star;
+  starBaseY = starView.position.y;
+}
+
+// --- The stickman ---
+const STICKMAN_SCALE = 1.4;
+const SHOULDER_HEIGHT = 0.56 * STICKMAN_SCALE;   // hips to shoulders
+const ARM_LENGTH = 0.6 * STICKMAN_SCALE;         // shoulders to hands
+const FEET_DROP = 0.78 * STICKMAN_SCALE;        // hips down to the feet
+
+function buildStickman() {
+  const root = new THREE.Group();             // follows the physics position
+  const body = new THREE.Group();             // leans and tumbles
+  body.scale.setScalar(STICKMAN_SCALE);
+  root.add(body);
+  const COLOR = 0x2a2d45;
+
+  const skinParts = [];
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.62, 6), mat(COLOR));
+  torso.position.y = 0.31;
+  body.add(torso);
+  skinParts.push(torso);
+  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 1), mat(COLOR));
+  head.position.y = 0.94;
+  body.add(head);
+  skinParts.push(head);
+
+  // Premium skins can switch on one of these low-poly accessories. They all
+  // live inside "body", so they lean, tumble and dance along with the stickman.
+  const accessories = {};
+  function makeAccessory(name) {
+    const group = new THREE.Group();
+    group.visible = false;
+    body.add(group);
+    accessories[name] = group;
+    return group;
+  }
+  const visor = makeAccessory('visor');
+  const visorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.13, 0.1), mat(0x36ffe1));
+  visorMesh.position.set(0, 0.98, 0.27);
+  visor.add(visorMesh);
+  const horns = makeAccessory('horns');
+  for (const side of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.4, 5), mat(0xffb21f));
+    horn.position.set(side * 0.23, 1.24, 0);
+    horn.rotation.z = side * 0.45;
+    horns.add(horn);
+  }
+  const crown = makeAccessory('crown');
+  const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.13, 6), mat(0xffd21f));
+  crownBase.position.y = 1.25;
+  crown.add(crownBase);
+  for (const x of [-0.2, 0, 0.2]) {
+    const point = new THREE.Mesh(new THREE.ConeGeometry(0.1, x === 0 ? 0.38 : 0.3, 5), mat(0xffd21f));
+    point.position.set(x, x === 0 ? 1.47 : 1.43, 0);
+    crown.add(point);
+  }
+  const halo = makeAccessory('halo');
+  const haloMesh = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 5, 12), mat(0x8f7bff));
+  haloMesh.position.y = 1.48;
+  haloMesh.rotation.x = 0.35;
+  halo.add(haloMesh);
+  const gem = makeAccessory('gem');
+  const gemMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), mat(0xb9f6ff));
+  gemMesh.position.y = 1.5;
+  gem.add(gemMesh);
+  const crystal = makeAccessory('crystal');
+  for (const [x, height] of [[-0.22, 0.38], [0, 0.55], [0.22, 0.38]]) {
+    const shard = new THREE.Mesh(new THREE.ConeGeometry(0.11, height, 5), mat(0xb9f6ff));
+    shard.position.set(x, 1.25 + height / 2, 0);
+    shard.rotation.z = -x * 1.2;
+    crystal.add(shard);
+  }
+  const crystalBand = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.05, 5, 10), mat(0x75dfff));
+  crystalBand.position.y = 1.24;
+  crystalBand.rotation.x = Math.PI / 2;
+  crystal.add(crystalBand);
+
+  // Shop clothes are real low-poly meshes, not just a different color. Every
+  // hat and shirt has its own group, so equipping one is as easy as showing it.
+  function part(group, geometry, color, x = 0, y = 0, z = 0) {
+    const mesh = new THREE.Mesh(geometry, mat(color));
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  }
+  const hatGroups = {};
+  for (const hat of HATS) {
+    const group = new THREE.Group();
+    group.visible = false;
+    body.add(group);
+    hatGroups[hat.id] = group;
+  }
+  const cap = hatGroups.cap;
+  part(cap, new THREE.SphereGeometry(0.32, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xef4756, 0, 1.15);
+  part(cap, new THREE.BoxGeometry(0.42, 0.06, 0.3), 0xc62d3c, 0, 1.16, 0.25);
+  part(cap, new THREE.SphereGeometry(0.055, 6, 4), 0xffd21f, 0, 1.47);
+
+  const beanie = hatGroups.beanie;
+  part(beanie, new THREE.CylinderGeometry(0.28, 0.34, 0.34, 8), 0x36a86b, 0, 1.3);
+  const beanieBrim = part(beanie, new THREE.TorusGeometry(0.32, 0.055, 5, 12), 0x237a4b, 0, 1.15);
+  beanieBrim.rotation.x = Math.PI / 2;
+  part(beanie, new THREE.IcosahedronGeometry(0.11, 0), 0xffe14d, 0, 1.54);
+
+  const party = hatGroups.party;
+  part(party, new THREE.ConeGeometry(0.31, 0.68, 6), 0x9b59d0, 0, 1.55);
+  const partyBand = part(party, new THREE.TorusGeometry(0.29, 0.045, 5, 12), 0x36ffe1, 0, 1.22);
+  partyBand.rotation.x = Math.PI / 2;
+  part(party, new THREE.IcosahedronGeometry(0.09, 0), 0xffe14d, 0, 1.91);
+
+  const cowboy = hatGroups.cowboy;
+  const cowboyBrim = part(cowboy, new THREE.CylinderGeometry(0.52, 0.52, 0.07, 10), 0xa96028, 0, 1.23);
+  cowboyBrim.scale.z = 0.72;
+  part(cowboy, new THREE.CylinderGeometry(0.25, 0.31, 0.36, 8), 0xc77b35, 0, 1.42);
+  part(cowboy, new THREE.CylinderGeometry(0.315, 0.315, 0.1, 8), 0x633b2a, 0, 1.31);
+
+  const top = hatGroups.top;
+  part(top, new THREE.CylinderGeometry(0.43, 0.43, 0.07, 10), 0x20243a, 0, 1.23);
+  part(top, new THREE.CylinderGeometry(0.26, 0.3, 0.55, 8), 0x20243a, 0, 1.51);
+  part(top, new THREE.CylinderGeometry(0.305, 0.305, 0.12, 8), 0xe84393, 0, 1.34);
+
+  const propeller = hatGroups.propeller;
+  part(propeller, new THREE.SphereGeometry(0.32, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0x36a8e0, 0, 1.15);
+  part(propeller, new THREE.BoxGeometry(0.4, 0.06, 0.26), 0xffe14d, 0, 1.16, 0.23);
+  part(propeller, new THREE.BoxGeometry(0.05, 0.22, 0.05), 0x666666, 0, 1.55);
+  const propellerBlades = new THREE.Group();
+  propellerBlades.position.y = 1.67;
+  propeller.add(propellerBlades);
+  part(propellerBlades, new THREE.BoxGeometry(0.72, 0.055, 0.13), 0xef4756);
+  part(propellerBlades, new THREE.BoxGeometry(0.13, 0.055, 0.55), 0xffe14d);
+
+  const wizard = hatGroups.wizard;
+  part(wizard, new THREE.ConeGeometry(0.37, 0.9, 7), 0x59358e, 0, 1.67);
+  const wizardBrim = part(wizard, new THREE.TorusGeometry(0.4, 0.065, 5, 12), 0x8f7bff);
+  wizardBrim.position.y = 1.22;
+  wizardBrim.rotation.x = Math.PI / 2;
+  for (const [x, y, size] of [[-0.12, 1.48, 0.08], [0.13, 1.7, 0.07], [-0.03, 1.94, 0.06]]) {
+    part(wizard, new THREE.OctahedronGeometry(size, 0), 0xffe14d, x, y, 0.24);
+  }
+
+  const viking = hatGroups.viking;
+  part(viking, new THREE.SphereGeometry(0.35, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0x8b9bb3, 0, 1.16);
+  part(viking, new THREE.CylinderGeometry(0.36, 0.36, 0.13, 8), 0x52647d, 0, 1.17);
+  part(viking, new THREE.BoxGeometry(0.09, 0.36, 0.08), 0xffd21f, 0, 1.04, 0.31);
+  for (const side of [-1, 1]) {
+    const horn = part(viking, new THREE.ConeGeometry(0.13, 0.55, 6), 0xffe3a1, side * 0.4, 1.43);
+    horn.rotation.z = -side * 0.9;
+  }
+
+  const spacehat = hatGroups.spacehat;
+  const glass = new THREE.Mesh(
+    new THREE.SphereGeometry(0.41, 10, 6),
+    new THREE.MeshLambertMaterial({ color: 0x9ffff3, transparent: true, opacity: 0.3, depthWrite: false, flatShading: true }),
+  );
+  glass.position.y = 1.02;
+  spacehat.add(glass);
+  const helmetRim = part(spacehat, new THREE.TorusGeometry(0.34, 0.07, 6, 12), 0xf4f7ff);
+  helmetRim.position.y = 0.78;
+  helmetRim.rotation.x = Math.PI / 2;
+  part(spacehat, new THREE.BoxGeometry(0.13, 0.09, 0.08), 0x36ffe1, 0.25, 1.35, 0.15);
+
+  // Arms and legs hang down from a "pivot", so they can swing from the shoulder or hip.
+  function limb(length, radius, y, z) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, y, z);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 5), mat(COLOR));
+    m.position.y = -length / 2;
+    pivot.add(m);
+    skinParts.push(m);
+    body.add(pivot);
+    return pivot;
+  }
+  const armL = limb(0.6, 0.07, 0.56, 0.17), armR = limb(0.6, 0.07, 0.56, -0.17);
+  const legL = limb(0.78, 0.085, 0, 0.09), legR = limb(0.78, 0.085, 0, -0.09);
+
+  const shirtGroups = {};
+  const shirtSleeves = {};
+  for (const shirt of SHIRTS) {
+    const group = new THREE.Group();
+    group.visible = false;
+    body.add(group);
+    shirtGroups[shirt.id] = group;
+    shirtSleeves[shirt.id] = [];
+  }
+  function makeShirt(id, color) {
+    const group = shirtGroups[id];
+    part(group, new THREE.CylinderGeometry(0.19, 0.16, 0.58, 6), color, 0, 0.31);
+    // These short sleeves are children of the arm pivots, so they follow the
+    // arms when the stickman hooks, tumbles, runs, or celebrates.
+    for (const arm of [armL, armR]) {
+      const sleeve = part(arm, new THREE.CylinderGeometry(0.095, 0.09, 0.24, 6), color, 0, -0.12);
+      shirtSleeves[id].push(sleeve);
+    }
+    return group;
+  }
+  makeShirt('tee', 0xef4756);
+
+  const hoodie = makeShirt('hoodie', 0x3284e6);
+  part(hoodie, new THREE.TorusGeometry(0.32, 0.075, 5, 12), 0x2464b8, 0, 0.94, -0.13);
+  part(hoodie, new THREE.BoxGeometry(0.23, 0.12, 0.055), 0x75b7ff, 0, 0.18, 0.18);
+  part(hoodie, new THREE.BoxGeometry(0.025, 0.19, 0.025), 0xffffff, -0.07, 0.51, 0.19);
+  part(hoodie, new THREE.BoxGeometry(0.025, 0.19, 0.025), 0xffffff, 0.07, 0.51, 0.19);
+
+  const stripes = makeShirt('stripes', 0x2674d9);
+  for (const y of [0.18, 0.37, 0.53]) {
+    part(stripes, new THREE.CylinderGeometry(0.195, 0.185, 0.09, 6), 0xffffff, 0, y);
+  }
+
+  const star = makeShirt('star', 0x7542b8);
+  const shirtStar = makeStar();
+  shirtStar.scale.setScalar(0.12);
+  shirtStar.position.set(0, 0.36, 0.21);
+  star.add(shirtStar);
+
+  const tux = makeShirt('tux', 0x20243a);
+  part(tux, new THREE.BoxGeometry(0.17, 0.43, 0.055), 0xffffff, 0, 0.34, 0.18);
+  for (const side of [-1, 1]) {
+    const bow = part(tux, new THREE.OctahedronGeometry(0.09, 0), 0xef4756, side * 0.07, 0.54, 0.23);
+    bow.scale.set(1, 0.65, 0.4);
+  }
+  part(tux, new THREE.SphereGeometry(0.025, 5, 4), 0x20243a, 0, 0.35, 0.22);
+  part(tux, new THREE.SphereGeometry(0.025, 5, 4), 0x20243a, 0, 0.25, 0.22);
+
+  const hero = makeShirt('hero', 0x168de2);
+  const heroBadge = part(hero, new THREE.OctahedronGeometry(0.15, 0), 0xffd21f, 0, 0.4, 0.21);
+  heroBadge.scale.set(1, 0.85, 0.35);
+  part(hero, new THREE.CylinderGeometry(0.17, 0.17, 0.1, 6), 0xef4756, 0, 0.07);
+
+  const cape = makeShirt('cape', 0x7542b8);
+  const capeCloth = part(cape, new THREE.BoxGeometry(0.68, 0.92, 0.075), 0xc62d5c, 0, 0.22, -0.24);
+  part(cape, new THREE.BoxGeometry(0.48, 0.08, 0.08), 0xffd21f, 0, 0.59, 0.17);
+  part(cape, new THREE.OctahedronGeometry(0.1, 0), 0xffe14d, 0, 0.56, 0.23);
+
+  const armor = makeShirt('armor', 0x35687d);
+  part(armor, new THREE.BoxGeometry(0.3, 0.4, 0.09), 0x8b9bb3, 0, 0.34, 0.18);
+  const dragonBadge = part(armor, new THREE.OctahedronGeometry(0.13, 0), 0xff8a36, 0, 0.38, 0.25);
+  dragonBadge.scale.set(0.75, 1.25, 0.4);
+  for (const arm of [armL, armR]) {
+    const shoulder = part(arm, new THREE.IcosahedronGeometry(0.17, 0), 0x8b9bb3, 0, -0.02);
+    const spike = part(arm, new THREE.ConeGeometry(0.075, 0.3, 5), 0xffd21f, 0, 0.18);
+    shirtSleeves.armor.push(shoulder, spike);
+  }
+
+  const space = makeShirt('space', 0xf4f7ff);
+  part(space, new THREE.BoxGeometry(0.28, 0.22, 0.08), 0x286cb5, 0, 0.37, 0.2);
+  for (const x of [-0.08, 0, 0.08]) part(space, new THREE.BoxGeometry(0.04, 0.04, 0.03), x === 0 ? 0xff5a5a : 0x36ffe1, x, 0.39, 0.25);
+  part(space, new THREE.BoxGeometry(0.4, 0.5, 0.2), 0x9aa8be, 0, 0.32, -0.23);
+  part(space, new THREE.CylinderGeometry(0.18, 0.18, 0.09, 6), 0xff8a36, 0, 0.07);
+
+  // Scarf: a chain of little boxes trailing from the neck.
+  const scarf = new THREE.Group();
+  scarf.position.set(0, 0.66, 0);
+  body.add(scarf);
+  const scarfParts = [];
+  const scarfMeshes = [];
+  let parent = scarf;
+  for (let i = 0; i < 4; i++) {
+    const seg = new THREE.Group();
+    if (i > 0) seg.position.x = 0.27;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.1, 0.3 - i * 0.04), mat(0xff3b30));
+    m.position.x = 0.135;
+    seg.add(m);
+    scarfMeshes.push(m);
+    parent.add(seg);
+    parent = seg;
+    scarfParts.push(seg);
+  }
+
+  scene.add(root);
+  return { root, body, armL, armR, legL, legR, scarf, scarfParts, skinParts, scarfMeshes, accessories, visorMesh, haloMesh, gemMesh, hatGroups, shirtGroups, shirtSleeves, propellerBlades, capeCloth };
+}
+const stickman = buildStickman();
+
+// The potion adds a bright magical aura and little low-poly wings while active.
+function buildFlightAura() {
+  const group = new THREE.Group();
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.15, 0.075, 5, 20),
+    new THREE.MeshBasicMaterial({ color: 0x36ffe1, transparent: true, opacity: 0.8, fog: false }),
+  );
+  group.add(ring);
+  const wings = [];
+  for (const side of [-1, 1]) {
+    const wing = new THREE.Mesh(
+      new THREE.ConeGeometry(0.5, 1.5, 3),
+      new THREE.MeshBasicMaterial({ color: side < 0 ? 0xc368ff : 0x36ffe1, transparent: true, opacity: 0.75, fog: false }),
+    );
+    wing.position.set(side * 0.9, 0.25, -0.2);
+    wing.rotation.z = side * 1.05;
+    group.add(wing);
+    wings.push(wing);
+  }
+  group.visible = false;
+  scene.add(group);
+  return { group, ring, wings };
+}
+const flightAura = buildFlightAura();
+let flightTrailTimer = 0;
+
+// Hardcore mode's lava is a bright wall filling everything to the left of its
+// animated, bumpy edge. It follows the camera vertically, but its x position
+// is part of the game rules and only moves forwards.
+function buildLavaWall() {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.PlaneGeometry(400, 220),
+    new THREE.MeshBasicMaterial({ color: 0xd93212, fog: false }),
+  );
+  body.position.set(-200, 0, -0.4);
+  group.add(body);
+  const edge = new THREE.Mesh(
+    new THREE.BoxGeometry(0.9, 220, 0.5),
+    new THREE.MeshBasicMaterial({ color: 0xff6a00, fog: false }),
+  );
+  edge.position.x = -0.4;
+  group.add(edge);
+  const flames = [];
+  const flameGeometry = new THREE.IcosahedronGeometry(1.15, 0);
+  const flameMaterials = [
+    new THREE.MeshBasicMaterial({ color: 0xffb21f, fog: false }),
+    new THREE.MeshBasicMaterial({ color: 0xff6a00, fog: false }),
+  ];
+  for (let i = 0; i < 44; i++) {
+    const flame = new THREE.Mesh(flameGeometry, flameMaterials[i % 2]);
+    flame.position.set(0, (i - 21.5) * 3, 0);
+    flame.scale.set(0.75, 1.25, 0.6);
+    group.add(flame);
+    flames.push(flame);
+  }
+  group.visible = false;
+  scene.add(group);
+  return { group, edge, flames };
+}
+const lavaView = buildLavaWall();
+
+// The rope and its little hook.
+const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 5), new THREE.MeshBasicMaterial({ color: 0xe5352b }));
+const hookHead = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 5), mat(0x2a2d45));
+rope.visible = hookHead.visible = false;
+scene.add(rope, hookHead);
+
+// ============================================================
+// 6. EFFECTS (particles and sounds)
+// ============================================================
+const particles = [];
+const particleGeometry = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+const particleMaterials = {};
+for (let i = 0; i < 90; i++) {
+  const mesh = new THREE.Mesh(particleGeometry, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  mesh.visible = false;
+  scene.add(mesh);
+  particles.push({ mesh, life: 0, maxLife: 1, vx: 0, vy: 0, vz: 0 });
+}
+let particleCursor = 0;
+
+function burst(x, y, color, count, speed, life = 0.5) {
+  if (!particleMaterials[color]) particleMaterials[color] = new THREE.MeshBasicMaterial({ color });
+  for (let i = 0; i < count; i++) {
+    const p = particles[particleCursor++ % particles.length];
+    const angle = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
+    p.vx = Math.cos(angle) * v;
+    p.vy = Math.sin(angle) * v;
+    p.vz = (Math.random() - 0.5) * speed * 0.6;
+    p.life = p.maxLife = life * (0.7 + Math.random() * 0.6);
+    p.mesh.material = particleMaterials[color];
+    p.mesh.position.set(x, y, 0.3);
+    p.mesh.visible = true;
+  }
+}
+
+// Expensive skins leave little cubes behind while swinging. This reuses the
+// normal particle pool, so the effect does not keep creating new objects.
+function updateSkinTrail(dt) {
+  const skin = SKINS.find((item) => item.id === profile.selectedSkin) || SKINS[0];
+  if (!skin.trail || (state !== 'playing' && state !== 'won')) return;
+  const speed = Math.hypot(sim.vx, sim.vy);
+  if (speed < 4 && state !== 'won') return;
+  cosmeticTrailTimer -= dt;
+  if (cosmeticTrailTimer > 0) return;
+  cosmeticTrailTimer = 0.055;
+  const color = skin.trail[Math.floor(Math.random() * skin.trail.length)];
+  burst(sim.x - sim.vx * 0.015, sim.y + 1 - sim.vy * 0.015, color, 1, 1.2, 0.5);
+}
+
+function updateParticles(dt) {
+  for (const p of particles) {
+    if (p.life <= 0) continue;
+    p.life -= dt;
+    if (p.life <= 0) { p.mesh.visible = false; continue; }
+    p.vy -= 14 * dt;
+    p.mesh.position.x += p.vx * dt;
+    p.mesh.position.y += p.vy * dt;
+    p.mesh.position.z += p.vz * dt;
+    p.mesh.rotation.x += dt * 6;
+    p.mesh.rotation.y += dt * 5;
+    p.mesh.scale.setScalar(p.life / p.maxLife);
+  }
+}
+
+// --- Sound ---
+// Every sound is made from scratch with the Web Audio API, so there are no sound files.
+let audio = null;            // the audio "engine" (browsers only allow it to start once the player presses a button)
+let masterGain = null;       // all sound passes through here (used for Mute)
+let musicGain = null;        // the music passes through here (used for Music on/off)
+let noiseBuffer = null;      // one second of hiss, reused for every drum hit
+let muted = false;
+let musicOn = true;
+
+function initAudio() {
+  if (audio) return;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;                                           // this browser cannot play sound
+  audio = new Ctx();
+  masterGain = audio.createGain();
+  masterGain.connect(audio.destination);
+  musicGain = audio.createGain();
+  musicGain.gain.value = musicOn ? MUSIC.volume : 0;
+  musicGain.connect(masterGain);
+  noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+  const samples = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+}
+
+// A short sound effect: a tone that slides from one pitch to another.
+function beep(freqFrom, freqTo, seconds, shape = 'square', volume = 0.07, delay = 0) {
+  if (!audio || muted) return;
+  const t0 = audio.currentTime + delay;
+  const osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = shape;
+  osc.frequency.setValueAtTime(freqFrom, t0);
+  osc.frequency.exponentialRampToValueAtTime(freqTo, t0 + seconds);
+  gain.gain.setValueAtTime(volume, t0);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + seconds);
+  osc.connect(gain);
+  gain.connect(masterGain);
+  osc.start(t0);
+  osc.stop(t0 + seconds + 0.02);
+}
+
+const sounds = {
+  hook: () => beep(380, 980, 0.11, 'triangle', 0.1),
+  release: () => beep(720, 300, 0.1, 'sine', 0.09),
+  catch: () => beep(170, 120, 0.06, 'square', 0.04),
+  bounce: () => beep(190, 640, 0.22, 'sine', 0.12),
+  boost: () => beep(240, 1200, 0.24, 'sawtooth', 0.09),
+  arrow: () => beep(980, 180, 0.13, 'triangle', 0.075),
+  slow: () => beep(520, 130, 0.35, 'sine', 0.075),
+  normal: () => beep(180, 620, 0.2, 'sine', 0.06),
+  cache: () => { [660, 880, 1100, 1320].forEach((f, i) => beep(f, f * 1.08, 0.13, 'square', 0.065, i * 0.06)); },
+  potion: () => { [330, 495, 660, 990].forEach((f, i) => beep(f, f * 1.5, 0.22, 'sine', 0.075, i * 0.08)); },
+  land: () => beep(130, 70, 0.08, 'triangle', 0.09),
+  fail: () => beep(420, 70, 0.55, 'sawtooth', 0.07),
+  win: () => { [523, 659, 784, 1047].forEach((f, i) => beep(f, f, 0.16, 'square', 0.07, i * 0.11)); },
+  buy: () => { [523, 784, 1047].forEach((f, i) => beep(f, f, 0.12, 'square', 0.07, i * 0.08)); },
+  no: () => beep(180, 120, 0.16, 'square', 0.06),
+};
+
+// --- Music ---
+// An old-school chiptune loop, written here as text. One bar is 8 steps
+// (eighth notes). A note like 'C5' plays that pitch; '-' is silence.
+const MUSIC = {
+  bpm: 138,                 // speed
+  volume: 0.8,              // overall loudness of the music
+  lead: [                   // the melody: 16 bars, one string per bar
+    'C5 - E5 - G5 - E5 -', 'A5 - G5 E5 - C5 - -', 'F5 - A5 - C6 - A5 -', 'B5 - A5 G5 - D5 - -',
+    'E5 - G5 - C6 - B5 A5', 'G5 - E5 - A5 - C6 -', 'A5 G5 F5 - G5 - B5 D6', 'C6 - - G5 C6 - - -',
+    'A5 - C6 - F6 - E6 D6', 'C6 - G5 - E5 - G5 -', 'B5 - D6 - G6 - F6 D6', 'B5 - - - G5 - B5 -',
+    'A5 - C6 - F6 - E6 D6', 'E6 - C6 - G5 - C6 -', 'D6 - B5 - G5 - A5 B5', 'C6 - - - - - - -',
+  ],
+  chords: [                 // the bass note for each bar ('F/G' = F for half a bar, then G)
+    'C', 'Am', 'F', 'G', 'C', 'Am', 'F/G', 'C',
+    'F', 'C', 'G', 'G', 'F', 'C', 'G', 'C',
+  ],
+};
+
+const STEP_SECONDS = 60 / MUSIC.bpm / 2;                      // how long one step lasts
+const BASS_ROOTS = { C: 48, Am: 45, F: 41, G: 43 };           // the low note of each chord
+const NOTE_SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+function noteFrequency(name) {
+  const semitone = NOTE_SEMITONES[name[0]] + (name[1] === '#' ? 1 : 0);
+  const midi = 12 * (Number(name.slice(-1)) + 1) + semitone;  // a numbering where A4 = 69
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+// Turn the written music into a list of 128 steps, so playing it is just a loop.
+const musicSteps = MUSIC.lead.flatMap((bar, barIndex) => {
+  const notes = bar.split(' ');
+  const chord = MUSIC.chords[barIndex].split('/');
+  return notes.map((note, i) => ({
+    lead: note === '-' ? null : noteFrequency(note),
+    length: 1,                                             // filled in below
+    bass: BASS_ROOTS[chord[Math.min(chord.length - 1, Math.floor(i / 4))]],
+    bar: barIndex,
+    step: i,
+  }));
+});
+for (let i = 0; i < musicSteps.length; i++) {                  // a note lasts until the next one starts (up to 4 steps)
+  if (musicSteps[i].lead === null) continue;
+  while (musicSteps[i].length < 4 && musicSteps[(i + musicSteps[i].length) % musicSteps.length].lead === null) {
+    musicSteps[i].length++;
+  }
+}
+
+const music = { playing: false, step: 0, nextTime: 0 };
+
+function playNote(freq, start, seconds, shape, volume) {
+  const osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = shape;
+  osc.frequency.setValueAtTime(freq, start);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.linearRampToValueAtTime(volume, start + 0.01);            // quick attack
+  gain.gain.exponentialRampToValueAtTime(volume * 0.5, start + seconds);   // fade while held
+  gain.gain.linearRampToValueAtTime(0.0001, start + seconds + 0.04);   // short release
+  osc.connect(gain);
+  gain.connect(musicGain);
+  osc.start(start);
+  osc.stop(start + seconds + 0.06);
+}
+
+function playDrum(kind, start) {
+  const gain = audio.createGain();
+  gain.connect(musicGain);
+  if (kind === 'kick') {                                    // a low thump: a tone that drops quickly
+    const osc = audio.createOscillator();
+    osc.frequency.setValueAtTime(150, start);
+    osc.frequency.exponentialRampToValueAtTime(45, start + 0.12);
+    gain.gain.setValueAtTime(0.3, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+    osc.connect(gain);
+    osc.start(start);
+    osc.stop(start + 0.16);
+    return;
+  }
+  // Snare and hi-hat are bursts of hiss.
+  const source = audio.createBufferSource();
+  source.buffer = noiseBuffer;
+  const filter = audio.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.value = kind === 'snare' ? 1500 : 7000;
+  const seconds = kind === 'snare' ? 0.13 : 0.04;
+  gain.gain.setValueAtTime(kind === 'snare' ? 0.1 : 0.035, start);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + seconds);
+  source.connect(filter);
+  filter.connect(gain);
+  source.start(start);
+  source.stop(start + seconds + 0.02);
+}
+
+function playMusicStep(index, time) {
+  const s = musicSteps[index];
+  if (s.lead !== null) playNote(s.lead, time, s.length * STEP_SECONDS * 0.9, 'square', 0.045);
+  // The bass plays the chord's root, hopping up an octave on every other step.
+  const semitones = s.bass + (s.step % 2 === 1 ? 12 : 0) + (s.step === 6 ? 7 : 0);
+  playNote(440 * Math.pow(2, (semitones - 69) / 12), time, STEP_SECONDS * 0.8, 'triangle', 0.12);
+  if (s.step === 0 || s.step === 4) playDrum('kick', time);
+  if (s.step === 2 || s.step === 6) playDrum('snare', time);
+  const fill = s.bar % 8 === 7 && s.step >= 6;               // a little drum roll into the next section
+  if (!fill) playDrum('hat', time);
+}
+
+function startMusic() {
+  if (!audio || music.playing) return;
+  music.playing = true;
+  music.step = 0;
+  music.nextTime = audio.currentTime + 0.1;
+}
+
+// Called every frame. It always books the next few notes a little ahead of
+// the clock, which keeps the rhythm steady.
+function updateMusic() {
+  if (!music.playing || !audio) return;
+  // If the tab was in the background, skip ahead instead of playing a burst of late notes.
+  if (music.nextTime < audio.currentTime) music.nextTime = audio.currentTime + 0.05;
+  while (music.nextTime < audio.currentTime + 0.3) {
+    playMusicStep(music.step, music.nextTime);
+    music.step = (music.step + 1) % musicSteps.length;
+    music.nextTime += STEP_SECONDS;
+  }
+}
+
+// ============================================================
+// 7. INPUT
+// ============================================================
+const input = { hold: false, move: 0 };
+const NO_INPUT = { hold: false, move: 0 };
+const keys = { hook: new Set(), left: new Set(), right: new Set() };
+let pointerHeld = false;
+let inputBlocked = false;        // true right after a restart, until the button is let go
+
+function readInput() {
+  const held = keys.hook.size > 0 || pointerHeld;
+  if (!held) inputBlocked = false;
+  input.hold = held && !inputBlocked;
+  input.move = (keys.right.size > 0 ? 1 : 0) - (keys.left.size > 0 ? 1 : 0);
+}
+
+function wakeAudio() {           // browsers only allow sound after the player does something
+  initAudio();
+  if (audio && audio.state === 'suspended') audio.resume();
+  startMusic();
+}
+
+function pressHookButton() {     // called the moment the hook button goes down
+  wakeAudio();
+  if (state === 'dead' || state === 'won') {
+    restart();
+    inputBlocked = true;
+  }
+}
+
+const KEY_GROUPS = {
+  Space: 'hook', ArrowUp: 'hook', KeyW: 'hook',
+  ArrowLeft: 'left', KeyA: 'left',
+  ArrowRight: 'right', KeyD: 'right',
+};
+
+window.addEventListener('keydown', (e) => {
+  const group = KEY_GROUPS[e.code];
+  if (group) {
+    e.preventDefault();                                       // stop the page from scrolling
+    if (!e.repeat && group === 'hook') pressHookButton();
+    keys[group].add(e.code);
+  } else if (e.code === 'KeyR') {
+    restart();
+  } else if (e.code === 'Enter') {
+    if (state === 'won') nextLevel();
+  } else if (e.code === 'KeyL' || e.code === 'Escape') {
+    if (state === 'shop') closeShop();
+    else if (state !== 'menu') showLevelSelect();
+  } else if (e.code === 'KeyS') {
+    wakeAudio();
+    if (state === 'shop') closeShop();
+    else showShop();
+  } else if (e.code.startsWith('Digit')) {                    // the number keys pick a level
+    const n = Number(e.code.slice(5)) - 1;
+    if (n >= 0 && n < LEVELS.length) chooseLevel(n);
+  } else if (e.code === 'KeyF') {
+    activateFlightPotion();
+  } else if (e.code === 'KeyM') {
+    muted = !muted;
+    if (masterGain) masterGain.gain.value = muted ? 0 : 1;
+    showNotice(muted ? 'Sound off' : 'Sound on');
+  } else if (e.code === 'KeyH' && state === 'menu') {
+    toggleHardcore();
+  } else if (e.code === 'KeyN') {
+    musicOn = !musicOn;
+    if (musicGain) musicGain.gain.value = musicOn ? MUSIC.volume : 0;
+    showNotice(musicOn ? 'Music on' : 'Music off');
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  const group = KEY_GROUPS[e.code];
+  if (group) keys[group].delete(e.code);
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  pointerHeld = true;
+  pressHookButton();
+});
+window.addEventListener('pointerup', () => { pointerHeld = false; });
+window.addEventListener('pointercancel', () => { pointerHeld = false; });
+window.addEventListener('blur', () => {                               // never leave a button "stuck" down
+  keys.hook.clear();
+  keys.left.clear();
+  keys.right.clear();
+  pointerHeld = false;
+});
+window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ============================================================
+// 8. GAME LOOP
+// ============================================================
+const hud = {
+  timer: document.getElementById('timer'),
+  levelProgress: document.getElementById('level-progress'),
+  levelProgressFill: document.getElementById('level-progress-fill'),
+  levelProgressMarker: document.getElementById('level-progress-marker'),
+  best: document.getElementById('best'),
+  levelName: document.getElementById('level-name'),
+  hint: document.getElementById('hint'),
+  overlay: document.getElementById('overlay'),
+  overlayTitle: document.getElementById('overlay-title'),
+  overlayText: document.getElementById('overlay-text'),
+  overlaySub: document.getElementById('overlay-sub'),
+  overlayCoins: document.getElementById('overlay-coins'),
+  coinsNumber: document.getElementById('coins-number'),
+  menuCoinsNumber: document.getElementById('menu-coins-number'),
+  shopCoinsNumber: document.getElementById('shop-coins-number'),
+  shop: document.getElementById('shop'),
+  shopSkins: document.getElementById('shop-skins'),
+  shopHats: document.getElementById('shop-hats'),
+  shopShirts: document.getElementById('shop-shirts'),
+  shopDances: document.getElementById('shop-dances'),
+  shopMessage: document.getElementById('shop-message'),
+  hardcoreToggle: document.getElementById('hardcore-toggle'),
+  hardcoreHelp: document.getElementById('hardcore-help'),
+  hardcoreStatus: document.getElementById('hardcore-status'),
+  slowmoStatus: document.getElementById('slowmo-status'),
+  potionStatus: document.getElementById('potion-status'),
+  levelSelect: document.getElementById('level-select'),
+  levelList: document.getElementById('level-list'),
+  levelSelectMessage: document.getElementById('level-select-message'),
+};
+const KEY = (label) => `<span class="key">${label}</span>`;
+
+// --- Speedometer ---
+const SPEEDOMETER = {
+  scale: 5,                // one unit of game speed is shown as this many...
+  unit: 'km/h',            // ...in this unit (it is only for show; the game has no real kilometres)
+};
+const speedoNeedle = document.getElementById('speedo-needle');
+const speedoNumber = document.getElementById('speedo-number');
+document.getElementById('speedo-unit').textContent = SPEEDOMETER.unit;
+let speedoShown = 0;       // how full the dial is, from 0 to 1 (eased, so the needle does not jitter)
+let speedoText = '';
+let progressPercent = -1;  // last value drawn in the level progress bar
+
+let levelIndex = 0;
+let level = LEVELS[levelIndex];
+let sim = createSim(level);
+let cam = createCameraRig(level);
+let state = 'menu';              // 'menu' (level select, game paused) | 'playing' | 'dead' | 'won'
+let hardcoreMode = false;
+try { hardcoreMode = localStorage.getItem('stickman-swing-hardcore') === '1'; } catch { /* session-only mode */ }
+let lavaX = level.start.x - HARDCORE.startBehind;
+let lavaParticleTimer = 0;
+let runTime = 0;                 // seconds on the clock
+let timerOn = false;
+let hooksThisSession = 0;
+let clock = 0;                   // seconds since the page loaded (drives idle animations)
+let ropeShown = 0;
+let viewDistance = CAMERA_DISTANCE;
+let viewHalfHeight = 14;
+let lastHint = '';
+let notice = '';                  // a short message shown at the bottom (for example "Music off")
+let noticeUntil = 0;
+let winTime = 0;
+let celebrationLift = 0;
+let celebrationSlide = 0;
+let cosmeticTrailTimer = 0;
+let danceParticleTimer = 0;
+
+const pose = { angle: 0, spin: 0, spinAngle: 0, armL: 0, armR: 0, legL: 0, legR: 0, lift: 0, scarfAngle: -Math.PI / 2 };
+const hand = { x: 0, y: 0 };   // where the rope starts: the stickman's hooking hand
+
+// --- Progress: best times and which levels are unlocked (kept in the browser's localStorage) ---
+function bestTime(lv = level) {
+  try { return Number(localStorage.getItem('stickman-swing-best-' + lv.name)) || 0; } catch { return 0; }
+}
+
+function saveBestTime(t, lv = level) {
+  try { localStorage.setItem('stickman-swing-best-' + lv.name, String(t)); } catch { /* storage unavailable: fine */ }
+}
+
+// How many levels are open. Level 1 always is; finishing a level opens the next one.
+function unlockedCount() {
+  let n = 1;
+  try { n = Number(localStorage.getItem('stickman-swing-unlocked')) || 1; } catch { /* storage unavailable: fine */ }
+  // A best time proves that a level was finished. This also lets players who
+  // beat the old final level go straight into newly added levels.
+  for (let i = 0; i < LEVELS.length; i++) {
+    if (bestTime(LEVELS[i])) n = Math.max(n, i + 2);
+  }
+  return clamp(n, 1, LEVELS.length);
+}
+
+function saveUnlockedCount(n) {
+  try { localStorage.setItem('stickman-swing-unlocked', String(n)); } catch { /* storage unavailable: fine */ }
+}
+
+// --- Coins, purchases and equipped items ---
+// Everything is kept in one browser save. If storage is blocked, the shop still
+// works for this visit; it simply cannot remember the purchases next time.
+const PROFILE_KEY = 'stickman-swing-shop-v1';
+
+function loadProfile() {
+  const profile = {
+    coins: 0,
+    flightPotion: 0,
+    ownedSkins: ['classic'], ownedHats: ['none'], ownedShirts: ['none'], ownedDances: ['cheer'],
+    selectedSkin: 'classic', selectedHat: 'none', selectedShirt: 'none', selectedDance: 'cheer',
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROFILE_KEY));
+    if (!saved || typeof saved !== 'object') return profile;
+    const coins = Number(saved.coins);
+    profile.coins = Number.isFinite(coins) ? clamp(Math.floor(coins), 0, 999999) : 0;
+    profile.flightPotion = saved.flightPotion === 1 ? 1 : 0; // inventory is always capped at one
+    // New clothing slots get their free default items when an old save opens.
+    for (const type of Object.values(SHOP_TYPES)) {
+      for (const item of type.items) {
+        if (Array.isArray(saved[type.owned]) && saved[type.owned].includes(item.id) && !profile[type.owned].includes(item.id)) {
+          profile[type.owned].push(item.id);
+        }
+      }
+      if (profile[type.owned].includes(saved[type.selected])) profile[type.selected] = saved[type.selected];
+    }
+  } catch { /* missing or damaged save: use a fresh profile */ }
+  return profile;
+}
+
+const profile = loadProfile();
+
+function saveProfile() {
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch { /* session-only mode */ }
+}
+
+function updateCoinLabels() {
+  hud.coinsNumber.textContent = profile.coins;
+  hud.menuCoinsNumber.textContent = profile.coins;
+  hud.shopCoinsNumber.textContent = profile.coins;
+}
+
+function renderPotionShop() {
+  const owned = profile.flightPotion === 1;
+  const button = document.getElementById('buy-flight-potion');
+  document.getElementById('flight-potion-owned').textContent = `Holding ${owned ? 1 : 0} / 1${owned ? ' · Ready for your next level!' : ' · 12% cache chance'}`;
+  document.getElementById('flight-potion-card').classList.toggle('equipped', owned);
+  button.textContent = owned ? 'Potion Ready · 1 / 1' : `Buy Potion · ${FLIGHT_POTION.price}`;
+  button.disabled = owned;
+  button.className = owned ? '' : 'buy';
+  button.setAttribute('aria-pressed', String(owned));
+}
+
+function buyFlightPotion() {
+  if (profile.flightPotion >= 1) {
+    hud.shopMessage.textContent = 'You already hold a Flight Potion. You can only carry one!';
+    sounds.no();
+    return;
+  }
+  if (profile.coins < FLIGHT_POTION.price) {
+    const needed = FLIGHT_POTION.price - profile.coins;
+    hud.shopMessage.textContent = `You need ${needed} more coins for a Flight Potion. Try the treasure levels!`;
+    sounds.no();
+    return;
+  }
+  profile.coins -= FLIGHT_POTION.price;
+  profile.flightPotion = 1;
+  saveProfile();
+  hud.shopMessage.textContent = 'Flight Potion ready! Press F or its HUD button during a level to fly.';
+  sounds.buy();
+  renderShop();
+}
+
+function activateFlightPotion() {
+  if (state !== 'playing') return;
+  wakeAudio();
+  if (sim.flightTime > 0) { showNotice('Flight Potion is already active!', 1); return; }
+  if (profile.flightPotion < 1) { showNotice('No Flight Potion. Buy one or find one rarely in caches!', 2); sounds.no(); return; }
+  profile.flightPotion = 0;
+  saveProfile();
+  updateCoinLabels();
+  sim.hook = -1;
+  sim.zip = -1;
+  sim.taut = false;
+  sim.flightTime = FLIGHT_POTION.duration;
+  sim.events.push('flight-start');
+}
+
+function applySkin() {
+  const skin = SKINS.find((item) => item.id === profile.selectedSkin) || SKINS[0];
+  const bodyMaterial = skin.glow
+    ? new THREE.MeshLambertMaterial({ color: skin.color, emissive: skin.glow, emissiveIntensity: 0.65, flatShading: true })
+    : mat(skin.color);
+  const scarfMaterial = skin.glow
+    ? new THREE.MeshLambertMaterial({ color: skin.scarf, emissive: skin.glow, emissiveIntensity: 0.4, flatShading: true })
+    : mat(skin.scarf);
+  for (const part of stickman.skinParts) part.material = bodyMaterial;
+  for (const part of stickman.scarfMeshes) part.material = scarfMaterial;
+  for (const [name, group] of Object.entries(stickman.accessories)) {
+    // A shop hat replaces bulky skin headgear; a visor can still be worn with it.
+    group.visible = skin.accessory === name && (profile.selectedHat === 'none' || name === 'visor');
+  }
+  for (const [id, group] of Object.entries(stickman.hatGroups)) group.visible = profile.selectedHat === id;
+  for (const [id, group] of Object.entries(stickman.shirtGroups)) group.visible = profile.selectedShirt === id;
+  for (const [id, sleeves] of Object.entries(stickman.shirtSleeves)) {
+    for (const sleeve of sleeves) sleeve.visible = profile.selectedShirt === id;
+  }
+  stickman.visorMesh.material = mat(skin.scarf);
+}
+
+function hardcoreCoins(baseAmount) {
+  return hardcoreMode ? Math.round(baseAmount * HARDCORE.coinMultiplier) : baseAmount;
+}
+
+function rewardForTime(time, lv = level) {
+  let baseCoins, label;
+  if (time <= lv.coinTimes.gold) { baseCoins = COIN_REWARDS.gold; label = 'Gold speed reward!'; }
+  else if (time <= lv.coinTimes.silver) { baseCoins = COIN_REWARDS.silver; label = 'Silver speed reward!'; }
+  else { baseCoins = COIN_REWARDS.finish; label = 'Finish reward'; }
+  return {
+    coins: hardcoreCoins(baseCoins),
+    label: label + (hardcoreMode ? ' Hardcore +50%!' : ''),
+  };
+}
+
+function showOverlay(title, text, sub, coinText = '') {
+  hud.overlayTitle.textContent = title;
+  hud.overlayText.innerHTML = text;
+  hud.overlaySub.innerHTML = sub;
+  hud.overlayCoins.innerHTML = coinText;
+  hud.overlay.classList.remove('hidden');
+}
+
+function hideOverlay() { hud.overlay.classList.add('hidden'); }
+
+function showNotice(text, seconds = 1.6) {
+  notice = text;
+  noticeUntil = clock + seconds;
+}
+
+// --- Level select screen ---
+const LOCK_ICON = '<span class="lock"></span>';
+
+function updateHardcoreUI() {
+  hud.hardcoreToggle.textContent = `Hardcore: ${hardcoreMode ? 'ON' : 'OFF'}`;
+  hud.hardcoreToggle.setAttribute('aria-pressed', String(hardcoreMode));
+  hud.hardcoreToggle.classList.toggle('active', hardcoreMode);
+  hud.hardcoreHelp.classList.toggle('active', hardcoreMode);
+  hud.hardcoreHelp.textContent = hardcoreMode
+    ? 'Hardcore is ON: outrun the faster lava for 50% more coins. One touch means game over!'
+    : 'Want a bigger challenge? Outrun the lava for 50% more coins. Press H to toggle.';
+}
+
+function toggleHardcore() {
+  if (state !== 'menu') return;
+  hardcoreMode = !hardcoreMode;
+  try { localStorage.setItem('stickman-swing-hardcore', hardcoreMode ? '1' : '0'); } catch { /* session-only mode */ }
+  updateHardcoreUI();
+  renderLevelCards();                                      // show the normal or boosted coin prizes
+  hud.levelSelectMessage.textContent = hardcoreMode ? 'Hardcore activated: faster lava, 50% more coins!' : 'Hardcore mode off. Normal rules and rewards restored.';
+}
+
+function renderLevelCards() {
+  const unlocked = unlockedCount();
+  hud.levelList.innerHTML = '';
+  LEVELS.forEach((lv, i) => {
+    const open = i < unlocked;
+    const best = bestTime(lv);
+    const card = document.createElement('button');
+    card.className = 'level-card' + (open ? '' : ' locked');
+    card.innerHTML = `<span class="num">${i + 1}</span><span class="name">${lv.name}</span>`
+      + `<span class="best">${open ? (best ? 'Best ' + best.toFixed(2) + ' s' : 'Not finished yet') : LOCK_ICON + 'Finish level ' + i + ' to unlock'}</span>`
+      + (lv.boosts?.length ? '<span class="mechanic">BOOST RINGS</span>' : '')
+      + (lv.ziplines?.length ? '<span class="mechanic">MASSIVE ZIPLINE</span>' : '')
+      + (lv.archers?.length ? `<span class="mechanic">${lv.archers.length} ARCHER${lv.archers.length === 1 ? '' : 'S'}</span>` : '')
+      + (lv.slowZones?.length ? `<span class="mechanic">${lv.slowZones.length} SLOW ZONE${lv.slowZones.length === 1 ? '' : 'S'}</span>` : '')
+      + (lv.coinCaches?.length ? `<span class="mechanic">${lv.coinCaches.length} COIN CACHE${lv.coinCaches.length === 1 ? '' : 'S'}</span>` : '')
+      + `<span class="best">≤${lv.coinTimes.gold}s: ${hardcoreCoins(COIN_REWARDS.gold)} coins · ≤${lv.coinTimes.silver}s: ${hardcoreCoins(COIN_REWARDS.silver)}</span>`;
+    card.addEventListener('click', () => chooseLevel(i));
+    hud.levelList.appendChild(card);
+  });
+  hud.levelSelectMessage.textContent = '';
+}
+
+function showLevelSelect() {
+  state = 'menu';                                               // the game waits here until a level is picked
+  hideOverlay();
+  hideShop();
+  updateCoinLabels();
+  updateHardcoreUI();
+  renderLevelCards();
+  lavaView.group.visible = false;
+  hud.hardcoreStatus.classList.add('hidden');
+  hud.slowmoStatus.classList.add('hidden');
+  hud.levelProgress.classList.add('hidden');
+  hud.levelSelect.classList.remove('hidden');
+}
+
+function hideLevelSelect() { hud.levelSelect.classList.add('hidden'); }
+
+function chooseLevel(i) {
+  if (i >= unlockedCount()) {                                   // still locked: wiggle the card and say why
+    const card = hud.levelList.children[i];
+    card.classList.remove('shake');
+    void card.offsetWidth;                                      // makes the animation restart
+    card.classList.add('shake');
+    hud.levelSelectMessage.textContent = `Level ${i + 1} is locked. Finish level ${i} first!`;
+    return;
+  }
+  wakeAudio();
+  startLevel(i);
+}
+
+function updateBestLabel() {
+  const best = bestTime();
+  hud.best.textContent = best ? 'BEST ' + best.toFixed(2) : 'BEST --';
+}
+
+function startLevel(index) {
+  levelIndex = index;
+  level = LEVELS[levelIndex];
+  buildSky(level.theme);
+  buildLevel(level);
+  const last = level.platforms[level.platforms.length - 1];
+  buildScenery(level.platforms[0].x - 60, last.x + last.w / 2 + 20, level.camMinY - 15.5, level.theme);
+  hud.levelName.textContent = 'Level ' + (levelIndex + 1) + ' · ' + level.name;
+  updateBestLabel();
+  restart();
+}
+
+// Enter moves on to the next level (and back to the first one after the last).
+function nextLevel() {
+  startLevel((levelIndex + 1) % LEVELS.length);
+}
+
+function restart() {
+  sim = createSim(level);
+  cam = createCameraRig(level);
+  runTime = 0;
+  timerOn = false;
+  ropeShown = 0;
+  winTime = 0;
+  celebrationLift = 0;
+  lavaX = level.start.x - HARDCORE.startBehind;
+  lavaParticleTimer = 0;
+  lavaView.group.visible = hardcoreMode;
+  hud.hardcoreStatus.classList.toggle('hidden', !hardcoreMode);
+  hud.hardcoreStatus.classList.remove('danger');
+  hud.slowmoStatus.classList.add('hidden');
+  hud.levelProgress.classList.remove('hidden');
+  progressPercent = -1;
+  pose.angle = 0; pose.spin = 0; pose.spinAngle = 0; pose.lift = FEET_DROP;
+  state = 'playing';
+  hideOverlay();
+  hideLevelSelect();
+  hideShop();
+  hud.timer.textContent = '0.00';
+  if (level.tip) showNotice(level.tip, 4.5);
+}
+
+function win() {
+  state = 'won';
+  sim.finished = true;
+  sim.flightTime = 0;
+  winTime = 0;
+  danceParticleTimer = 0;
+  sim.vx *= 0.4;                                               // "stick the landing"
+  const previous = bestTime();
+  const isBest = !previous || runTime < previous;
+  if (isBest) saveBestTime(runTime);
+  updateBestLabel();
+  const reward = rewardForTime(runTime);
+  profile.coins = clamp(profile.coins + reward.coins, 0, 999999);
+  saveProfile();
+  updateCoinLabels();
+  sounds.win();
+  const colors = [0xff5a5a, 0xffe14d, 0x63ff8f, 0x5ab8ff, 0xff8ad8];
+  for (const c of colors) burst(sim.x, sim.y + 1, c, 14, 13, 1.3);
+  const next = (levelIndex + 1) % LEVELS.length;
+  const hasNext = levelIndex + 1 < LEVELS.length;
+  const openedNew = hasNext && unlockedCount() <= levelIndex + 1;   // finishing this level opens the next one
+  if (openedNew) saveUnlockedCount(levelIndex + 2);
+  const finalLevel = levelIndex === LEVELS.length - 1;
+  const timeText = `Time: ${runTime.toFixed(2)} s` + (isBest ? ' &nbsp;—&nbsp; new best!' : ` &nbsp;(best ${previous.toFixed(2)})`);
+  const normalSub = (openedNew ? `Level ${levelIndex + 2} unlocked! &nbsp;·&nbsp; ` : '')
+    + `Press ${KEY('SPACE')} or click to play again`
+    + (LEVELS.length > 1 ? ` &nbsp;·&nbsp; ${KEY('ENTER')} for level ${next + 1}` : '')
+    + ` &nbsp;·&nbsp; ${KEY('L')} levels &nbsp;·&nbsp; ${KEY('S')} shop`;
+  const credits = `<span class="credits"><span class="credits-title">CREDITS</span>`
+    + `<span class="credit-name">Thurston Beers</span><span class="credit-name">Jacob Beers</span>`
+    + `<span class="made-with">Made with AI</span></span><br>`
+    + `Press ${KEY('SPACE')} or click to replay the finale &nbsp;·&nbsp; ${KEY('L')} levels &nbsp;·&nbsp; ${KEY('S')} shop`;
+  showOverlay(
+    finalLevel ? 'GAME COMPLETE!' : 'FINISH!',
+    finalLevel ? `All ${LEVELS.length} levels complete!<br>${timeText}` : timeText,
+    finalLevel ? credits : normalSub,
+    `<span class="coin"></span> +${reward.coins} coins &nbsp;·&nbsp; ${reward.label}`,
+  );
+}
+
+function die(reason = 'fall') {
+  state = 'dead';
+  sim.finished = true;
+  sim.flightTime = 0;
+  sounds.fail();
+  const lavaDeath = reason === 'lava';
+  const arrowDeath = reason === 'arrow';
+  burst(sim.x, sim.y + 0.8, lavaDeath ? 0xff6a00 : arrowDeath ? 0xff4b4b : 0xffffff, 12, 7, 0.6);
+  if (lavaDeath || arrowDeath) burst(sim.x, sim.y + 0.8, 0xffe14d, 10, 9, 0.7);
+  showOverlay(
+    lavaDeath ? 'LAVA!' : arrowDeath ? 'ARROW HIT!' : 'WHOOPS!',
+    lavaDeath
+      ? 'The lava caught you. Keep moving to stay ahead!'
+      : arrowDeath
+        ? 'An archer caught you. Keep moving or change height to dodge!'
+        : 'You fell into the clouds.',
+    `Press ${KEY('SPACE')} or click to try again &nbsp;·&nbsp; ${KEY('L')} levels`,
+  );
+}
+
+// Falling below the bottom of the screen (or into the cloud sea) means you fail.
+function killLine() {
+  return Math.max(cam.y - viewHalfHeight - 1.5, level.camMinY - 16);
+}
+
+function handleEvents() {
+  for (const e of sim.events) {
+    if (e.startsWith('hook:')) {
+      const i = Number(e.slice(5));
+      hooksThisSession++;
+      ropeShown = 0;
+      const a = anchorAt(level.anchors[i], sim.t, probe);
+      anchorViews[i].pop = 1;
+      burst(a.x, a.y, 0xffffff, 6, 6, 0.35);
+      sounds.hook();
+    } else if (e === 'release') {
+      const speed = Math.hypot(sim.vx, sim.vy);
+      pose.spin = -Math.sign(sim.vx || 1) * clamp(speed * 0.5, 6, 14);   // tumble after letting go
+      pose.spinAngle = pose.angle;
+      burst(sim.x, sim.y, 0xfff3b0, 5, 4, 0.3);
+      sounds.release();
+    } else if (e === 'catch') {
+      sounds.catch();
+    } else if (e === 'land') {
+      burst(sim.x, sim.y + 0.2, 0xffffff, 5, 4, 0.35);
+      sounds.land();
+    } else if (e.startsWith('boost:')) {
+      const i = Number(e.slice(6));
+      boostViews[i].flash = 1;
+      burst(sim.x, sim.y + 0.8, 0x36ffe1, 12, 10, 0.55);
+      burst(sim.x, sim.y + 0.8, 0xffffff, 6, 7, 0.4);
+      showNotice('BOOST!', 0.8);
+      sounds.boost();
+    } else if (e.startsWith('cache:')) {
+      const i = Number(e.slice(6));
+      const cache = level.coinCaches[i];
+      const value = cache.value || COIN_CACHE_RULES.value;
+      profile.coins = clamp(profile.coins + value, 0, 999999);
+      const foundPotion = profile.flightPotion === 0 && Math.random() < FLIGHT_POTION.cacheChance;
+      if (foundPotion) profile.flightPotion = 1;
+      saveProfile();
+      updateCoinLabels();
+      burst(cache.x, cache.y + 1, 0xffd21f, 18, 11, 0.8);
+      burst(cache.x, cache.y + 1, foundPotion ? 0x36ffe1 : 0xffffff, 8, 8, 0.55);
+      showNotice(`COIN CACHE! +${value} coins${foundPotion ? ' · RARE FLIGHT POTION!' : ' for the shop!'}`, 2.5);
+      sounds.cache();
+      if (foundPotion) sounds.potion();
+    } else if (e === 'flight-start') {
+      burst(sim.x, sim.y + 0.8, 0x36ffe1, 22, 12, 0.9);
+      showNotice('FLIGHT! Hold SPACE / touch to rise · A/D to steer', 3);
+      sounds.potion();
+    } else if (e === 'flight-end') {
+      showNotice('Flight ended—back to the grappling hook!', 1.5);
+      sounds.normal();
+    } else if (e === 'slow-enter') {
+      showNotice('SLOW MOTION! Exit the glowing zone to return to normal speed.', 1.8);
+      sounds.slow();
+    } else if (e === 'slow-exit') {
+      showNotice('NORMAL SPEED', 0.8);
+      sounds.normal();
+    } else if (e.startsWith('arrow:')) {
+      const i = Number(e.slice(6));
+      const a = level.archers[i];
+      const direction = a.direction ?? -1;
+      archerViews[i].flash = 1;
+      burst(a.x + (direction || -1) * 0.7, a.y + ARCHER_RULES.muzzleHeight, 0xffe14d, 5, 4, 0.3);
+      sounds.arrow();
+    } else if (e.startsWith('zipline:')) {
+      burst(sim.x, sim.y + ZIPLINE_DROP, 0xffe14d, 12, 8, 0.5);
+      showNotice('ZIPLINE! Release SPACE to jump off.', 2);
+      sounds.boost();
+    } else if (e === 'zipline-end') {
+      burst(sim.x, sim.y + ZIPLINE_DROP, 0xffe14d, 18, 11, 0.65);
+      burst(sim.x, sim.y + ZIPLINE_DROP, 0xffffff, 8, 8, 0.5);
+      showNotice('BIG AIR!', 1);
+      sounds.release();
+    } else if (e.startsWith('bounce:')) {
+      const i = Number(e.slice(7));
+      padViews[i].squash = 1;
+      burst(sim.x, sim.y + 0.3, 0xffe14d, 10, 8, 0.45);
+      sounds.bounce();
+    }
+  }
+  sim.events.length = 0;
+}
+
+// One small step of game time.
+function stepGame(dt) {
+  if (state === 'playing') {
+    stepPhysicsWithZones(sim, level, input, dt);
+    updateCameraRig(cam, sim, level, dt);
+    handleEvents();
+    if (!timerOn && (sim.hook >= 0 || sim.zip >= 0 || sim.flightTime > 0)) timerOn = true;
+    if (timerOn) {
+      runTime += dt;
+      // Hardcore lava shares the zone's time scale, so it cannot gain an unfair
+      // advantage while the player is in slow motion. The run timer stays real-time.
+      if (hardcoreMode) lavaX += HARDCORE.lavaSpeed * dt * sim.timeScale;
+    }
+    if (sim.x >= level.finishX && sim.y >= level.finishY - 0.5) win();
+    else if (hardcoreMode && sim.x - HARDCORE.touchRadius <= lavaX) die('lava');
+    else if (sim.arrowHit) die('arrow');
+    else if (sim.y < killLine()) die();
+  } else if (state === 'won' || state === 'dead') {
+    // After winning or falling the stickman keeps moving, but the player has no control.
+    stepPhysicsWithZones(sim, level, NO_INPUT, dt);
+    if (state === 'won') updateCameraRig(cam, sim, level, dt);
+    handleEvents();
+  }
+  // In the level select ('menu') the game is paused.
+}
+
+function updateStickman(dt) {
+  const speed = Math.hypot(sim.vx, sim.vy);
+  const skin = SKINS.find((item) => item.id === profile.selectedSkin) || SKINS[0];
+  if (skin.id === 'prism') {
+    const hue = (clock * 0.12) % 1;
+    const bodyMaterial = stickman.skinParts[0].material;
+    bodyMaterial.color.setHSL(hue, 0.85, 0.58);
+    bodyMaterial.emissive.setHSL((hue + 0.08) % 1, 0.8, 0.2);
+    stickman.scarfMeshes[0].material.color.setHSL((hue + 0.5) % 1, 0.85, 0.72);
+  }
+  let armL = 0, armR = 0, legL = 0, legR = 0;
+  celebrationLift = 0;
+  celebrationSlide = 0;
+
+  if (state === 'won') {
+    // The equipped celebration works both on the finish island and in mid-air.
+    winTime += dt;
+    const t = winTime;
+    pose.spin = 0;
+    if (profile.selectedDance === 'robot') {
+      const step = Math.floor(t * 4) % 2;
+      armL = step ? Math.PI / 2 : Math.PI;
+      armR = step ? Math.PI : -Math.PI / 2;
+      legL = step ? 0.35 : -0.2;
+      legR = step ? -0.2 : 0.35;
+      pose.angle = step ? 0.09 : -0.09;
+    } else if (profile.selectedDance === 'disco') {
+      const groove = Math.sin(t * 7);
+      armL = 2.5 + groove * 0.8;
+      armR = 0.8 + groove * 0.8;
+      legL = groove * 0.45;
+      legR = -groove * 0.45;
+      pose.angle = groove * 0.18;
+      celebrationLift = Math.max(0, Math.sin(t * 7)) * 0.2;
+    } else if (profile.selectedDance === 'backflip') {
+      armL = 1.0; armR = -1.0;
+      legL = 0.85; legR = -0.65;
+      pose.angle = -t * Math.PI * 2;
+      celebrationLift = Math.abs(Math.sin(t * Math.PI)) * 1.4;
+    } else if (profile.selectedDance === 'worm') {
+      const wiggle = Math.sin(t * 8);
+      armL = 1.5 + wiggle * 0.3; armR = -1.5 + wiggle * 0.3;
+      legL = 0.35 - wiggle * 0.25; legR = -0.35 + wiggle * 0.25;
+      pose.angle = 1.05 + wiggle * 0.28;
+      celebrationLift = 0.35 + Math.max(0, wiggle) * 0.45;
+    } else if (profile.selectedDance === 'moonwalk') {
+      const glide = Math.sin(t * 3.2);
+      armL = 0.65 + glide * 0.35; armR = -0.45 + glide * 0.35;
+      legL = glide * 0.7; legR = -glide * 0.7;
+      pose.angle = -0.12 + glide * 0.08;
+      celebrationLift = Math.max(0, Math.sin(t * 6.4)) * 0.12;
+      celebrationSlide = Math.sin(t * 1.6) * 0.8;
+    } else if (profile.selectedDance === 'heropose') {
+      armL = Math.PI; armR = -0.65;
+      legL = 0.38; legR = -0.38;
+      pose.angle = -0.12;
+      celebrationLift = 0.35 + Math.sin(t * 3) * 0.08;
+    } else if (profile.selectedDance === 'tornado') {
+      armL = Math.PI / 2; armR = -Math.PI / 2;
+      legL = 0.2; legR = -0.2;
+      pose.angle = 0;
+      celebrationLift = 0.5 + Math.abs(Math.sin(t * 5)) * 0.6;
+    } else if (profile.selectedDance === 'prismparty') {
+      const groove = Math.sin(t * 8);
+      armL = Math.PI + groove * 0.8; armR = Math.PI - groove * 0.8;
+      legL = groove * 0.5; legR = -groove * 0.5;
+      pose.angle = Math.sin(t * 4) * 0.16;
+      celebrationLift = Math.abs(Math.sin(t * 6)) * 0.8;
+      danceParticleTimer -= dt;
+      if (danceParticleTimer <= 0) {
+        danceParticleTimer = 0.12;
+        const colors = [0xff4fd8, 0xffe14d, 0x36ffe1, 0x8f7bff];
+        burst(sim.x, sim.y + 1 + celebrationLift, colors[Math.floor(t * 8) % colors.length], 4, 7, 0.7);
+      }
+    } else {
+      const wave = Math.sin(t * 10);
+      armL = Math.PI - 0.85 + wave * 0.25;
+      armR = Math.PI + 0.85 + wave * 0.25;
+      legL = 0.25 + wave * 0.15;
+      legR = -0.25 - wave * 0.15;
+      pose.angle = angleTowards(pose.angle, 0, 1 - Math.exp(-14 * dt));
+      celebrationLift = Math.max(0, Math.sin(t * 6)) * 0.35;
+    }
+    pose.spinAngle = pose.angle;
+  } else if (sim.flightTime > 0) {
+    // Potion flight: arms out, legs together and a gentle superhero lean.
+    armL = Math.PI / 2 + Math.sin(clock * 8) * 0.15;
+    armR = -Math.PI / 2 - Math.sin(clock * 8) * 0.15;
+    legL = 0.12; legR = -0.12;
+    pose.angle = angleTowards(pose.angle, -0.22, 1 - Math.exp(-8 * dt));
+    pose.spin = 0;
+  } else if (sim.zip >= 0) {
+    // Both hands hold the handle while the legs trail behind the fast ride.
+    armL = Math.PI - 0.18;
+    armR = Math.PI + 0.18;
+    legL = 0.38 + Math.sin(clock * 8) * 0.08;
+    legR = 0.25 - Math.sin(clock * 8) * 0.08;
+    pose.angle = angleTowards(pose.angle, -0.12, 1 - Math.exp(-12 * dt));
+    pose.spinAngle = pose.angle;
+    pose.spin = 0;
+  } else if (sim.grounded) {
+    // Standing or running.
+    const stride = Math.abs(sim.vx) > 0.5 ? Math.sin(clock * 15) * 0.9 : 0;
+    armL = 0.22 - stride * 0.8; armR = -0.22 + stride * 0.8; legL = stride; legR = -stride;
+    pose.angle = angleTowards(pose.angle, 0, 1 - Math.exp(-14 * dt));
+    pose.spinAngle = pose.angle;
+    pose.spin = 0;
+  } else if (sim.hook >= 0) {
+    // Swinging: the body hangs from the rope and leans back against the swing.
+    const a = anchorAt(level.anchors[sim.hook], sim.t, probe);
+    const dx = a.x - sim.x, dy = a.y - sim.y, d = Math.hypot(dx, dy) || 1;
+    const ropeAngle = Math.atan2(-dx, dy);                     // direction from the stickman up to the anchor
+    const turn = (dy * sim.vx - dx * sim.vy) / (d * d);        // how fast the rope is rotating
+    const lean = clamp(-turn * 0.2, -0.55, 0.55);
+    pose.angle = angleTowards(pose.angle, ropeAngle + lean, 1 - Math.exp(-20 * dt));
+    pose.spinAngle = pose.angle;
+    const trail = clamp(-turn * 0.12, -0.9, 0.9);              // the legs trail behind
+    armR = angleTowards(pose.armR, Math.PI + ropeAngle - pose.angle, 1);   // the hooking arm points straight up the rope
+    armL = Math.PI - 0.9 + Math.sin(clock * 9) * 0.15;
+    legL = trail; legR = trail * 0.7;
+  } else {
+    // Flying: tumble right after letting go, then settle into a head-first dive.
+    pose.spinAngle += pose.spin * dt;
+    pose.spin *= Math.exp(-2.2 * dt);
+    const t = clamp(sim.sinceRelease / 0.6, 0, 1);
+    const settle = t * t * (3 - 2 * t);
+    pose.angle = angleTowards(pose.spinAngle, Math.atan2(-sim.vx, sim.vy), settle);
+    const flutter = Math.sin(clock * 11) * 0.12;
+    legL = 1.2 * (1 - settle) + flutter;
+    legR = 0.85 * (1 - settle) - flutter;
+    armL = 0.9 + (Math.PI - 0.45 - 0.9) * settle;              // tucked while tumbling, reaching forward in a dive
+    armR = 1.3 + (0.45 - 1.3) * settle;
+  }
+
+  const ease = 1 - Math.exp(-16 * dt);                          // limbs move smoothly towards their targets
+  pose.armL += (armL - pose.armL) * ease;
+  pose.armR += (armR - pose.armR) * ease;
+  pose.legL += (legL - pose.legL) * ease;
+  pose.legR += (legR - pose.legR) * ease;
+  pose.lift += ((sim.grounded ? FEET_DROP : 0) - pose.lift) * (1 - Math.exp(-18 * dt));
+
+  stickman.root.position.set(sim.x + celebrationSlide, sim.y + pose.lift + celebrationLift, 0);
+  stickman.body.rotation.z = pose.angle;
+  stickman.body.rotation.y = state === 'won' && profile.selectedDance === 'tornado'
+    ? winTime * 9
+    : state === 'won' && profile.selectedDance === 'prismparty' ? winTime * 6 : 0;
+  stickman.capeCloth.rotation.x = -0.12 - clamp(speed / SETTINGS.maxSpeed, 0, 1) * 0.55;
+  stickman.capeCloth.rotation.z = Math.sin(clock * 8) * 0.05;
+  stickman.haloMesh.rotation.z += dt * 1.8;
+  stickman.gemMesh.rotation.y += dt * 3;
+  stickman.propellerBlades.rotation.y += dt * 10;
+  stickman.armL.rotation.z = pose.armL;
+  stickman.armR.rotation.z = pose.armR;
+  stickman.legL.rotation.z = pose.legL;
+  stickman.legR.rotation.z = pose.legR;
+
+  // Work out where the hooking hand is, so the rope can start there.
+  const shoulderX = sim.x - Math.sin(pose.angle) * SHOULDER_HEIGHT;
+  const shoulderY = sim.y + pose.lift + Math.cos(pose.angle) * SHOULDER_HEIGHT;
+  const armAngle = pose.angle + pose.armR;
+  hand.x = shoulderX + Math.sin(armAngle) * ARM_LENGTH;
+  hand.y = shoulderY - Math.cos(armAngle) * ARM_LENGTH;
+
+  // The scarf trails behind the motion, or hangs down when standing still.
+  const droop = -Math.PI / 2;
+  const target = speed > 1 ? angleTowards(droop, Math.atan2(-sim.vy, -sim.vx), clamp(speed / 9, 0, 1)) : droop;
+  pose.scarfAngle = angleTowards(pose.scarfAngle, target, 1 - Math.exp(-10 * dt));
+  stickman.scarf.rotation.z = pose.scarfAngle - pose.angle;
+  const wave = 0.1 + 0.25 * clamp(speed / 20, 0, 1);
+  for (let i = 0; i < stickman.scarfParts.length; i++) {
+    stickman.scarfParts[i].rotation.z = Math.sin(clock * 17 - i * 1.3) * wave * (i === 0 ? 0.3 : 1);
+  }
+}
+
+function updateFlightAura(dt) {
+  flightAura.group.visible = sim.flightTime > 0 && state !== 'menu' && state !== 'shop';
+  if (!flightAura.group.visible) return;
+  flightAura.group.position.set(sim.x, sim.y + pose.lift + 0.75, 0.35);
+  flightAura.group.rotation.z = pose.angle * 0.35;
+  flightAura.ring.rotation.z += dt * 2.5;
+  const pulse = 1 + Math.sin(clock * 10) * 0.08;
+  flightAura.group.scale.setScalar(pulse);
+  flightAura.wings[0].scale.y = 0.85 + Math.sin(clock * 12) * 0.18;
+  flightAura.wings[1].scale.y = 0.85 - Math.sin(clock * 12) * 0.18;
+  flightTrailTimer -= dt;
+  if (state === 'playing' && flightTrailTimer <= 0) {
+    flightTrailTimer = 0.08;
+    burst(sim.x - sim.vx * 0.03, sim.y + 0.5, Math.random() < 0.5 ? 0x36ffe1 : 0xc368ff, 1, 2, 0.5);
+  }
+}
+
+function updateRope(dt) {
+  if (sim.hook < 0) { rope.visible = hookHead.visible = false; return; }
+  const a = anchorAt(level.anchors[sim.hook], sim.t, probe);
+  const hx = hand.x, hy = hand.y;
+  const dx = a.x - hx, dy = a.y - hy, d = Math.hypot(dx, dy);
+  ropeShown = Math.min(d, ropeShown + 160 * dt);                // the rope shoots out quickly when thrown
+  const t = d > 0.001 ? ropeShown / d : 1;
+  const ex = hx + dx * t, ey = hy + dy * t;
+  const turn = Math.atan2(dy, dx) - Math.PI / 2;
+  rope.visible = hookHead.visible = true;
+  rope.position.set((hx + ex) / 2, (hy + ey) / 2, 0);
+  rope.scale.set(1, Math.max(ropeShown, 0.001), 1);
+  rope.rotation.z = turn;
+  hookHead.position.set(ex, ey, 0);
+  hookHead.rotation.z = turn;
+}
+
+function updateWorld(dt) {
+  for (let i = 0; i < anchorViews.length; i++) {
+    const v = anchorViews[i];
+    const hooked = sim.hook === i, targeted = sim.target === i;
+    const at = anchorAt(level.anchors[i], sim.t, probe);
+    v.group.position.set(at.x, at.y, 0);
+    v.core.material = hooked ? hookedMaterial : anchorMaterial;
+    v.core.rotation.y += dt * 2.2;
+    v.core.rotation.x = Math.sin(clock * 1.7 + i) * 0.3;
+    v.ring.rotation.z += dt * (hooked ? 6 : 1);
+    v.halo.visible = hooked || targeted;                        // a pulsing green ring marks the anchor you would grab
+    v.halo.scale.setScalar(hooked ? 1 : 1 + Math.sin(clock * 10) * 0.12);
+    v.pop = Math.max(0, v.pop - dt * 4);
+    v.group.scale.setScalar(1 + v.pop * 0.5);
+  }
+  for (let i = 0; i < boostViews.length; i++) {
+    const v = boostViews[i];
+    const ready = sim.boostCooldowns[i] <= 0;
+    v.ring.material = ready ? boostMaterial : boostCooldownMaterial;
+    v.inner.visible = ready;
+    v.ring.rotation.z += dt * (ready ? 1.8 : 0.5);
+    v.arrows.position.x = Math.sin(clock * 5 + i) * 0.16;
+    v.flash = Math.max(0, v.flash - dt * 3);
+    v.group.scale.setScalar(1 + Math.sin(clock * 4 + i) * 0.035 + v.flash * 0.35);
+  }
+  for (let i = 0; i < ziplineViews.length; i++) {
+    const v = ziplineViews[i], z = level.ziplines[i];
+    const riding = sim.zip === i;
+    v.handle.position.set(riding ? sim.x : z.start.x, riding ? sim.y + ZIPLINE_DROP : z.start.y, 0.2);
+    v.handle.scale.setScalar(riding ? 1 : 1 + Math.sin(clock * 6) * 0.08);
+    v.halo.visible = sim.zip < 0;
+    v.halo.scale.setScalar(1 + Math.sin(clock * 7) * 0.15);
+    v.halo.rotation.z += dt * 1.5;
+  }
+  for (let i = 0; i < slowZoneViews.length; i++) {
+    const v = slowZoneViews[i];
+    const active = sim.slowZone === i;
+    const targetOpacity = active ? 0.27 : 0.11;
+    v.panel.material.opacity += (targetOpacity - v.panel.material.opacity) * (1 - Math.exp(-8 * dt));
+    v.edges.material.opacity = active ? 1 : 0.75;
+    for (let j = 0; j < v.clocks.length; j++) {
+      const clockView = v.clocks[j];
+      clockView.rotation.z += dt * (active ? 0.45 : 1.4) * (j % 2 ? -1 : 1);
+      clockView.scale.setScalar(1 + Math.sin(clock * 3 + j) * 0.06);
+    }
+  }
+  for (let i = 0; i < cacheViews.length; i++) {
+    const v = cacheViews[i], cache = level.coinCaches[i];
+    const collected = sim.cacheCollected[i];
+    v.open += ((collected ? 1 : 0) - v.open) * (1 - Math.exp(-9 * dt));
+    v.lid.rotation.x = -0.18 - v.open * 1.25;
+    v.coins.visible = !collected;
+    v.halo.visible = !collected;
+    v.halo.rotation.z += dt * 1.8;
+    v.halo.scale.setScalar(1 + Math.sin(clock * 6 + i) * 0.1);
+    v.group.position.y = cache.y + (collected ? 0 : Math.sin(clock * 3 + i) * 0.08);
+  }
+  for (let i = 0; i < archerViews.length; i++) {
+    const v = archerViews[i], a = level.archers[i];
+    const direction = a.direction ?? -1;
+    const dx = sim.x - a.x;
+    const dy = sim.y + 0.65 - (a.y + ARCHER_RULES.muzzleHeight);
+    const inFront = direction === 0 || dx * direction >= 2;
+    const inRange = inFront && Math.hypot(dx, dy) <= (a.range || ARCHER_RULES.range);
+    const charge = state === 'playing' && inRange
+      ? clamp(1 - sim.archerCooldowns[i] / ARCHER_RULES.drawTime, 0, 1)
+      : 0;
+    // The model is made aiming left. Mirroring the actor also mirrors its aim.
+    const localDx = inFront ? dx * v.actor.scale.x : -1;
+    v.bow.rotation.z = Math.atan2(dy, localDx) - Math.PI;
+    v.loaded.visible = charge > 0 || v.flash > 0;
+    v.loaded.position.x = charge * 0.28;
+    v.drawArm.rotation.z = 1.05 - charge * 0.8;
+    v.warning.visible = charge > 0.03;
+    v.warning.scale.setScalar(1 + Math.sin(clock * 16) * 0.14 + charge * 0.15);
+    v.warning.rotation.z += dt * 2;
+    v.flash = Math.max(0, v.flash - dt * 7);
+  }
+  for (let i = 0; i < arrowViews.length; i++) {
+    const view = arrowViews[i], arrow = sim.arrows[i];
+    view.visible = Boolean(arrow);
+    if (!arrow) continue;
+    view.position.set(arrow.x, arrow.y, 0.65);
+    view.rotation.z = Math.atan2(arrow.vy, arrow.vx) - Math.PI;
+  }
+  for (const v of padViews) {
+    v.squash = Math.max(0, v.squash - dt * 5);
+    v.group.scale.y = 1 - 0.4 * Math.sin(v.squash * Math.PI);   // squish, then spring back
+  }
+  starView.rotation.y += dt * (state === 'won' ? 9 : 2);
+  starView.position.y = starBaseY + Math.sin(clock * 3) * 0.35;
+  for (const c of driftingClouds) {
+    c.cloud.position.x += c.speed * dt;
+    if (c.cloud.position.x > c.xTo) c.cloud.position.x = c.xFrom;
+  }
+}
+
+function updateLava(dt) {
+  lavaView.group.visible = hardcoreMode && state !== 'menu' && state !== 'shop';
+  if (!lavaView.group.visible) return;
+  lavaView.group.position.set(lavaX, cam.y, 3);
+  lavaView.edge.scale.x = 1 + Math.sin(clock * 7) * 0.18;
+  for (let i = 0; i < lavaView.flames.length; i++) {
+    const flame = lavaView.flames[i];
+    flame.position.x = Math.sin(clock * 5 + i * 1.7) * 0.35;
+    flame.scale.y = 1.15 + Math.sin(clock * 8 + i) * 0.3;
+    flame.rotation.z += dt * (i % 2 ? 1 : -1);
+  }
+  if (state !== 'playing') return;
+  lavaParticleTimer -= dt;
+  if (lavaParticleTimer <= 0) {
+    lavaParticleTimer = 0.12;
+    const y = cam.y + (Math.random() - 0.5) * viewHalfHeight * 2;
+    burst(lavaX + 0.6, y, Math.random() < 0.5 ? 0xff6a00 : 0xffe14d, 1, 3, 0.65);
+  }
+}
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const scale = Math.min(1, RETRO_HEIGHT / h);                 // never draw more pixels than the retro height
+  renderer.setSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), false);
+  camera.aspect = w / h;
+  // On narrow (portrait) screens move the camera back so the same width of level stays visible.
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+  viewDistance = Math.max(CAMERA_DISTANCE, 19 / (tanHalf * camera.aspect));
+  viewHalfHeight = tanHalf * viewDistance;
+  camera.position.z = viewDistance;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+// The physics always runs in small fixed steps, so the game plays the same
+// on a slow computer and a fast one.
+const STEP = 1 / 120;
+let lastFrame = performance.now();
+let timeLeft = 0;
+
+function frame(now) {
+  const elapsed = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+  clock += elapsed;
+  readInput();
+
+  timeLeft += elapsed;
+  while (timeLeft >= STEP) {
+    stepGame(STEP);
+    timeLeft -= STEP;
+  }
+
+  updateStickman(elapsed);
+  updateFlightAura(elapsed);
+  updateRope(elapsed);
+  updateWorld(elapsed);
+  updateLava(elapsed);
+  updateSkinTrail(elapsed);
+  updateParticles(elapsed);
+  updateMusic();
+
+  camera.position.x = cam.x;
+  camera.position.y = cam.y;
+  hud.timer.textContent = runTime.toFixed(2);
+  if (hardcoreMode) {
+    const lavaGap = Math.max(0, Math.ceil(sim.x - lavaX));
+    hud.hardcoreStatus.textContent = sim.timeScale < 1
+      ? `HARDCORE · LAVA ${Math.round(sim.timeScale * 100)}% SPEED · ${lavaGap}m`
+      : `HARDCORE · LAVA ${lavaGap}m BEHIND`;
+    hud.hardcoreStatus.classList.toggle('danger', state === 'playing' && lavaGap <= 8);
+  }
+
+  const slowActive = state === 'playing' && sim.slowZone >= 0;
+  hud.slowmoStatus.classList.toggle('hidden', !slowActive);
+  if (slowActive) hud.slowmoStatus.textContent = `SLOW MOTION · ${Math.round(sim.timeScale * 100)}% SPEED`;
+  const showPotion = state === 'playing' && (profile.flightPotion > 0 || sim.flightTime > 0);
+  hud.potionStatus.classList.toggle('hidden', !showPotion);
+  hud.potionStatus.classList.toggle('active', sim.flightTime > 0);
+  hud.potionStatus.textContent = sim.flightTime > 0 ? `FLIGHT ${sim.flightTime.toFixed(1)}s` : 'FLIGHT POTION · F';
+
+  // Progress is based on distance from the start to the finish, not time.
+  const percent = Math.round(clamp((sim.x - level.start.x) / (level.finishX - level.start.x), 0, 1) * 100);
+  if (percent !== progressPercent) {
+    progressPercent = percent;
+    hud.levelProgressFill.style.width = percent + '%';
+    hud.levelProgressMarker.style.left = percent + '%';
+    hud.levelProgress.setAttribute('aria-valuenow', String(percent));
+    hud.levelProgress.setAttribute('aria-valuetext', percent + '% complete');
+  }
+
+  // Speedometer: the needle swings further right the faster the stickman moves.
+  const speed = Math.hypot(sim.vx, sim.vy);
+  speedoShown += (Math.min(1, speed / SETTINGS.maxSpeed) - speedoShown) * (1 - Math.exp(-14 * elapsed));
+  speedoNeedle.setAttribute('transform', `rotate(${(-90 + 180 * speedoShown).toFixed(1)} 100 110)`);
+  const speedText = String(Math.round(speed * SPEEDOMETER.scale));
+  if (speedText !== speedoText) { speedoNumber.textContent = speedText; speedoText = speedText; }
+  const hint = clock < noticeUntil ? notice
+    : state === 'playing' && hooksThisSession < 3 && levelIndex === 0
+      ? `Hold ${KEY('SPACE')} or the mouse button to hook &nbsp;·&nbsp; let go to fly`
+      : '';
+  if (hint !== lastHint) { hud.hint.innerHTML = hint; lastHint = hint; }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// --- Shop screen ---
+function colorCss(color) { return '#' + color.toString(16).padStart(6, '0'); }
+
+function miniStick(skin, danceId = '', hatId = 'none', shirtId = 'none') {
+  const style = `--skin:${colorCss(skin.color)};--scarf:${colorCss(skin.scarf)}`;
+  const showAccessory = skin.accessory && (hatId === 'none' || skin.accessory === 'visor');
+  const accessory = showAccessory ? `<i class="accessory accessory-${skin.accessory}"></i>` : '';
+  return `<span class="mini-stick skin-${skin.id} ${danceId ? 'dance-' + danceId : ''}" style="${style}" aria-hidden="true">`
+    + '<i class="head"></i><i class="body"></i>'
+    + `<i class="shirt shirt-${shirtId}"></i><i class="scarf"></i>`
+    + '<i class="arm arm-left"></i><i class="arm arm-right"></i>'
+    + '<i class="leg leg-left"></i><i class="leg leg-right"></i>' + accessory
+    + `<i class="hat hat-${hatId}"></i></span>`;
+}
+
+function renderShop() {
+  updateCoinLabels();
+  const selectedSkin = SKINS.find((item) => item.id === profile.selectedSkin) || SKINS[0];
+  const groups = [
+    { ...SHOP_TYPES.Skins, kind: 'Skins', parent: hud.shopSkins },
+    { ...SHOP_TYPES.Hats, kind: 'Hats', parent: hud.shopHats },
+    { ...SHOP_TYPES.Shirts, kind: 'Shirts', parent: hud.shopShirts },
+    { ...SHOP_TYPES.Dances, kind: 'Dances', parent: hud.shopDances },
+  ];
+  for (const group of groups) {
+    group.parent.innerHTML = '';
+    for (const item of group.items) {
+      const owned = profile[group.owned].includes(item.id);
+      const equipped = profile[group.selected] === item.id;
+      const card = document.createElement('div');
+      const rarity = item.rarity || 'common';
+      card.className = `shop-item rarity-${rarity}` + (equipped ? ' equipped' : '');
+      let preview;
+      if (group.kind === 'Skins') preview = miniStick(item, '', profile.selectedHat, profile.selectedShirt);
+      else if (group.kind === 'Hats') preview = miniStick(selectedSkin, '', item.id, profile.selectedShirt);
+      else if (group.kind === 'Shirts') preview = miniStick(selectedSkin, '', profile.selectedHat, item.id);
+      else preview = miniStick(selectedSkin, item.id, profile.selectedHat, profile.selectedShirt);
+      card.innerHTML = preview + (item.isNew ? '<span class="new">NEW</span>' : '')
+        + `<span class="rarity">${rarity}</span>`
+        + `<span class="name">${item.name}</span>`
+        + `<span class="desc">${item.desc}</span>`
+        + `<span class="price">${item.price ? `<span class="coin"></span>${item.price}` : 'Free'}</span>`;
+      const button = document.createElement('button');
+      button.textContent = equipped ? 'Equipped' : owned ? 'Equip' : 'Buy';
+      button.disabled = equipped;
+      button.className = owned ? '' : 'buy';
+      button.setAttribute('aria-pressed', String(equipped));
+      button.addEventListener('click', () => buyOrEquip(group.kind, item.id));
+      card.appendChild(button);
+      group.parent.appendChild(card);
+    }
+  }
+  renderPotionShop();
+}
+
+function buyOrEquip(kind, id) {
+  const type = SHOP_TYPES[kind];
+  if (!type) return;
+  const item = type.items.find((entry) => entry.id === id);
+  if (!item) return;
+  const owned = profile[type.owned].includes(id);
+  if (!owned) {
+    if (profile.coins < item.price) {
+      const needed = item.price - profile.coins;
+      hud.shopMessage.textContent = `You need ${needed} more coin${needed === 1 ? '' : 's'} for ${item.name}. Finish levels quickly to earn more!`;
+      sounds.no();
+      return;
+    }
+    profile.coins -= item.price;
+    profile[type.owned].push(id);
+    hud.shopMessage.textContent = `${item.name} unlocked and equipped!`;
+    sounds.buy();
+  } else {
+    hud.shopMessage.textContent = `${item.name} equipped!`;
+  }
+  profile[type.selected] = id;
+  if (kind !== 'Dances') applySkin();
+  saveProfile();
+  renderShop();
+}
+
+function showShop() {
+  if (state !== 'menu') showLevelSelect();
+  state = 'shop';
+  hideLevelSelect();
+  hideOverlay();
+  hud.shopMessage.textContent = 'Equip permanent gear, or buy a one-use Flight Potion. Carry only one potion!';
+  renderShop();
+  hud.shop.classList.remove('hidden');
+}
+
+function hideShop() { hud.shop.classList.add('hidden'); }
+function closeShop() { showLevelSelect(); }
+
+document.getElementById('shop-button').addEventListener('click', () => { wakeAudio(); showShop(); });
+document.getElementById('hardcore-toggle').addEventListener('click', () => { wakeAudio(); toggleHardcore(); });
+document.getElementById('shop-back').addEventListener('click', closeShop);
+document.getElementById('buy-flight-potion').addEventListener('click', () => { wakeAudio(); buyFlightPotion(); });
+document.getElementById('potion-status').addEventListener('click', activateFlightPotion);
+
+// --- Start ---
+applySkin();
+updateCoinLabels();
+startLevel(0);
+resize();
+showLevelSelect();                // the game opens on the level select
+window.gameStarted = true;          // tells index.html that everything loaded fine
+frame(performance.now());            // draw the first picture right away, then keep going
+
+// Handy for testing: open the browser console and type "game" to peek inside.
+window.game = {
+  SETTINGS,
+  HARDCORE,
+  LEVELS,
+  restart,
+  startLevel,
+  nextLevel,
+  anchorAt,
+  get state() { return state; },
+  get sim() { return sim; },
+  get level() { return level; },
+  get levelIndex() { return levelIndex; },
+  get hardcoreMode() { return hardcoreMode; },
+  get lavaX() { return lavaX; },
+  unlockedCount,
+  showShop,
+  rewardForTime,
+  get coins() { return profile.coins; },
+  get profile() { return JSON.parse(JSON.stringify(profile)); },
+  get time() { return runTime; },
+  get musicStep() { return music.step; },
+  get audioState() { return audio ? audio.state : 'not started'; },
+  get audioTime() { return audio ? audio.currentTime : 0; },
+};

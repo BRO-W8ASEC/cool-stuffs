@@ -1,0 +1,12 @@
+{
+  "name": "monster-catcher",
+  "version": "1.0.0",
+  "description": "A stickman grappling-hook swinging game built with three.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}
