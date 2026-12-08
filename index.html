@@ -54,6 +54,8 @@
   #overlay .made-with { margin-top: 8px; color: #ffe45c; font-size: 22px; font-weight: 900; }
   #overlay p { font-size: 24px; font-weight: 800; margin: 7px 0; max-width: 90vw; }
   #overlay-sub { font-size: 19px !important; opacity: 0.95; }
+  #credits-back { min-width: 160px; margin-top: 12px; pointer-events: auto; }
+  #credits-back.hidden { display: none; }
 
   /* The level select: one card per level. */
   #level-select { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(12, 44, 110, 0.5); pointer-events: auto; }
@@ -68,6 +70,8 @@
   .level-card .name { font-size: 22px; font-weight: 900; }
   .level-card .best { font-size: 15px; font-weight: 800; opacity: 0.85; }
   .level-card .mechanic { font-size: 12px; font-weight: 900; letter-spacing: 0.5px; color: #075d74; background: #9ffff3; border-radius: 7px; padding: 2px 7px; }
+  .level-card .hardcore-complete { padding: 3px 8px; border-radius: 7px; color: #fff; background: linear-gradient(#ff6a35, #c82d16); font-size: 13px; font-weight: 900; letter-spacing: 0.5px; }
+  .level-card.hardcore-beaten { border-color: #c82d16; }
   .level-card.locked { background: linear-gradient(#c3cde2, #8f9cb9); color: #46516f; cursor: not-allowed; }
   .level-card.locked .num { opacity: 0.55; }
   .level-card.shake { animation: shake 0.3s; }
@@ -79,7 +83,9 @@
   .big-button { font-family: inherit; font-size: 20px; font-weight: 900; color: #1b2a6b; background: linear-gradient(#ffe45c, #ffb21f); border: 4px solid #1b2a6b; border-radius: 14px; padding: 5px 24px; cursor: pointer; box-shadow: 0 6px 0 #1b2a6b; text-shadow: none; }
   .big-button:active { transform: translateY(4px); box-shadow: 0 2px 0 #1b2a6b; }
   #menu-coins { font-size: 24px; font-weight: 900; color: #ffe45c; margin-left: 14px; }
-  #hardcore-toggle { margin-left: 12px; }
+  #save-button, #credits-button, #hardcore-toggle { margin-left: 12px; }
+  #menu-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+  #menu-actions .big-button, #menu-actions #menu-coins { margin-left: 0; }
   #hardcore-toggle.active { color: #fff; background: linear-gradient(#ff6a35, #c82d16); border-color: #671b20; box-shadow: 0 6px 0 #671b20; }
   #hardcore-help { font-size: 16px !important; min-height: 20px; margin: 4px 0 !important; }
   #hardcore-help.active { color: #ffcf5c; }
@@ -290,6 +296,7 @@
     <p id="overlay-text"></p>
     <p id="overlay-coins"></p>
     <p id="overlay-sub"></p>
+    <button id="credits-back" class="big-button hidden" type="button">Back</button>
   </div>
   <div id="level-select" class="hidden">
     <h1>STICKMAN SWING</h1>
@@ -297,7 +304,7 @@
     <p>Finish quickly to earn coins for skins, clothes and victory dances!</p>
     <div id="level-list"></div>
     <p id="level-select-message"></p>
-    <p><button id="shop-button" class="big-button">Shop</button><button id="hardcore-toggle" class="big-button" aria-pressed="false">Hardcore: OFF</button><span id="menu-coins"><span class="coin"></span><span id="menu-coins-number">0</span></span></p>
+    <p id="menu-actions"><button id="shop-button" class="big-button">Shop</button><button id="save-button" class="big-button" type="button">Save</button><button id="credits-button" class="big-button" type="button">Credits</button><button id="hardcore-toggle" class="big-button" aria-pressed="false">Hardcore: OFF</button><span id="menu-coins"><span class="coin"></span><span id="menu-coins-number">0</span></span></p>
     <p id="hardcore-help">Want a bigger challenge? Outrun the lava for 50% more coins. Press H to toggle.</p>
     <p id="level-select-keys"><span class="key">A</span> <span class="key">D</span> push left / right &nbsp;·&nbsp; <span class="key">F</span> flight potion &nbsp;·&nbsp; <span class="key">R</span> restart &nbsp;·&nbsp; <span class="key">L</span> levels &nbsp;·&nbsp; <span class="key">S</span> shop &nbsp;·&nbsp; <span class="key">H</span> hardcore &nbsp;·&nbsp; <span class="key">N</span> music &nbsp;·&nbsp; <span class="key">M</span> mute</p>
   </div>
@@ -312,9 +319,9 @@
         <span class="potion-preview" aria-hidden="true"><i></i><b>✦</b></span>
         <span class="rarity">Legendary consumable</span>
         <span class="name">Flight Potion</span>
-        <span class="desc">Fly for 6 seconds! Press F in a level, hold SPACE to rise and A/D to steer. Also rare in caches.</span>
+        <span class="desc">Fly for 6 seconds! Press F in a level, hold SPACE to rise and A/D to fly left/right. Also rare in caches.</span>
         <span id="flight-potion-owned" class="desc">Holding 0 / 1</span>
-        <span class="price"><span class="coin"></span>750</span>
+        <span class="price"><span class="coin"></span>500</span>
         <button id="buy-flight-potion" class="buy" type="button">Buy Potion</button>
       </div>
     </div>

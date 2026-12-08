@@ -60,7 +60,7 @@ const ARCHER_RULES = {
 // Coins are deliberately scarce: a normal gold run pays 20, while Hardcore
 // pays 50% more. Premium items are long-term goals earned by replaying levels.
 const COIN_REWARDS = { finish: 5, silver: 12, gold: 20 };
-const FLIGHT_POTION = { price: 750, duration: 6, cacheChance: 0.12 };
+const FLIGHT_POTION = { price: 500, duration: 6, cacheChance: 0.12 };
 const SKINS = [
   { id: 'classic', name: 'Classic', price: 0, color: 0x2a2d45, scarf: 0xff3b30, rarity: 'common', desc: 'The original look' },
   { id: 'cherry', name: 'Cherry', price: 50, color: 0xe84393, scarf: 0xffe14d, rarity: 'common', desc: 'Bright pink and bold' },
@@ -1977,14 +1977,14 @@ function stepPhysics(sim, level, input, dt) {
   sim.sinceRelease += dt;
   sim.zipCooldown = Math.max(0, sim.zipCooldown - dt);
 
-  // --- Flight potion: forward flight with gentle vertical steering ---
+  // --- Flight potion: automatic forward flight, or backward flight with A / Left ---
   if (sim.flightTime > 0) {
     sim.hook = -1;
     sim.zip = -1;
     sim.taut = false;
     sim.target = -1;
     sim.grounded = false;
-    const targetVx = 16 + input.move * 10;
+    const targetVx = input.move < 0 ? -16 : 16 + input.move * 10;
     const targetVy = input.hold ? 14 : -4;
     sim.vx += (targetVx - sim.vx) * (1 - Math.exp(-4 * dt));
     sim.vy += (targetVy - sim.vy) * (1 - Math.exp(-5 * dt));
@@ -3561,6 +3561,7 @@ const hud = {
   overlayText: document.getElementById('overlay-text'),
   overlaySub: document.getElementById('overlay-sub'),
   overlayCoins: document.getElementById('overlay-coins'),
+  creditsBack: document.getElementById('credits-back'),
   coinsNumber: document.getElementById('coins-number'),
   menuCoinsNumber: document.getElementById('menu-coins-number'),
   shopCoinsNumber: document.getElementById('shop-coins-number'),
@@ -3627,7 +3628,7 @@ function bestTime(lv = level) {
 }
 
 function saveBestTime(t, lv = level) {
-  try { localStorage.setItem('stickman-swing-best-' + lv.name, String(t)); } catch { /* storage unavailable: fine */ }
+  try { localStorage.setItem('stickman-swing-best-' + lv.name, String(t)); return true; } catch { return false; }
 }
 
 // How many levels are open. Level 1 always is; finishing a level opens the next one.
@@ -3643,7 +3644,23 @@ function unlockedCount() {
 }
 
 function saveUnlockedCount(n) {
-  try { localStorage.setItem('stickman-swing-unlocked', String(n)); } catch { /* storage unavailable: fine */ }
+  try { localStorage.setItem('stickman-swing-unlocked', String(n)); return true; } catch { return false; }
+}
+
+// Remember Hardcore wins separately from normal best times.
+const HARDCORE_BEATEN_KEY = 'stickman-swing-hardcore-beaten';
+function loadHardcoreBeaten() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(HARDCORE_BEATEN_KEY));
+    return new Set(Array.isArray(saved) ? saved.filter((name) => LEVELS.some((lv) => lv.name === name)) : []);
+  } catch { return new Set(); }
+}
+const hardcoreBeaten = loadHardcoreBeaten();
+
+function hasBeatenHardcore(lv = level) { return hardcoreBeaten.has(lv.name); }
+
+function saveHardcoreBeaten() {
+  try { localStorage.setItem(HARDCORE_BEATEN_KEY, JSON.stringify([...hardcoreBeaten])); return true; } catch { return false; }
 }
 
 // --- Coins, purchases and equipped items ---
@@ -3680,7 +3697,20 @@ function loadProfile() {
 const profile = loadProfile();
 
 function saveProfile() {
-  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch { /* session-only mode */ }
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); return true; } catch { return false; }
+}
+
+// The Save button writes every kind of progress. Wins and purchases also save automatically.
+function saveGame() {
+  let saved = saveProfile();
+  if (!saveHardcoreBeaten()) saved = false;
+  if (!saveUnlockedCount(unlockedCount())) saved = false;
+  for (const lv of LEVELS) {
+    const best = bestTime(lv);
+    if (best && !saveBestTime(best, lv)) saved = false;
+  }
+  try { localStorage.setItem('stickman-swing-hardcore', hardcoreMode ? '1' : '0'); } catch { saved = false; }
+  return saved;
 }
 
 function updateCoinLabels() {
@@ -3772,15 +3802,31 @@ function rewardForTime(time, lv = level) {
   };
 }
 
+const CREDITS_HTML = `<span class="credits"><span class="credits-title">CREDITS</span>`
+  + `<span class="credit-name">Thurston Beers</span><span class="credit-name">Jacob Beers</span>`
+  + `<span class="made-with">Made with AI</span><span class="made-with">Inspired by Stickman Hook</span></span>`;
+
 function showOverlay(title, text, sub, coinText = '') {
   hud.overlayTitle.textContent = title;
   hud.overlayText.innerHTML = text;
   hud.overlaySub.innerHTML = sub;
   hud.overlayCoins.innerHTML = coinText;
+  hud.creditsBack.classList.add('hidden');
   hud.overlay.classList.remove('hidden');
 }
 
-function hideOverlay() { hud.overlay.classList.add('hidden'); }
+function hideOverlay() {
+  hud.overlay.classList.add('hidden');
+  hud.creditsBack.classList.add('hidden');
+}
+
+function showCredits() {
+  state = 'credits';
+  hideLevelSelect();
+  hideShop();
+  showOverlay('STICKMAN SWING', '', `${CREDITS_HTML}<br>Press ${KEY('L')} or ${KEY('ESC')} to go back`);
+  hud.creditsBack.classList.remove('hidden');
+}
 
 function showNotice(text, seconds = 1.6) {
   notice = text;
@@ -3815,10 +3861,12 @@ function renderLevelCards() {
   LEVELS.forEach((lv, i) => {
     const open = i < unlocked;
     const best = bestTime(lv);
+    const beatenHardcore = hasBeatenHardcore(lv);
     const card = document.createElement('button');
-    card.className = 'level-card' + (open ? '' : ' locked');
+    card.className = 'level-card' + (open ? '' : ' locked') + (beatenHardcore ? ' hardcore-beaten' : '');
     card.innerHTML = `<span class="num">${i + 1}</span><span class="name">${lv.name}</span>`
       + `<span class="best">${open ? (best ? 'Best ' + best.toFixed(2) + ' s' : 'Not finished yet') : LOCK_ICON + 'Finish level ' + i + ' to unlock'}</span>`
+      + (beatenHardcore ? '<span class="hardcore-complete">★ HARDCORE BEATEN</span>' : '')
       + (lv.boosts?.length ? '<span class="mechanic">BOOST RINGS</span>' : '')
       + (lv.ziplines?.length ? '<span class="mechanic">MASSIVE ZIPLINE</span>' : '')
       + (lv.archers?.length ? `<span class="mechanic">${lv.archers.length} ARCHER${lv.archers.length === 1 ? '' : 'S'}</span>` : '')
@@ -3917,6 +3965,10 @@ function win() {
   const previous = bestTime();
   const isBest = !previous || runTime < previous;
   if (isBest) saveBestTime(runTime);
+  if (hardcoreMode) {
+    hardcoreBeaten.add(level.name);
+    saveHardcoreBeaten();
+  }
   updateBestLabel();
   const reward = rewardForTime(runTime);
   profile.coins = clamp(profile.coins + reward.coins, 0, 999999);
@@ -3935,9 +3987,7 @@ function win() {
     + `Press ${KEY('SPACE')} or click to play again`
     + (LEVELS.length > 1 ? ` &nbsp;·&nbsp; ${KEY('ENTER')} for level ${next + 1}` : '')
     + ` &nbsp;·&nbsp; ${KEY('L')} levels &nbsp;·&nbsp; ${KEY('S')} shop`;
-  const credits = `<span class="credits"><span class="credits-title">CREDITS</span>`
-    + `<span class="credit-name">Thurston Beers</span><span class="credit-name">Jacob Beers</span>`
-    + `<span class="made-with">Made with AI</span></span><br>`
+  const credits = `${CREDITS_HTML}<br>`
     + `Press ${KEY('SPACE')} or click to replay the finale &nbsp;·&nbsp; ${KEY('L')} levels &nbsp;·&nbsp; ${KEY('S')} shop`;
   showOverlay(
     finalLevel ? 'GAME COMPLETE!' : 'FINISH!',
@@ -4016,7 +4066,7 @@ function handleEvents() {
       if (foundPotion) sounds.potion();
     } else if (e === 'flight-start') {
       burst(sim.x, sim.y + 0.8, 0x36ffe1, 22, 12, 0.9);
-      showNotice('FLIGHT! Hold SPACE / touch to rise · A/D to steer', 3);
+      showNotice('FLIGHT! Hold SPACE / touch to rise · A/D to fly left/right', 3);
       sounds.potion();
     } else if (e === 'flight-end') {
       showNotice('Flight ended—back to the grappling hook!', 1.5);
@@ -4385,7 +4435,7 @@ function updateWorld(dt) {
 }
 
 function updateLava(dt) {
-  lavaView.group.visible = hardcoreMode && state !== 'menu' && state !== 'shop';
+  lavaView.group.visible = hardcoreMode && state !== 'menu' && state !== 'shop' && state !== 'credits';
   if (!lavaView.group.visible) return;
   lavaView.group.position.set(lavaX, cam.y, 3);
   lavaView.edge.scale.x = 1 + Math.sin(clock * 7) * 0.18;
@@ -4585,6 +4635,14 @@ function hideShop() { hud.shop.classList.add('hidden'); }
 function closeShop() { showLevelSelect(); }
 
 document.getElementById('shop-button').addEventListener('click', () => { wakeAudio(); showShop(); });
+document.getElementById('save-button').addEventListener('click', () => {
+  const saved = saveGame();
+  hud.levelSelectMessage.textContent = saved
+    ? 'Progress saved! Best times, Hardcore wins, coins and items are safe in this browser.'
+    : 'Could not save. Check that this browser allows site data, then try again.';
+});
+document.getElementById('credits-button').addEventListener('click', showCredits);
+document.getElementById('credits-back').addEventListener('click', showLevelSelect);
 document.getElementById('hardcore-toggle').addEventListener('click', () => { wakeAudio(); toggleHardcore(); });
 document.getElementById('shop-back').addEventListener('click', closeShop);
 document.getElementById('buy-flight-potion').addEventListener('click', () => { wakeAudio(); buyFlightPotion(); });
@@ -4615,6 +4673,8 @@ window.game = {
   get hardcoreMode() { return hardcoreMode; },
   get lavaX() { return lavaX; },
   unlockedCount,
+  saveGame,
+  hasBeatenHardcore,
   showShop,
   rewardForTime,
   get coins() { return profile.coins; },

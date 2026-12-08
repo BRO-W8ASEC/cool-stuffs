@@ -45,6 +45,8 @@ do not change the live game.
 | `R` | Restart the level |
 | `L` or `Esc` | Open the level select (the game pauses while it is open) |
 | `S` | Open the shop; press it again (or `Esc`) to go back |
+| **Save** button | Save best times, unlocked levels, Hardcore wins, coins, and items |
+| **Credits** button | View the credits from the level-select menu |
 | `H` | Toggle Hardcore Mode while on the level select |
 | `F` | Drink a held Flight Potion during a level |
 | `Enter` | After finishing a level: go on to the next one |
@@ -110,14 +112,17 @@ The game opens on a level select screen. Click a card, or press its number, to p
 Levels unlock in order: level 1 is open from the start, finishing it opens level 2, and so on.
 If you finished Stormy Ridge before the new levels were added, Skyline Slalom unlocks automatically.
 Each level keeps its own best time. The small bar beneath the timer shows your current distance
-from the start to the finish. The browser remembers your progress, so it is still there the next
-time you open the game (unless you clear the browser's site data).
+from the start to the finish. The browser remembers your progress automatically, and the **Save**
+button on the level-select screen saves it again with a confirmation message. Your progress remains
+the next time you open the game (unless you clear the browser's site data).
 
 ## Completion credits
 
 Beating **Level 50: Celebration Universe** shows a special **GAME COMPLETE!** screen with the final
-time and coin reward, followed by the credits: **Thurston Beers**, **Jacob Beers**, and **Made with AI**.
-Replay, level-select, and shop buttons remain available. Other levels keep the normal finish screen.
+time and coin reward, followed by the credits: **Thurston Beers**, **Jacob Beers**, **Made with AI**,
+and **Inspired by Stickman Hook**. Replay, level-select, and shop controls remain available. Other levels
+keep the normal finish screen. You can also view the same credits at any time with the **Credits** button
+on the level-select menu; use **Back**, `L`, or `Esc` to return.
 
 ## Level sky themes
 
@@ -167,15 +172,16 @@ course contains. Cache rewards are fixed and are not multiplied by Hardcore Mode
 
 ## Flight Potion
 
-Buy a **Flight Potion for 750 coins** in the shop's Potions section, or find one in a coin cache
+Buy a **Flight Potion for 500 coins** in the shop's Potions section, or find one in a coin cache
 with a **12% chance**. You can hold only **one at a time**, so caches cannot overfill your inventory.
 The potion you are holding is saved in your browser profile.
 
 Press **F** or click/tap the on-screen **FLIGHT POTION** button during a level to drink it. Activation
 consumes the potion and gives **6 seconds of flight** with glowing wings, an aura, and particles.
-The stickman flies forward automatically; hold **Space**, the mouse button, or touch to rise, release
-to descend gently, and use **A/D** or the arrow keys to steer. When the timer ends, normal grappling
-returns. The potion cannot be activated again while already flying.
+The stickman flies forward automatically; hold **Space**, the mouse button, or touch to rise and
+release to descend gently. Use **D/Right** to fly forward faster or **A/Left** to reverse and fly
+backward. When the timer ends, normal grappling returns. The potion cannot be activated again while
+already flying.
 
 ## Slow-motion zones
 
@@ -191,7 +197,8 @@ of levels 22–30 contain slow zones; their level cards show how many zones they
 ## Hardcore Mode
 
 Use the **Hardcore** button on the level select, or press `H`, to turn Hardcore Mode on or off.
-The choice is remembered by the browser. Hardcore can be used on any unlocked level.
+The choice is remembered by the browser. Hardcore can be used on any unlocked level. After you beat
+a level on Hardcore, its level card displays a red **HARDCORE BEATEN** badge, including after reloading.
 
 In Hardcore Mode, a glowing lava wall appears just beyond the left side of the screen. It waits
 until your first hook, then slowly moves right. Touching the lava ends the run immediately, so
