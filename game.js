@@ -10,7 +10,7 @@
 //   7. INPUT         keyboard, mouse and touch
 //   8. GAME LOOP     ties everything together
 // ============================================================
-import * as THREE from '/vendor/three/three.module.js';
+import * as THREE from './vendor/three/three.module.js';
 
 /*<PHYSICS>*/
 // ============================================================

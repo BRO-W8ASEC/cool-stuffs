@@ -14,6 +14,27 @@ You need [Node.js](https://nodejs.org) installed. Then, in this folder:
 
 Stop the server with `Ctrl+C`.
 
+## Website deployment
+
+The game is also published at
+<https://bro-w8asec.github.io/GAMES/cool-stuffs/>.
+
+Every push to this repository's `main` branch runs **Update website**, which
+notifies **BRO-W8ASEC/bro-w8asec.github.io** to rebuild and deploy. The website
+build pulls the latest game `main` and includes three.js, so visitors do not
+need a local server or an external library CDN.
+
+**One-time setup:** add the **SITE_DEPLOY_TOKEN** Actions secret to this
+repository and switch the website's Pages source to **GitHub Actions**.
+Follow the [website setup instructions](https://github.com/BRO-W8ASEC/bro-w8asec.github.io#one-time-deployment-setup)
+for token permissions and the first deployment. The normal `GITHUB_TOKEN`
+cannot notify a different repository.
+
+You can retry a notification under **Actions → Update website → Run workflow**.
+Then check **Deploy website** in the website repository to confirm deployment.
+Only updates pushed to `main` are published; local edits and other branches
+do not change the live game.
+
 ## Controls
 
 | Input | What it does |

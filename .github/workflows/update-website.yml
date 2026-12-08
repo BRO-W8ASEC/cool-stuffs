@@ -1,0 +1,23 @@
+name: Update website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request website build
+        env:
+          GH_TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Add the SITE_DEPLOY_TOKEN secret. See README.md for setup."
+            exit 1
+          fi
+          gh api --method POST repos/BRO-W8ASEC/bro-w8asec.github.io/dispatches \
+            -f event_type=cool-stuffs-updated
