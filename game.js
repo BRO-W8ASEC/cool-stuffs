@@ -75,6 +75,13 @@ const SKINS = [
   { id: 'frost', name: 'Frost Spirit', price: 550, color: 0x75dfff, scarf: 0xffffff, accessory: 'crystal', glow: 0x164f78, trail: [0xffffff, 0x75dfff, 0x8f7bff], rarity: 'epic', isNew: true, desc: 'Ice crystals and a freezing trail' },
   { id: 'void', name: 'Voidwalker', price: 1000, color: 0x171329, scarf: 0xc368ff, accessory: 'halo', glow: 0x3d1464, trail: [0xc368ff, 0x5b2cff, 0x36ffe1], rarity: 'legendary', isNew: true, desc: 'A dark halo and dimensional energy' },
   { id: 'prism', name: 'Prism Legend', price: 1500, color: 0xff4fd8, scarf: 0xffffff, accessory: 'gem', glow: 0x4a147a, trail: [0xff4fd8, 0xffe14d, 0x36ffe1, 0x8f7bff], rarity: 'legendary', isNew: true, desc: 'Animated rainbow armor and four-color trail' },
+  // Milestone skins cannot be bought with coins. Finish the number of levels in
+  // requiredLevels and the skin is added to your collection automatically
+  // (see grantMilestoneSkins). One new skin unlocks every 50 levels finished.
+  { id: 'legend50', name: '50-Star Legend', price: 0, color: 0xffd21f, scarf: 0xff4fd8, accessory: 'wings', wingColor: 0xffd21f, glow: 0x8a5200, trail: [0xffd21f, 0xffffff, 0xff4fd8, 0x36ffe1], rarity: 'milestone', requiredLevels: 50, animated: true, isNew: true, desc: 'Rainbow armor, golden wings and a star trail — earned by finishing 50 levels!' },
+  { id: 'legend100', name: 'Century Phoenix', price: 0, color: 0xff5a36, scarf: 0xffe14d, accessory: 'wings', wingColor: 0xff8a36, glow: 0x7a1e00, trail: [0xff5a36, 0xffc21a, 0xffffff], rarity: 'milestone', requiredLevels: 100, isNew: true, desc: 'A fiery phoenix with blazing wings — earned by finishing 100 levels!' },
+  { id: 'legend150', name: 'Eternal Nova', price: 0, color: 0x35245f, scarf: 0x36ffe1, accessory: 'wings', wingColor: 0x36ffe1, glow: 0x251b68, trail: [0x8f7bff, 0x36ffe1, 0xffffff], rarity: 'milestone', requiredLevels: 150, animated: true, isNew: true, desc: 'A living supernova with cosmic wings — earned by finishing 150 levels!' },
+  { id: 'legend200', name: 'Universe Crown', price: 0, color: 0xffffff, scarf: 0xffd21f, accessory: 'wings', wingColor: 0xffd21f, glow: 0x4a147a, trail: [0xff4fd8, 0xffe14d, 0x36ffe1, 0x8f7bff, 0xffffff], rarity: 'milestone', requiredLevels: 200, animated: true, isNew: true, desc: 'The crown of the whole universe — earned by finishing 200 levels!' },
 ];
 const HATS = [
   { id: 'none', name: 'No Hat', price: 0, rarity: 'common', desc: 'Keep your head bare' },
@@ -1774,6 +1781,138 @@ const LEVELS = [
   },
 ];
 
+// Levels 51–100 are a complete snowy expedition. Each course is generated
+// from its own fixed seed, so it stays identical every time you play. The
+// anchor route is always swingable; wind, boosts and trampolines add shortcuts
+// and rescue options instead of being required blind jumps.
+const SNOW_LEVEL_NAMES = [
+  'First Flurry', 'Frostbite Foothills', 'Icicle Alley', 'Powder Peak', 'Snowball Sprint',
+  'Glacier Glide', 'Frozen Falls', 'Aurora Ascent', 'Blizzard Bridge', 'Crystal Crevasse',
+  'Pinecone Pass', 'Winter Windway', 'Slipstream Summit', 'Snowdrift Slalom', 'Icecap Crossing',
+  'Polar Plunge', 'Hailstone Heights', 'Frozen Zephyr', 'Snowglobe Speedway', 'Whiteout Watch',
+  'Chilly Chimneys', 'Tundra Turbo', 'Sleet Street', 'Frostfire Flight', 'North Star Narrows',
+  'Glacial Gardens', 'Icewind Islands', 'Snowflake Switchback', 'Arctic Arrow Alley', 'Shivering Spires',
+  'Cold Snap Crossing', 'Avalanche Run', 'Wintergreen Way', 'Frozen Fortune', 'Borealis Bounce',
+  'Icicle Express', 'Permafrost Peaks', 'Flurry Flyway', 'Snowstorm Sanctuary', 'Glacier Gauntlet',
+  'Midwinter Mile', 'Crystal Crown', 'Polar Vortex', 'Frostbound Fortress', 'Aurora Treasure',
+  'Blizzard Battalion', 'Everfrost Expedition', 'Celestial Snowfields', 'Summit of Storms', 'Eternal Winter',
+];
+
+const SNOW_THEMES = [
+  { skyTop: 0x3476c8, skyMid: 0x83d9ff, horizon: 0xe8f8ff, sea: 0xc9edfa, cloud: 0xffffff, mountainA: 0x6e91b8, mountainB: 0x91b8d4, snow: 0xffffff },
+  { skyTop: 0x172d67, skyMid: 0x527db5, horizon: 0xc6e7f4, sea: 0x9fc9df, cloud: 0xe8f6ff, mountainA: 0x355579, mountainB: 0x557da0, snow: 0xe8fbff },
+  { skyTop: 0x344b91, skyMid: 0x8f9fe8, horizon: 0xf1eaff, sea: 0xd4d9f4, cloud: 0xffffff, mountainA: 0x747fb0, mountainB: 0x9aa9cf, snow: 0xffffff },
+  { skyTop: 0x075a78, skyMid: 0x43b8c5, horizon: 0xd9fff7, sea: 0xb0e4e5, cloud: 0xf2ffff, mountainA: 0x398b9b, mountainB: 0x65aeb5, snow: 0xf4ffff },
+  { skyTop: 0x28345f, skyMid: 0xa266a8, horizon: 0xffd9e8, sea: 0xd9bfd9, cloud: 0xfff4fa, mountainA: 0x755e89, mountainB: 0x9b82ac, snow: 0xfff7ff },
+];
+// Every snow theme gets a snowy flag, so the islands, trees, pads and falling
+// snow all know these are the really-snowy levels (see makeIsland/buildScenery).
+for (const theme of SNOW_THEMES) theme.snowy = true;
+
+function makeSnowLevels() {
+  return SNOW_LEVEL_NAMES.map((name, index) => {
+    let seed = 9103 + index * 7919;
+    const rnd = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const difficulty = index / (SNOW_LEVEL_NAMES.length - 1);
+    const count = 19 + Math.floor(index * 0.3);
+    const finishX = 5 + count * 12;
+    const finishY = 12 + Math.round(Math.sin(index * 0.8) * 5 + difficulty * 5);
+    const anchors = [];
+    const pattern = index % 5;
+    for (let i = 0; i < count; i++) {
+      const progress = i / (count - 1);
+      const wave = pattern === 0 ? Math.sin(i * 0.7) * 3
+        : pattern === 1 ? Math.sin(i * 0.48) * 5
+          : pattern === 2 ? (i % 6) * 1.25
+            : pattern === 3 ? Math.sin(i * 1.05) * 4
+              : Math.sin(i * 0.36) * 6;
+      const climb = pattern === 4 ? progress * 8 : Math.sin(progress * Math.PI) * difficulty * 7;
+      const finalBlend = Math.max(0, (progress - 0.82) / 0.18);
+      const normalY = 10 + wave + climb + (rnd() - 0.5) * 1.4;
+      const y = normalY * (1 - finalBlend) + (finishY + 8) * finalBlend;
+      const anchor = { x: 5 + i * 12, y: Math.max(8, Math.round(y * 2) / 2) };
+      if (index >= 3 && i > 2 && i < count - 2 && i % Math.max(3, 6 - Math.floor(difficulty * 3)) === 0) {
+        anchor.move = index % 2
+          ? { dx: 1.5 + difficulty, dy: 0, seconds: 3.6 - difficulty, start: i * 0.4 }
+          : { dx: 0, dy: 1.2 + difficulty * 0.8, seconds: 3.8 - difficulty * 0.7, start: i * 0.35 };
+      }
+      anchors.push(anchor);
+    }
+
+    const windZones = [];
+    for (let x = 39, n = 0; x < finishX - 22; x += 58, n++) {
+      const near = anchors[Math.min(anchors.length - 1, Math.round((x - 5) / 12))];
+      windZones.push({
+        x, y: Math.max(12, near.y - 1), w: n % 2 ? 17 : 20, h: 30,
+        forceX: 7 + difficulty * 5, forceY: 50 + (n % 3) * 3,
+      });
+    }
+
+    const pads = [];
+    for (let i = 3; i < anchors.length - 2; i += 4) {
+      pads.push({ x: anchors[i].x + 5, y: Math.max(-2, anchors[i].y - 15), w: 9 });
+    }
+    const boosts = [];
+    if (index >= 4) {
+      for (let i = 5; i < anchors.length - 3; i += 8) {
+        boosts.push({ x: anchors[i].x + 6, y: (anchors[i].y + anchors[i + 1].y) / 2 - 3, vx: 27 + difficulty * 5, vy: 13 + difficulty * 3, radius: 2.4 });
+      }
+    }
+    const archers = [];
+    if (index >= 8) {
+      const archerCount = Math.min(5, 1 + Math.floor((index - 8) / 11));
+      for (let i = 0; i < archerCount; i++) {
+        archers.push({
+          x: 85 + i * (finishX - 145) / Math.max(1, archerCount - 1),
+          y: Math.max(-1, finishY - 15),
+          range: 26 + difficulty * 3,
+          delay: 2.2 - difficulty * 0.5,
+          interval: 4.6 - difficulty * 1.1,
+          speed: 20 + difficulty * 3,
+          aimLead: 0.55 + difficulty * 0.15,
+          direction: i % 3 === 2 ? 1 : -1,
+        });
+      }
+    }
+    const coinCaches = [];
+    if (index % 3 !== 1) {
+      const cacheCount = 2 + Math.floor(index / 18);
+      for (let i = 0; i < cacheCount; i++) {
+        const a = anchors[Math.floor((i + 1) * (anchors.length - 2) / (cacheCount + 1))];
+        coinCaches.push({ x: a.x + 3, y: a.y - 7, value: 25 + Math.floor(index / 10) * 5 });
+      }
+    }
+    const slowZones = [];
+    if (index >= 12 && index % 3 === 0) {
+      for (let i = 0; i < windZones.length; i += 3) {
+        const w = windZones[i];
+        slowZones.push({ x: w.x, y: w.y, w: 25, h: 32, scale: 0.55 });
+      }
+    }
+    const gold = Math.round(38 + finishX / 5.3);
+    return {
+      name,
+      tip: index === 0 ? 'NEW: Fly through glowing WIND CURRENTS! They lift you up and push you forward automatically.'
+        : index === 49 ? 'The final summit! Chain every wind current and conquer the Eternal Winter!'
+          : index % 10 === 0 ? 'Snow Expedition: use wind currents for height, then release at the top for a long flight!' : undefined,
+      snowy: true,
+      snowDensity: 0.5 + difficulty * 0.5,   // later snow levels snow harder
+      theme: SNOW_THEMES[index % SNOW_THEMES.length],
+      camMinY: 8,
+      start: { x: -2, y: 0 },
+      platforms: [{ x: -3, y: 0, w: 12 }, { x: finishX + 18, y: finishY, w: 36 }],
+      anchors, windZones, pads, boosts, archers, coinCaches, slowZones,
+      finishX: finishX - 0.5,
+      finishY,
+      coinTimes: { gold, silver: Math.round(gold * 1.35) },
+    };
+  });
+}
+LEVELS.push(...makeSnowLevels());
+
 // ============================================================
 // 3. PHYSICS
 // ============================================================
@@ -1806,6 +1945,8 @@ function createSim(level) {
     flightTime: 0,     // seconds of potion flight remaining (0 = normal grappling)
     slowZone: -1,      // which slow-motion zone contains the player (-1 = normal speed)
     timeScale: 1,      // 1 = normal physics speed, lower = slow motion
+    windZone: -1,      // which wind current contains the player (-1 = calm air)
+    windGust: 1,       // how strong the current is right now (it breathes in and out)
     zip: -1,           // index of the zipline being ridden (-1 = not riding)
     zipDistance: 0,    // distance travelled along the cable
     zipSpeed: 0,       // current speed along the cable
@@ -1977,6 +2118,17 @@ function stepPhysics(sim, level, input, dt) {
   sim.sinceRelease += dt;
   sim.zipCooldown = Math.max(0, sim.zipCooldown - dt);
 
+  // --- Wind currents (snow levels): rectangles that push and lift the player.
+  // The strength breathes in and out like a gust, so timing matters: ride a
+  // strong gust up, then fly out at the top. Ziplines ignore the wind (you hold on!).
+  const windIndex = windZoneAt(level, sim.x, sim.y);
+  if (windIndex !== sim.windZone) {
+    sim.windZone = windIndex;
+    sim.events.push(windIndex >= 0 ? 'wind-enter' : 'wind-exit');
+  }
+  const windZone = windIndex >= 0 ? (level.windZones || [])[windIndex] : null;
+  sim.windGust = windZone ? 0.75 + 0.35 * Math.sin(sim.t * 1.7 + windZone.x) : 1;
+
   // --- Flight potion: automatic forward flight, or backward flight with A / Left ---
   if (sim.flightTime > 0) {
     sim.hook = -1;
@@ -1988,6 +2140,10 @@ function stepPhysics(sim, level, input, dt) {
     const targetVy = input.hold ? 14 : -4;
     sim.vx += (targetVx - sim.vx) * (1 - Math.exp(-4 * dt));
     sim.vy += (targetVy - sim.vy) * (1 - Math.exp(-5 * dt));
+    if (windZone) {                                  // even potion flight gets swept along
+      sim.vx += windZone.forceX * sim.windGust * dt;
+      sim.vy += windZone.forceY * sim.windGust * dt;
+    }
     sim.x += sim.vx * dt;
     sim.y += sim.vy * dt;
     sim.flightTime = Math.max(0, sim.flightTime - dt);
@@ -2050,6 +2206,10 @@ function stepPhysics(sim, level, input, dt) {
   // --- Forces ---
   const wasGrounded = sim.grounded;
   if (!sim.grounded) sim.vy -= S.gravity * dt;
+  if (windZone && !sim.grounded) {                   // the current lifts and pushes airborne players
+    sim.vx += windZone.forceX * sim.windGust * dt;
+    sim.vy += windZone.forceY * sim.windGust * dt;
+  }
 
   if (sim.grounded) {
     sim.vx = input.move * S.runSpeed;
@@ -2164,6 +2324,17 @@ function stepPhysics(sim, level, input, dt) {
 // A slow zone is a rectangle: x/y is its middle and w/h is its size.
 function slowZoneAt(level, x, y) {
   const zones = level.slowZones || [];
+  for (let i = 0; i < zones.length; i++) {
+    const z = zones[i];
+    if (Math.abs(x - z.x) <= z.w / 2 && Math.abs(y - z.y) <= z.h / 2) return i;
+  }
+  return -1;
+}
+
+// A wind current is a rectangle too: x/y is its middle, w/h its size, and
+// forceX/forceY say how hard it pushes rightwards and upwards.
+function windZoneAt(level, x, y) {
+  const zones = level.windZones || [];
   for (let i = 0; i < zones.length; i++) {
     const z = zones[i];
     if (Math.abs(x - z.x) <= z.w / 2 && Math.abs(y - z.y) <= z.h / 2) return i;
@@ -2357,7 +2528,7 @@ function buildScenery(xFrom, xTo, seaY, theme = {}) {
   // Floating islands in the background (they slide past slowly because they are far away).
   for (let i = 0; i < 9; i++) {
     const w = range(rnd, 7, 16);
-    const island = makeIsland(w, 6, 100 + i);
+    const island = makeIsland(w, 6, 100 + i, theme.snowy);
     island.position.set(range(rnd, xFrom - 40, xTo + 40), range(rnd, seaY + 6, 46), range(rnd, -120, -40));
     island.scale.setScalar(range(rnd, 0.7, 1.3));
     sceneryGroup.add(island);
@@ -2373,10 +2544,58 @@ function buildScenery(xFrom, xTo, seaY, theme = {}) {
   }
 }
 
+// --- Falling snow (snow levels only) ---
+// One InstancedMesh of little white chunks that follows the camera and
+// recycles itself, so it snows everywhere without creating new objects.
+// Later snow levels set snowDensity higher and get more flakes.
+let snowMesh = null;
+const snowFlakes = [];
+const snowM4 = new THREE.Matrix4(), snowQ = new THREE.Quaternion(), snowE = new THREE.Euler();
+const snowV = new THREE.Vector3(), snowS = new THREE.Vector3();
+function ensureSnowfall() {
+  if (snowMesh) return snowMesh;
+  const count = 240;
+  snowMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.11, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), count);
+  snowMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  snowMesh.frustumCulled = false;
+  for (let i = 0; i < count; i++) {
+    snowFlakes.push({
+      x: (Math.random() - 0.5) * 80, y: (Math.random() - 0.5) * 48, z: Math.random() * 3 - 1,
+      speed: 2 + Math.random() * 3.5, drift: Math.random() * 6.28, size: 0.6 + Math.random() * 1.1,
+    });
+  }
+  scene.add(snowMesh);
+  return snowMesh;
+}
+function updateSnowfall(dt) {
+  const mesh = ensureSnowfall();
+  mesh.visible = Boolean(level.snowy) && state !== 'menu' && state !== 'shop' && state !== 'credits';
+  if (!mesh.visible) return;
+  mesh.count = Math.min(240, Math.round(90 + 150 * (level.snowDensity ?? 0.5)));
+  mesh.position.set(cam.x, cam.y, 1.2);
+  const halfW = viewHalfHeight * camera.aspect + 4;
+  const halfH = viewHalfHeight + 3;
+  for (let i = 0; i < mesh.count; i++) {
+    const f = snowFlakes[i];
+    f.y -= f.speed * dt;
+    f.x += (Math.sin(clock * 1.5 + f.drift) * 1.5 + 1.6) * dt;   // wobble, plus a gentle push like the wind
+    if (f.y < -halfH) { f.y = halfH; f.x = (Math.random() - 0.5) * 2 * halfW; }
+    if (f.x > halfW) f.x = -halfW;
+    if (f.x < -halfW) f.x = halfW;
+    snowE.set(clock + f.drift, clock * 0.7 + f.drift, 0);
+    snowQ.setFromEuler(snowE);
+    snowV.set(f.x, f.y, f.z);
+    snowS.setScalar(f.size);
+    snowM4.compose(snowV, snowQ, snowS);
+    mesh.setMatrixAt(i, snowM4);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
 // ============================================================
 // 5. MODELS
 // ============================================================
-function makeTree(kind) {
+function makeTree(kind, snowy = false) {
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.6, 5), mat(0x8a5a2b));
   trunk.position.y = 0.8;
@@ -2387,6 +2606,11 @@ function makeTree(kind) {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), mat(color));
       cone.position.y = y;
       g.add(cone);
+      if (snowy) {                                     // a white snow cap on every layer
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.62, h * 0.45, 6), mat(0xffffff));
+        cap.position.y = y + h * 0.3;
+        g.add(cap);
+      }
     }
   } else {
     const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4, 0), mat(0x35b83c));
@@ -2401,22 +2625,25 @@ function makeTree(kind) {
 }
 
 // A floating island: grass on top, dirt, then rock tapering to a point.
-function makeIsland(width, depth = 8, seed = 1) {
+// Snowy islands (levels 51-100) swap the green for white snow and ice-blue rock.
+function makeIsland(width, depth = 8, seed = 1, snowy = false) {
   const rnd = makeRandom(seed);
   const g = new THREE.Group();
 
-  const side = mat(0x4cc733);
-  const top = texturedMat(checkerTexture('#62dc46', '#4fcb35', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4))));
+  const side = mat(snowy ? 0xa8dcf2 : 0x4cc733);
+  const top = texturedMat(snowy
+    ? checkerTexture('#ffffff', '#d9f2ff', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
+    : checkerTexture('#62dc46', '#4fcb35', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4))));
   const grass = new THREE.Mesh(new THREE.BoxGeometry(width, 0.7, depth), [side, side, top, side, side, side]);
   grass.position.y = -0.35;                                   // the top surface sits exactly at y = 0
   g.add(grass);
 
-  const dirt = new THREE.Mesh(new THREE.BoxGeometry(width * 0.97, 1.0, depth * 0.97), mat(0xc98b4a));
+  const dirt = new THREE.Mesh(new THREE.BoxGeometry(width * 0.97, 1.0, depth * 0.97), mat(snowy ? 0x9db8c8 : 0xc98b4a));
   dirt.position.y = -1.2;
   g.add(dirt);
 
   const rockHeight = Math.min(width, 16) * 0.5;
-  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(0x9b5d34));
+  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(snowy ? 0x8fa8bc : 0x9b5d34));
   rock.scale.set(width * 0.9, rockHeight, depth * 0.9);
   rock.position.y = -1.7 - rockHeight / 2;
   rock.rotation.y = Math.PI / 7;
@@ -2425,17 +2652,35 @@ function makeIsland(width, depth = 8, seed = 1) {
   // Scenery: trees at the back, flowers at the front (the stickman runs down the middle).
   const treeCount = Math.max(1, Math.round(width / 5));
   for (let i = 0; i < treeCount; i++) {
-    const tree = makeTree(rnd() < 0.4 ? 'pine' : 'round');
+    const tree = makeTree(snowy ? 'pine' : (rnd() < 0.4 ? 'pine' : 'round'), snowy);   // snowy islands grow snow-capped pines
     tree.position.set(range(rnd, -width / 2 + 1.2, width / 2 - 1.2), 0, range(rnd, -depth / 2 + 0.8, -depth / 2 + 2.2));
     tree.scale.setScalar(range(rnd, 0.85, 1.25));
     g.add(tree);
   }
-  const flowerColors = [0xff5a5a, 0xffe14d, 0xffffff, 0xff8ad8, 0xffa53a];
-  const flowerCount = Math.round(width * 0.8);
-  for (let i = 0; i < flowerCount; i++) {
-    const flower = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 0), mat(flowerColors[i % flowerColors.length]));
-    flower.position.set(range(rnd, -width / 2 + 0.6, width / 2 - 0.6), 0.18, range(rnd, 1.3, depth / 2 - 0.6));
-    g.add(flower);
+  if (snowy) {
+    // Snowballs instead of flowers, plus icicles hanging under the front edge.
+    const ballCount = Math.round(width * 0.6);
+    for (let i = 0; i < ballCount; i++) {
+      const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(range(rnd, 0.22, 0.4), 0), mat(i % 2 ? 0xffffff : 0xd9f2ff));
+      ball.position.set(range(rnd, -width / 2 + 0.6, width / 2 - 0.6), 0.16, range(rnd, 1.3, depth / 2 - 0.6));
+      ball.scale.y = 0.65;
+      g.add(ball);
+    }
+    for (let i = 0; i < 3; i++) {
+      const height = range(rnd, 0.9, 1.8);
+      const icicle = new THREE.Mesh(new THREE.ConeGeometry(0.17, height, 5), mat(0xe8fbff));
+      icicle.position.set(-width / 3 + i * (width / 3) + range(rnd, -0.7, 0.7), -1.8 - height / 2, depth / 2 - 0.5);
+      icicle.rotation.z = Math.PI;                     // point downwards
+      g.add(icicle);
+    }
+  } else {
+    const flowerColors = [0xff5a5a, 0xffe14d, 0xffffff, 0xff8ad8, 0xffa53a];
+    const flowerCount = Math.round(width * 0.8);
+    for (let i = 0; i < flowerCount; i++) {
+      const flower = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 0), mat(flowerColors[i % flowerColors.length]));
+      flower.position.set(range(rnd, -width / 2 + 0.6, width / 2 - 0.6), 0.18, range(rnd, 1.3, depth / 2 - 0.6));
+      g.add(flower);
+    }
   }
   return g;
 }
@@ -2474,14 +2719,16 @@ function makeBoostRing(boost) {
   return { group, ring, inner, arrows, flash: 0 };
 }
 
-function makePad(pad) {
+function makePad(pad, snowy = false) {
   const g = new THREE.Group();
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(pad.w + 0.3, 0.35, 3.3), mat(0x2f4fb0));
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(pad.w + 0.3, 0.35, 3.3), mat(snowy ? 0x6fb6d6 : 0x2f4fb0));
   frame.position.y = -0.42;
   g.add(frame);
   const cloth = new THREE.Mesh(
     new THREE.BoxGeometry(pad.w, 0.3, 3.0),
-    texturedMat(checkerTexture('#ff4b4b', '#ffe14d', 2, 2, Math.max(1, Math.round(pad.w / 1.6)), 2)),
+    texturedMat(snowy
+      ? checkerTexture('#cffcff', '#ffffff', 2, 2, Math.max(1, Math.round(pad.w / 1.6)), 2)
+      : checkerTexture('#ff4b4b', '#ffe14d', 2, 2, Math.max(1, Math.round(pad.w / 1.6)), 2)),
   );
   cloth.position.y = -0.15;                                  // the bouncy top sits exactly at y = 0
   g.add(cloth);
@@ -2490,7 +2737,7 @@ function makePad(pad) {
     spring.position.set(x, -1.0, 0);
     g.add(spring);
   }
-  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.12, 1, 6, 1), mat(0x9b5d34));
+  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.12, 1, 6, 1), mat(snowy ? 0x8fa8bc : 0x9b5d34));
   rock.scale.set(pad.w * 0.85, 2.4, 2.6);
   rock.position.y = -2.6;
   g.add(rock);
@@ -2686,6 +2933,48 @@ function makeSlowZone(zone) {
   return { group, panel, edges, clocks };
 }
 
+// A wind current is a glowing rectangle of rushing air. White streaks stream
+// along the push direction (up and forwards) so you can SEE where it will
+// carry you, and arrowheads point the way. It brightens while you ride it.
+function makeWindZone(zone) {
+  const group = new THREE.Group();
+  group.position.set(zone.x, zone.y, -0.3);
+  const panel = new THREE.Mesh(
+    new THREE.BoxGeometry(zone.w, zone.h, 1.8),
+    new THREE.MeshBasicMaterial({ color: 0xa8f4ff, transparent: true, opacity: 0.09, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  group.add(panel);
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(zone.w, zone.h, 1.8)),
+    new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }),
+  );
+  group.add(edges);
+
+  const forceX = zone.forceX || 0, forceY = zone.forceY || 0;
+  const length = Math.hypot(forceX, forceY) || 1;
+  const ux = forceX / length, uy = forceY / length;     // unit direction of the push
+  const angle = Math.atan2(forceY, forceX);
+  const streakMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, fog: false });
+  const streaks = [];
+  const streakCount = Math.max(6, Math.min(14, Math.round(zone.w * zone.h / 60)));
+  for (let i = 0; i < streakCount; i++) {
+    const streak = new THREE.Mesh(new THREE.BoxGeometry(1.3 + Math.random() * 1.1, 0.09, 0.09), streakMaterial);
+    streak.rotation.z = angle;
+    streak.position.set((Math.random() - 0.5) * zone.w, (Math.random() - 0.5) * zone.h, 1.05);
+    group.add(streak);
+    streaks.push({ mesh: streak, speed: 8 + Math.random() * 9 });
+  }
+  const arrows = [];
+  for (const offset of [-6, 0, 6]) {                    // three arrowheads along the push direction
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.95, 4), new THREE.MeshBasicMaterial({ color: 0xa8f4ff, fog: false }));
+    arrow.rotation.z = angle - Math.PI / 2;             // cone points +y by default; turn it along the push
+    arrow.position.set(ux * offset, uy * offset, 1.05);
+    group.add(arrow);
+    arrows.push({ mesh: arrow, offset });
+  }
+  return { group, panel, edges, streaks, arrows, ux, uy };
+}
+
 // An archer stands on a little floating watchtower. The bow and loaded arrow
 // are separate pieces so the game can turn towards the player and show the draw.
 const archerWarningMaterial = new THREE.MeshBasicMaterial({ color: 0xff4b3e, fog: false });
@@ -2798,6 +3087,7 @@ let padViews = [];
 let archerViews = [];
 let arrowViews = [];
 let slowZoneViews = [];
+let windZoneViews = [];
 let cacheViews = [];
 let starView = null;
 let starBaseY = 0;
@@ -2813,10 +3103,11 @@ function buildLevel(level) {
   archerViews = [];
   arrowViews = [];
   slowZoneViews = [];
+  windZoneViews = [];
   cacheViews = [];
 
   for (const p of level.platforms) {
-    const island = makeIsland(p.w, 8, Math.round(p.x) + 50);
+    const island = makeIsland(p.w, 8, Math.round(p.x) + 50, level.snowy);
     island.position.set(p.x, p.y, 0);
     levelGroup.add(island);
   }
@@ -2843,7 +3134,7 @@ function buildLevel(level) {
     ziplineViews.push(view);
   }
   for (const pad of level.pads) {
-    const view = makePad(pad);
+    const view = makePad(pad, level.snowy);
     levelGroup.add(view.group);
     padViews.push(view);
   }
@@ -2857,6 +3148,11 @@ function buildLevel(level) {
     const view = makeSlowZone(zone);
     levelGroup.add(view.group);
     slowZoneViews.push(view);
+  }
+  for (const zone of level.windZones || []) {
+    const view = makeWindZone(zone);
+    levelGroup.add(view.group);
+    windZoneViews.push(view);
   }
   for (const archer of level.archers || []) {
     const view = makeArcher(archer);
@@ -2950,6 +3246,30 @@ function buildStickman() {
   crystalBand.position.y = 1.24;
   crystalBand.rotation.x = Math.PI / 2;
   crystal.add(crystalBand);
+  // Milestone skins wear big flapping wings. Each wing is its own pivot at the
+  // shoulder, so updateStickman can flap them; the feather boxes fan out and
+  // step down like a low-poly bird wing (N64 style, no smooth curves).
+  const wings = makeAccessory('wings');
+  const wingMeshes = [];
+  const wingPivots = {};
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.14, 0.52, -0.2);      // just behind the shoulders
+    wings.add(pivot);
+    wingPivots[side < 0 ? 'wingL' : 'wingR'] = pivot;
+    for (let i = 0; i < 4; i++) {                        // four feathers, longest on top
+      const feather = new THREE.Mesh(new THREE.BoxGeometry(0.8 - i * 0.1, 0.15, 0.06), mat(0xffd21f));
+      feather.position.set(side * (0.38 + i * 0.05), 0.2 - i * 0.17, -i * 0.015);
+      feather.rotation.z = side * (0.55 - i * 0.13);    // fan upwards, then droop down
+      pivot.add(feather);
+      wingMeshes.push(feather);
+    }
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), mat(0xffffff));
+    tip.position.set(side * 0.64, 0.44, 0);
+    tip.scale.set(1, 1.5, 0.6);
+    pivot.add(tip);
+    wingMeshes.push(tip);
+  }
 
   // Shop clothes are real low-poly meshes, not just a different color. Every
   // hat and shirt has its own group, so equipping one is as easy as showing it.
@@ -3142,7 +3462,7 @@ function buildStickman() {
   }
 
   scene.add(root);
-  return { root, body, armL, armR, legL, legR, scarf, scarfParts, skinParts, scarfMeshes, accessories, visorMesh, haloMesh, gemMesh, hatGroups, shirtGroups, shirtSleeves, propellerBlades, capeCloth };
+  return { root, body, armL, armR, legL, legR, scarf, scarfParts, skinParts, scarfMeshes, accessories, visorMesh, haloMesh, gemMesh, wingL: wingPivots.wingL, wingR: wingPivots.wingR, wingMeshes, hatGroups, shirtGroups, shirtSleeves, propellerBlades, capeCloth };
 }
 const stickman = buildStickman();
 
@@ -3320,6 +3640,7 @@ const sounds = {
   boost: () => beep(240, 1200, 0.24, 'sawtooth', 0.09),
   arrow: () => beep(980, 180, 0.13, 'triangle', 0.075),
   slow: () => beep(520, 130, 0.35, 'sine', 0.075),
+  wind: () => beep(300, 900, 0.3, 'sine', 0.06),
   normal: () => beep(180, 620, 0.2, 'sine', 0.06),
   cache: () => { [660, 880, 1100, 1320].forEach((f, i) => beep(f, f * 1.08, 0.13, 'square', 0.065, i * 0.06)); },
   potion: () => { [330, 495, 660, 990].forEach((f, i) => beep(f, f * 1.5, 0.22, 'sine', 0.075, i * 0.08)); },
@@ -3491,6 +3812,10 @@ const KEY_GROUPS = {
 };
 
 window.addEventListener('keydown', (e) => {
+  if (state === 'maker') {                             // the level maker handles its own keys (Esc, Delete...)
+    if (KEY_GROUPS[e.code]) e.preventDefault();
+    return;
+  }
   const group = KEY_GROUPS[e.code];
   if (group) {
     e.preventDefault();                                       // stop the page from scrolling
@@ -3573,8 +3898,10 @@ const hud = {
   shopMessage: document.getElementById('shop-message'),
   hardcoreToggle: document.getElementById('hardcore-toggle'),
   hardcoreHelp: document.getElementById('hardcore-help'),
+  milestoneHelp: document.getElementById('milestone-help'),
   hardcoreStatus: document.getElementById('hardcore-status'),
   slowmoStatus: document.getElementById('slowmo-status'),
+  windStatus: document.getElementById('wind-status'),
   potionStatus: document.getElementById('potion-status'),
   levelSelect: document.getElementById('level-select'),
   levelList: document.getElementById('level-list'),
@@ -3618,17 +3945,24 @@ let celebrationLift = 0;
 let celebrationSlide = 0;
 let cosmeticTrailTimer = 0;
 let danceParticleTimer = 0;
+let windParticleTimer = 0;
 
 const pose = { angle: 0, spin: 0, spinAngle: 0, armL: 0, armR: 0, legL: 0, legR: 0, lift: 0, scarfAngle: -Math.PI / 2 };
 const hand = { x: 0, y: 0 };   // where the rope starts: the stickman's hooking hand
 
 // --- Progress: best times and which levels are unlocked (kept in the browser's localStorage) ---
+// Built-in levels are saved by name; maker levels get their own bestKey, so
+// renaming your level (or having two with the same name) never mixes times up.
+function levelSaveKey(lv = level) {
+  return (lv && (lv.bestKey || lv.name)) || '';
+}
+
 function bestTime(lv = level) {
-  try { return Number(localStorage.getItem('stickman-swing-best-' + lv.name)) || 0; } catch { return 0; }
+  try { return Number(localStorage.getItem('stickman-swing-best-' + levelSaveKey(lv))) || 0; } catch { return 0; }
 }
 
 function saveBestTime(t, lv = level) {
-  try { localStorage.setItem('stickman-swing-best-' + lv.name, String(t)); return true; } catch { return false; }
+  try { localStorage.setItem('stickman-swing-best-' + levelSaveKey(lv), String(t)); return true; } catch { return false; }
 }
 
 // How many levels are open. Level 1 always is; finishing a level opens the next one.
@@ -3638,6 +3972,7 @@ function unlockedCount() {
   // A best time proves that a level was finished. This also lets players who
   // beat the old final level go straight into newly added levels.
   for (let i = 0; i < LEVELS.length; i++) {
+    if (LEVELS[i].custom) continue;                    // maker levels never unlock story levels
     if (bestTime(LEVELS[i])) n = Math.max(n, i + 2);
   }
   return clamp(n, 1, LEVELS.length);
@@ -3652,12 +3987,12 @@ const HARDCORE_BEATEN_KEY = 'stickman-swing-hardcore-beaten';
 function loadHardcoreBeaten() {
   try {
     const saved = JSON.parse(localStorage.getItem(HARDCORE_BEATEN_KEY));
-    return new Set(Array.isArray(saved) ? saved.filter((name) => LEVELS.some((lv) => lv.name === name)) : []);
+    return new Set(Array.isArray(saved) ? saved.filter((key) => LEVELS.some((lv) => levelSaveKey(lv) === key)) : []);
   } catch { return new Set(); }
 }
 const hardcoreBeaten = loadHardcoreBeaten();
 
-function hasBeatenHardcore(lv = level) { return hardcoreBeaten.has(lv.name); }
+function hasBeatenHardcore(lv = level) { return hardcoreBeaten.has(levelSaveKey(lv)); }
 
 function saveHardcoreBeaten() {
   try { localStorage.setItem(HARDCORE_BEATEN_KEY, JSON.stringify([...hardcoreBeaten])); return true; } catch { return false; }
@@ -3698,6 +4033,36 @@ const profile = loadProfile();
 
 function saveProfile() {
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); return true; } catch { return false; }
+}
+
+// --- Milestone skins: a free, unbuyable skin for every 50 levels finished ---
+// "Finished" means the level has a best time saved. Replaying a level you
+// already beat does not count twice, so 50 finished levels = 50 different levels.
+function completedLevelCount() {
+  return LEVELS.filter((lv) => !lv.custom && bestTime(lv)).length;   // maker levels don't count toward milestone skins
+}
+
+// Give the player every milestone skin they have earned but do not own yet.
+// Returns the skins that were JUST earned, so callers can celebrate them.
+// This runs when a level is won, when the shop opens, and once at startup —
+// so players who finished levels before milestone skins existed get theirs too.
+function grantMilestoneSkins() {
+  const finished = completedLevelCount();
+  const newlyEarned = [];
+  for (const skin of SKINS) {
+    if (skin.requiredLevels && finished >= skin.requiredLevels && !profile.ownedSkins.includes(skin.id)) {
+      profile.ownedSkins.push(skin.id);
+      newlyEarned.push(skin);
+    }
+  }
+  if (newlyEarned.length) saveProfile();
+  return newlyEarned;
+}
+
+// The next milestone skin still to earn (for progress hints), or null when all are earned.
+function nextMilestoneSkin() {
+  const finished = completedLevelCount();
+  return SKINS.find((skin) => skin.requiredLevels && finished < skin.requiredLevels) || null;
 }
 
 // The Save button writes every kind of progress. Wins and purchases also save automatically.
@@ -3777,7 +4142,10 @@ function applySkin() {
   for (const part of stickman.scarfMeshes) part.material = scarfMaterial;
   for (const [name, group] of Object.entries(stickman.accessories)) {
     // A shop hat replaces bulky skin headgear; a visor can still be worn with it.
-    group.visible = skin.accessory === name && (profile.selectedHat === 'none' || name === 'visor');
+    // A shop hat replaces bulky skin HEADGEAR (crown, halo, horns...), but a
+    // visor sits on the face and Legend wings sit on the BACK — so those two
+    // stay on with any hat or helmet, including the Space Helmet.
+    group.visible = skin.accessory === name && (profile.selectedHat === 'none' || name === 'visor' || name === 'wings');
   }
   for (const [id, group] of Object.entries(stickman.hatGroups)) group.visible = profile.selectedHat === id;
   for (const [id, group] of Object.entries(stickman.shirtGroups)) group.visible = profile.selectedShirt === id;
@@ -3785,6 +4153,12 @@ function applySkin() {
     for (const sleeve of sleeves) sleeve.visible = profile.selectedShirt === id;
   }
   stickman.visorMesh.material = mat(skin.scarf);
+  // Milestone wings have their own colour (gold, fiery orange, cyan...) and
+  // glow softly, so each milestone skin has its own wing colour.
+  const wingMaterial = skin.glow
+    ? new THREE.MeshLambertMaterial({ color: skin.wingColor || skin.scarf, emissive: skin.glow, emissiveIntensity: 0.7, flatShading: true })
+    : mat(skin.wingColor || skin.scarf);
+  for (const mesh of stickman.wingMeshes) mesh.material = wingMaterial;
 }
 
 function hardcoreCoins(baseAmount) {
@@ -3859,7 +4233,7 @@ function renderLevelCards() {
   const unlocked = unlockedCount();
   hud.levelList.innerHTML = '';
   LEVELS.forEach((lv, i) => {
-    const open = i < unlocked;
+    const open = lv.custom || i < unlocked;            // your own levels are always open
     const best = bestTime(lv);
     const beatenHardcore = hasBeatenHardcore(lv);
     const card = document.createElement('button');
@@ -3867,28 +4241,43 @@ function renderLevelCards() {
     card.innerHTML = `<span class="num">${i + 1}</span><span class="name">${lv.name}</span>`
       + `<span class="best">${open ? (best ? 'Best ' + best.toFixed(2) + ' s' : 'Not finished yet') : LOCK_ICON + 'Finish level ' + i + ' to unlock'}</span>`
       + (beatenHardcore ? '<span class="hardcore-complete">★ HARDCORE BEATEN</span>' : '')
+      + (lv.custom ? '<span class="mechanic">★ MY LEVEL</span>' : '')
+      + (lv.snowy ? '<span class="mechanic">SNOWY</span>' : '')
       + (lv.boosts?.length ? '<span class="mechanic">BOOST RINGS</span>' : '')
       + (lv.ziplines?.length ? '<span class="mechanic">MASSIVE ZIPLINE</span>' : '')
       + (lv.archers?.length ? `<span class="mechanic">${lv.archers.length} ARCHER${lv.archers.length === 1 ? '' : 'S'}</span>` : '')
       + (lv.slowZones?.length ? `<span class="mechanic">${lv.slowZones.length} SLOW ZONE${lv.slowZones.length === 1 ? '' : 'S'}</span>` : '')
+      + (lv.windZones?.length ? `<span class="mechanic">WIND CURRENTS</span>` : '')
       + (lv.coinCaches?.length ? `<span class="mechanic">${lv.coinCaches.length} COIN CACHE${lv.coinCaches.length === 1 ? '' : 'S'}</span>` : '')
-      + `<span class="best">≤${lv.coinTimes.gold}s: ${hardcoreCoins(COIN_REWARDS.gold)} coins · ≤${lv.coinTimes.silver}s: ${hardcoreCoins(COIN_REWARDS.silver)}</span>`;
+      + (lv.custom
+        ? '<span class="best">Maker level · no shop coins</span>'
+        : `<span class="best">≤${lv.coinTimes.gold}s: ${hardcoreCoins(COIN_REWARDS.gold)} coins · ≤${lv.coinTimes.silver}s: ${hardcoreCoins(COIN_REWARDS.silver)}</span>`);
     card.addEventListener('click', () => chooseLevel(i));
     hud.levelList.appendChild(card);
   });
   hud.levelSelectMessage.textContent = '';
+  // Show how close the player is to their next milestone skin.
+  if (hud.milestoneHelp) {
+    const finished = completedLevelCount();
+    const next = nextMilestoneSkin();
+    hud.milestoneHelp.textContent = next
+      ? `★ Milestone skin: finish ${next.requiredLevels} levels to earn the ${next.name}! You have finished ${finished}/${next.requiredLevels}.`
+      : `★ You finished ${finished} levels — every milestone skin is yours. Legendary swinging!`;
+  }
 }
 
 function showLevelSelect() {
   state = 'menu';                                               // the game waits here until a level is picked
   hideOverlay();
   hideShop();
+  hideMakerOverlay();
   updateCoinLabels();
   updateHardcoreUI();
   renderLevelCards();
   lavaView.group.visible = false;
   hud.hardcoreStatus.classList.add('hidden');
   hud.slowmoStatus.classList.add('hidden');
+  hud.windStatus.classList.add('hidden');
   hud.levelProgress.classList.add('hidden');
   hud.levelSelect.classList.remove('hidden');
 }
@@ -3896,7 +4285,7 @@ function showLevelSelect() {
 function hideLevelSelect() { hud.levelSelect.classList.add('hidden'); }
 
 function chooseLevel(i) {
-  if (i >= unlockedCount()) {                                   // still locked: wiggle the card and say why
+  if (!LEVELS[i]?.custom && i >= unlockedCount()) {     // still locked: wiggle the card and say why (maker levels skip the lock)
     const card = hud.levelList.children[i];
     card.classList.remove('shake');
     void card.offsetWidth;                                      // makes the animation restart
@@ -3944,6 +4333,7 @@ function restart() {
   hud.hardcoreStatus.classList.toggle('hidden', !hardcoreMode);
   hud.hardcoreStatus.classList.remove('danger');
   hud.slowmoStatus.classList.add('hidden');
+  hud.windStatus.classList.add('hidden');
   hud.levelProgress.classList.remove('hidden');
   progressPercent = -1;
   pose.angle = 0; pose.spin = 0; pose.spinAngle = 0; pose.lift = FEET_DROP;
@@ -3965,35 +4355,46 @@ function win() {
   const previous = bestTime();
   const isBest = !previous || runTime < previous;
   if (isBest) saveBestTime(runTime);
+  // Crossing a 50-level milestone with this finish unlocks a brand-new skin.
+  const newlyEarnedSkins = grantMilestoneSkins();
   if (hardcoreMode) {
-    hardcoreBeaten.add(level.name);
+    hardcoreBeaten.add(levelSaveKey());
     saveHardcoreBeaten();
   }
   updateBestLabel();
   const reward = rewardForTime(runTime);
-  profile.coins = clamp(profile.coins + reward.coins, 0, 999999);
+  const earnedCoins = level.custom ? 0 : reward.coins;   // maker levels are just for fun: finishing one pays no shop coins
+  profile.coins = clamp(profile.coins + earnedCoins, 0, 999999);
   saveProfile();
   updateCoinLabels();
   sounds.win();
   const colors = [0xff5a5a, 0xffe14d, 0x63ff8f, 0x5ab8ff, 0xff8ad8];
   for (const c of colors) burst(sim.x, sim.y + 1, c, 14, 13, 1.3);
+  if (newlyEarnedSkins.length) {                        // extra fireworks for a new milestone skin
+    for (const skin of newlyEarnedSkins) {
+      for (const c of (skin.trail || colors)) burst(sim.x, sim.y + 1.5, c, 18, 16, 1.6);
+    }
+  }
   const next = (levelIndex + 1) % LEVELS.length;
   const hasNext = levelIndex + 1 < LEVELS.length;
-  const openedNew = hasNext && unlockedCount() <= levelIndex + 1;   // finishing this level opens the next one
+  const openedNew = !level.custom && hasNext && unlockedCount() <= levelIndex + 1;   // finishing this level opens the next one
   if (openedNew) saveUnlockedCount(levelIndex + 2);
   const finalLevel = levelIndex === LEVELS.length - 1;
   const timeText = `Time: ${runTime.toFixed(2)} s` + (isBest ? ' &nbsp;—&nbsp; new best!' : ` &nbsp;(best ${previous.toFixed(2)})`);
+  const skinText = newlyEarnedSkins.length
+    ? `<br><span class="skin-unlock">★ NEW SKIN UNLOCKED: ${newlyEarnedSkins.map((skin) => skin.name).join(', ')}! Press ${KEY('S')} to open the shop and equip it!</span>`
+    : '';
   const normalSub = (openedNew ? `Level ${levelIndex + 2} unlocked! &nbsp;·&nbsp; ` : '')
     + `Press ${KEY('SPACE')} or click to play again`
     + (LEVELS.length > 1 ? ` &nbsp;·&nbsp; ${KEY('ENTER')} for level ${next + 1}` : '')
-    + ` &nbsp;·&nbsp; ${KEY('L')} levels &nbsp;·&nbsp; ${KEY('S')} shop`;
+    + ` &nbsp;·&nbsp; ${KEY('L')} levels &nbsp;·&nbsp; ${KEY('S')} shop` + skinText;
   const credits = `${CREDITS_HTML}<br>`
-    + `Press ${KEY('SPACE')} or click to replay the finale &nbsp;·&nbsp; ${KEY('L')} levels &nbsp;·&nbsp; ${KEY('S')} shop`;
+    + `Press ${KEY('SPACE')} or click to replay the finale &nbsp;·&nbsp; ${KEY('L')} levels &nbsp;·&nbsp; ${KEY('S')} shop` + skinText;
   showOverlay(
     finalLevel ? 'GAME COMPLETE!' : 'FINISH!',
     finalLevel ? `All ${LEVELS.length} levels complete!<br>${timeText}` : timeText,
     finalLevel ? credits : normalSub,
-    `<span class="coin"></span> +${reward.coins} coins &nbsp;·&nbsp; ${reward.label}`,
+    level.custom ? 'Maker level · no shop coins' : `<span class="coin"></span> +${reward.coins} coins &nbsp;·&nbsp; ${reward.label}`,
   );
 }
 
@@ -4054,14 +4455,17 @@ function handleEvents() {
       const i = Number(e.slice(6));
       const cache = level.coinCaches[i];
       const value = cache.value || COIN_CACHE_RULES.value;
-      profile.coins = clamp(profile.coins + value, 0, 999999);
-      const foundPotion = profile.flightPotion === 0 && Math.random() < FLIGHT_POTION.cacheChance;
+      // Maker levels pay out nothing: no shop coins and no lucky potion from their caches.
+      const foundPotion = !level.custom && profile.flightPotion === 0 && Math.random() < FLIGHT_POTION.cacheChance;
+      if (!level.custom) profile.coins = clamp(profile.coins + value, 0, 999999);
       if (foundPotion) profile.flightPotion = 1;
       saveProfile();
       updateCoinLabels();
       burst(cache.x, cache.y + 1, 0xffd21f, 18, 11, 0.8);
       burst(cache.x, cache.y + 1, foundPotion ? 0x36ffe1 : 0xffffff, 8, 8, 0.55);
-      showNotice(`COIN CACHE! +${value} coins${foundPotion ? ' · RARE FLIGHT POTION!' : ' for the shop!'}`, 2.5);
+      showNotice(level.custom
+        ? 'COIN CACHE! (Maker levels give no shop coins)'
+        : `COIN CACHE! +${value} coins${foundPotion ? ' · RARE FLIGHT POTION!' : ' for the shop!'}`, 2.5);
       sounds.cache();
       if (foundPotion) sounds.potion();
     } else if (e === 'flight-start') {
@@ -4074,6 +4478,11 @@ function handleEvents() {
     } else if (e === 'slow-enter') {
       showNotice('SLOW MOTION! Exit the glowing zone to return to normal speed.', 1.8);
       sounds.slow();
+    } else if (e === 'wind-enter') {
+      burst(sim.x, sim.y + 0.8, 0xffffff, 14, 9, 0.7);
+      burst(sim.x, sim.y + 0.8, 0xa8f4ff, 10, 8, 0.6);
+      showNotice('WIND CURRENT! Ride the gust up and forwards — let go at the top!', 1.8);
+      sounds.wind();
     } else if (e === 'slow-exit') {
       showNotice('NORMAL SPEED', 0.8);
       sounds.normal();
@@ -4132,7 +4541,7 @@ function stepGame(dt) {
 function updateStickman(dt) {
   const speed = Math.hypot(sim.vx, sim.vy);
   const skin = SKINS.find((item) => item.id === profile.selectedSkin) || SKINS[0];
-  if (skin.id === 'prism') {
+  if (skin.id === 'prism' || skin.animated) {     // rainbow-shifting skins (Prism + animated milestone skins)
     const hue = (clock * 0.12) % 1;
     const bodyMaterial = stickman.skinParts[0].material;
     bodyMaterial.color.setHSL(hue, 0.85, 0.58);
@@ -4280,6 +4689,10 @@ function updateStickman(dt) {
   stickman.haloMesh.rotation.z += dt * 1.8;
   stickman.gemMesh.rotation.y += dt * 3;
   stickman.propellerBlades.rotation.y += dt * 10;
+  // Milestone wings flap gently all the time (they are hidden unless worn).
+  const flap = Math.sin(clock * 7) * 0.25;
+  if (stickman.wingR) stickman.wingR.rotation.z = flap;
+  if (stickman.wingL) stickman.wingL.rotation.z = -flap;
   stickman.armL.rotation.z = pose.armL;
   stickman.armR.rotation.z = pose.armR;
   stickman.legL.rotation.z = pose.legL;
@@ -4383,6 +4796,38 @@ function updateWorld(dt) {
       clockView.scale.setScalar(1 + Math.sin(clock * 3 + j) * 0.06);
     }
   }
+  for (let i = 0; i < windZoneViews.length; i++) {
+    const v = windZoneViews[i], zone = level.windZones[i];
+    const active = sim.windZone === i;
+    const targetOpacity = active ? 0.22 : 0.09;
+    v.panel.material.opacity += (targetOpacity - v.panel.material.opacity) * (1 - Math.exp(-8 * dt));
+    v.edges.material.opacity = active ? 1 : 0.55;
+    for (const streak of v.streaks) {                  // air rushing along the push direction
+      const step = streak.speed * dt * (active ? 1.7 : 1);
+      streak.mesh.position.x += v.ux * step;
+      streak.mesh.position.y += v.uy * step;
+      const m = streak.mesh.position;
+      if (Math.abs(m.x) > zone.w / 2 || Math.abs(m.y) > zone.h / 2) {
+        const along = -Math.max(zone.w, zone.h) / 2;   // restart at the back of the current
+        const side = (Math.random() - 0.5) * Math.min(zone.w, zone.h);
+        m.x = v.ux * along - v.uy * side;
+        m.y = v.uy * along + v.ux * side;
+      }
+    }
+    for (const arrow of v.arrows) {                    // arrowheads bob along the push
+      const bob = Math.sin(clock * 4 + i * 1.7 + arrow.offset) * 0.7;
+      arrow.mesh.position.set(v.ux * (arrow.offset + bob), v.uy * (arrow.offset + bob), 1.05);
+    }
+  }
+  if (sim.windZone >= 0 && level.windZones) {          // kicked-up snow while riding a current
+    windParticleTimer -= dt;
+    if (windParticleTimer <= 0) {
+      windParticleTimer = 0.1;
+      const z = level.windZones[sim.windZone];
+      burst(sim.x + (Math.random() - 0.5) * z.w * 0.6, sim.y + (Math.random() - 0.5) * z.h * 0.6,
+        Math.random() < 0.5 ? 0xffffff : 0xa8f4ff, 1, 2, 0.5);
+    }
+  }
   for (let i = 0; i < cacheViews.length; i++) {
     const v = cacheViews[i], cache = level.coinCaches[i];
     const collected = sim.cacheCollected[i];
@@ -4432,6 +4877,7 @@ function updateWorld(dt) {
     c.cloud.position.x += c.speed * dt;
     if (c.cloud.position.x > c.xTo) c.cloud.position.x = c.xFrom;
   }
+  updateSnowfall(dt);
 }
 
 function updateLava(dt) {
@@ -4509,6 +4955,9 @@ function frame(now) {
   const slowActive = state === 'playing' && sim.slowZone >= 0;
   hud.slowmoStatus.classList.toggle('hidden', !slowActive);
   if (slowActive) hud.slowmoStatus.textContent = `SLOW MOTION · ${Math.round(sim.timeScale * 100)}% SPEED`;
+  const windActive = state === 'playing' && sim.windZone >= 0;
+  hud.windStatus.classList.toggle('hidden', !windActive);
+  if (windActive) hud.windStatus.textContent = `WIND CURRENT · LIFT ${Math.round(sim.windGust * 100)}%`;
   const showPotion = state === 'playing' && (profile.flightPotion > 0 || sim.flightTime > 0);
   hud.potionStatus.classList.toggle('hidden', !showPotion);
   hud.potionStatus.classList.toggle('active', sim.flightTime > 0);
@@ -4545,7 +4994,7 @@ function colorCss(color) { return '#' + color.toString(16).padStart(6, '0'); }
 
 function miniStick(skin, danceId = '', hatId = 'none', shirtId = 'none') {
   const style = `--skin:${colorCss(skin.color)};--scarf:${colorCss(skin.scarf)}`;
-  const showAccessory = skin.accessory && (hatId === 'none' || skin.accessory === 'visor');
+  const showAccessory = skin.accessory && (hatId === 'none' || skin.accessory === 'visor' || skin.accessory === 'wings');   // wings + visors work with hats
   const accessory = showAccessory ? `<i class="accessory accessory-${skin.accessory}"></i>` : '';
   return `<span class="mini-stick skin-${skin.id} ${danceId ? 'dance-' + danceId : ''}" style="${style}" aria-hidden="true">`
     + '<i class="head"></i><i class="body"></i>'
@@ -4556,7 +5005,9 @@ function miniStick(skin, danceId = '', hatId = 'none', shirtId = 'none') {
 }
 
 function renderShop() {
+  grantMilestoneSkins();      // sync earned milestone skins before showing who owns what
   updateCoinLabels();
+  const finishedLevels = completedLevelCount();
   const selectedSkin = SKINS.find((item) => item.id === profile.selectedSkin) || SKINS[0];
   const groups = [
     { ...SHOP_TYPES.Skins, kind: 'Skins', parent: hud.shopSkins },
@@ -4569,23 +5020,27 @@ function renderShop() {
     for (const item of group.items) {
       const owned = profile[group.owned].includes(item.id);
       const equipped = profile[group.selected] === item.id;
+      // Milestone skins are locked until enough different levels are finished.
+      const locked = Boolean(item.requiredLevels) && finishedLevels < item.requiredLevels;
       const card = document.createElement('div');
       const rarity = item.rarity || 'common';
-      card.className = `shop-item rarity-${rarity}` + (equipped ? ' equipped' : '');
+      card.className = `shop-item rarity-${rarity}` + (equipped ? ' equipped' : '') + (locked ? ' locked' : '');
       let preview;
       if (group.kind === 'Skins') preview = miniStick(item, '', profile.selectedHat, profile.selectedShirt);
       else if (group.kind === 'Hats') preview = miniStick(selectedSkin, '', item.id, profile.selectedShirt);
       else if (group.kind === 'Shirts') preview = miniStick(selectedSkin, '', profile.selectedHat, item.id);
       else preview = miniStick(selectedSkin, item.id, profile.selectedHat, profile.selectedShirt);
       card.innerHTML = preview + (item.isNew ? '<span class="new">NEW</span>' : '')
-        + `<span class="rarity">${rarity}</span>`
+        + `<span class="rarity">${item.requiredLevels ? `${item.requiredLevels}-LEVEL MILESTONE` : rarity}</span>`
         + `<span class="name">${item.name}</span>`
         + `<span class="desc">${item.desc}</span>`
-        + `<span class="price">${item.price ? `<span class="coin"></span>${item.price}` : 'Free'}</span>`;
+        + `<span class="price">${item.requiredLevels
+          ? (locked ? `Locked · ${finishedLevels}/${item.requiredLevels} levels finished` : `★ Earned at ${item.requiredLevels} levels`)
+          : (item.price ? `<span class="coin"></span>${item.price}` : 'Free')}</span>`;
       const button = document.createElement('button');
-      button.textContent = equipped ? 'Equipped' : owned ? 'Equip' : 'Buy';
-      button.disabled = equipped;
-      button.className = owned ? '' : 'buy';
+      button.textContent = equipped ? 'Equipped' : locked ? `Locked · ${finishedLevels}/${item.requiredLevels}` : owned ? 'Equip' : 'Buy';
+      button.disabled = equipped || locked;
+      button.className = owned || locked ? '' : 'buy';
       button.setAttribute('aria-pressed', String(equipped));
       button.addEventListener('click', () => buyOrEquip(group.kind, item.id));
       card.appendChild(button);
@@ -4596,11 +5051,19 @@ function renderShop() {
 }
 
 function buyOrEquip(kind, id) {
+  grantMilestoneSkins();      // milestone skins are earned, never bought
   const type = SHOP_TYPES[kind];
   if (!type) return;
   const item = type.items.find((entry) => entry.id === id);
   if (!item) return;
   const owned = profile[type.owned].includes(id);
+  if (!owned && item.requiredLevels) {                 // safety net: the button is disabled too
+    const finished = completedLevelCount();
+    hud.shopMessage.textContent = finished < item.requiredLevels
+      ? `Locked! Finish ${item.requiredLevels - finished} more level${item.requiredLevels - finished === 1 ? '' : 's'} to earn ${item.name}. You have finished ${finished}/${item.requiredLevels}.`
+      : `${item.name} earned!`;
+    if (finished < item.requiredLevels) { sounds.no(); return; }
+  }
   if (!owned) {
     if (profile.coins < item.price) {
       const needed = item.price - profile.coins;
@@ -4648,7 +5111,770 @@ document.getElementById('shop-back').addEventListener('click', closeShop);
 document.getElementById('buy-flight-potion').addEventListener('click', () => { wakeAudio(); buyFlightPotion(); });
 document.getElementById('potion-status').addEventListener('click', activateFlightPotion);
 
+// ============================================================
+// 8b. LEVEL MAKER — draw your own courses, playtest and save them
+// ============================================================
+// A maker draft is a plain list of things (anchors, platforms, boosts...).
+// Saving turns a draft into a real level (see draftToLevel) and adds it to
+// the end of LEVELS, so your levels play with all the usual game rules:
+// wind currents, archers, slow-mo zones, ziplines, snow and all.
+const CUSTOM_LEVELS_KEY = 'stickman-swing-custom-levels-v1';
+const MAKER_DRAFT_KEY = 'stickman-swing-maker-draft-v1';
+const MAKER_MAX_LEVELS = 10;
+const makerEl = document.getElementById('level-maker');
+const makerCanvas = document.getElementById('maker-canvas');
+const makerCtx = makerCanvas.getContext('2d');
+const makerNameInput = document.getElementById('maker-name');
+const makerSnowyInput = document.getElementById('maker-snowy');
+const makerPropsEl = document.getElementById('maker-props');
+const makerSavedListEl = document.getElementById('maker-saved-list');
+const makerMessageEl = document.getElementById('maker-message');
+
+function makerNewId() { return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function makerNum(value, fallback) { const n = Number(value); return Number.isFinite(n) ? n : fallback; }
+function makerPoint(p, fallback) { return { x: makerNum(p && p.x, fallback.x), y: makerNum(p && p.y, fallback.y) }; }
+const MAKER_LISTS = {
+  anchor: 'anchors', platform: 'platforms', pad: 'pads', boost: 'boosts',
+  wind: 'windZones', slow: 'slowZones', cache: 'coinCaches', archer: 'archers', zipline: 'ziplines',
+};
+
+// Clean up any draft (from a save file or a template) so every field exists
+// and every number is a real number. Bad entries are dropped, never crash.
+function normalizeDraft(input) {
+  const d = input && typeof input === 'object' ? input : {};
+  const list = (key, make) => (Array.isArray(d[key]) ? d[key] : []).map(make).filter(Boolean);
+  return {
+    id: typeof d.id === 'string' && d.id ? d.id : makerNewId(),
+    name: (typeof d.name === 'string' && d.name.trim() ? d.name.trim() : 'My Level').slice(0, 40),
+    snowy: Boolean(d.snowy),
+    start: makerPoint(d.start, { x: 0, y: 0 }),
+    finish: makerPoint(d.finish, { x: 80, y: 6 }),
+    platforms: list('platforms', (p) => ({ x: makerNum(p.x, 0), y: makerNum(p.y, 0), w: clamp(makerNum(p.w, 12), 2, 60) })),
+    anchors: list('anchors', (a) => {
+      const anchor = { x: makerNum(a.x, 0), y: makerNum(a.y, 10) };
+      if (a.move) anchor.move = { dx: makerNum(a.move.dx, 2), dy: makerNum(a.move.dy, 0), seconds: clamp(makerNum(a.move.seconds, 3), 0.8, 10), start: makerNum(a.move.start, 0) };
+      return anchor;
+    }),
+    pads: list('pads', (p) => ({ x: makerNum(p.x, 0), y: makerNum(p.y, 0), w: clamp(makerNum(p.w, 9), 3, 30) })),
+    boosts: list('boosts', (b) => ({ x: makerNum(b.x, 0), y: makerNum(b.y, 10), vx: makerNum(b.vx, 30), vy: makerNum(b.vy, 12), radius: 2.4 })),
+    windZones: list('windZones', (z) => ({ x: makerNum(z.x, 0), y: makerNum(z.y, 12), w: clamp(makerNum(z.w, 20), 4, 60), h: clamp(makerNum(z.h, 30), 4, 60), forceX: makerNum(z.forceX, 8), forceY: makerNum(z.forceY, 52) })),
+    slowZones: list('slowZones', (z) => ({ x: makerNum(z.x, 0), y: makerNum(z.y, 12), w: clamp(makerNum(z.w, 26), 4, 60), h: clamp(makerNum(z.h, 32), 4, 60), scale: clamp(makerNum(z.scale, 0.45), 0.1, 1) })),
+    coinCaches: list('coinCaches', (c) => ({ x: makerNum(c.x, 0), y: makerNum(c.y, 0), value: clamp(Math.round(makerNum(c.value, 25)), 0, 999) })),
+    archers: list('archers', (a) => ({
+      x: makerNum(a.x, 0), y: makerNum(a.y, 0), direction: a.direction === 1 ? 1 : -1,
+      range: clamp(makerNum(a.range, 29), 5, 60), delay: makerNum(a.delay, 1.5),
+      interval: clamp(makerNum(a.interval, 3.4), 0.8, 10), speed: makerNum(a.speed, 22), aimLead: makerNum(a.aimLead, 0.85),
+    })),
+    ziplines: list('ziplines', (z) => {
+      const start = makerPoint(z.start, { x: 0, y: 20 }), end = makerPoint(z.end, { x: 40, y: 12 });
+      return Math.hypot(end.x - start.x, end.y - start.y) > 4 ? { start, end } : null;
+    }),
+  };
+}
+
+function starterDraft(kind = 'starter') {
+  const base = { id: makerNewId(), start: { x: 0, y: 0 }, finish: { x: 84, y: 6 } };
+  if (kind === 'blank') {
+    return normalizeDraft({ ...base, name: 'My Blank Level', platforms: [{ x: 42, y: -4, w: 14 }], anchors: [{ x: 14, y: 13 }, { x: 30, y: 16 }, { x: 46, y: 14 }, { x: 62, y: 15 }] });
+  }
+  if (kind === 'snow') {
+    return normalizeDraft({
+      ...base, name: 'Snowy Wind Ride', snowy: true, finish: { x: 98, y: 10 },
+      platforms: [{ x: 50, y: -4, w: 16 }],
+      anchors: [{ x: 14, y: 13 }, { x: 28, y: 17 }, { x: 52, y: 18 }, { x: 68, y: 15 }, { x: 84, y: 17 }],
+      pads: [{ x: 38, y: -2, w: 10 }],
+      windZones: [{ x: 36, y: 12, w: 20, h: 30, forceX: 8, forceY: 52 }, { x: 74, y: 14, w: 20, h: 30, forceX: 9, forceY: 54 }],
+    });
+  }
+  return normalizeDraft({
+    ...base, name: 'My First Level',
+    platforms: [{ x: 38, y: -4, w: 14 }, { x: 66, y: 0, w: 12 }],
+    anchors: [{ x: 10, y: 12 }, { x: 22, y: 16 }, { x: 34, y: 13 }, { x: 47, y: 16 }, { x: 59, y: 13 }, { x: 71, y: 14 }],
+    pads: [{ x: 28, y: -2, w: 9 }, { x: 53, y: -3, w: 9 }],
+  });
+}
+
+function loadMakerJson(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+}
+let customDrafts = [];
+{
+  const saved = loadMakerJson(CUSTOM_LEVELS_KEY);
+  if (Array.isArray(saved)) customDrafts = saved.map((d) => normalizeDraft(d));
+}
+let makerDraft = normalizeDraft(loadMakerJson(MAKER_DRAFT_KEY) || starterDraft());
+
+function persistCustomDrafts() { try { localStorage.setItem(CUSTOM_LEVELS_KEY, JSON.stringify(customDrafts)); return true; } catch { return false; } }
+function persistMakerWork() { try { localStorage.setItem(MAKER_DRAFT_KEY, JSON.stringify(makerDraft)); } catch { /* keeping it just for this visit is fine */ } }
+
+// Turn a maker draft into a playable level. The START and FINISH markers grow
+// their own islands (the finish island goes last, where the finish gate is drawn).
+function draftToLevel(draftRaw) {
+  const d = normalizeDraft(draftRaw);
+  const length = Math.max(10, d.finish.x - d.start.x);
+  const gold = Math.max(10, Math.round(15 + length / 5));
+  let theme = {};
+  if (d.snowy) {
+    let hash = 0;
+    for (const ch of d.id) hash += ch.charCodeAt(0);
+    theme = { ...SNOW_THEMES[hash % SNOW_THEMES.length] };
+  }
+  return {
+    name: d.name, custom: true, customId: d.id, bestKey: 'custom:' + d.id,
+    tip: d.snowy ? 'My snowy level! Ride the WIND CURRENTS up and forwards!' : 'My own level! Swing from the gold anchors to FINISH!',
+    snowy: d.snowy, snowDensity: d.snowy ? 0.75 : 0, theme,
+    camMinY: Math.min(8, Math.floor(d.start.y)),
+    start: { ...d.start },
+    platforms: [
+      { x: d.start.x, y: d.start.y, w: 12 },
+      ...d.platforms,
+      { x: d.finish.x, y: d.finish.y, w: 36 },
+    ],
+    anchors: d.anchors, pads: d.pads, boosts: d.boosts,
+    windZones: d.windZones, slowZones: d.slowZones, coinCaches: d.coinCaches, archers: d.archers,
+    ziplines: d.ziplines.map((z) => ({ start: { ...z.start }, end: { ...z.end }, startBaseY: z.start.y - 10, endBaseY: z.end.y - 10, radius: 5 })),
+    finishX: d.finish.x, finishY: d.finish.y,
+    coinTimes: { gold, silver: Math.round(gold * 1.35) },
+  };
+}
+
+function syncCustomLevels() {
+  for (let i = LEVELS.length - 1; i >= 0; i--) if (LEVELS[i].custom) LEVELS.splice(i, 1);
+  for (const d of customDrafts) LEVELS.push(draftToLevel(d));
+}
+syncCustomLevels();
+
+function syncPlaytestLevel() {
+  // Replace a saved level in place (keeps its number); append a brand-new draft at the end.
+  const at = LEVELS.findIndex((lv) => lv.custom && lv.customId === makerDraft.id);
+  const lv = draftToLevel(makerDraft);
+  if (at >= 0) LEVELS[at] = lv; else LEVELS.push(lv);
+}
+
+// --- Maker view (camera) and coordinates ---
+const makerView = { x: 42, y: 8, scale: 8 };
+let makerCssW = 800, makerCssH = 400;
+let makerTool = 'select';
+let makerSel = { type: null, index: -1 };
+let makerDrag = null;
+let makerPendingZip = null;
+let makerMouseWorld = { x: 0, y: 0 };
+const makerHistory = [];
+
+function makerResize() {
+  const rect = makerCanvas.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) { makerCssW = rect.width; makerCssH = rect.height; }
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  makerCanvas.width = Math.max(1, Math.round(makerCssW * dpr));
+  makerCanvas.height = Math.max(1, Math.round(makerCssH * dpr));
+  drawMaker();
+}
+function makerWorldToScreen(x, y) {
+  return { x: makerCssW / 2 + (x - makerView.x) * makerView.scale, y: makerCssH / 2 - (y - makerView.y) * makerView.scale };
+}
+function makerScreenToWorld(e) {
+  const rect = makerCanvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  return { x: makerView.x + (sx - makerCssW / 2) / makerView.scale, y: makerView.y - (sy - makerCssH / 2) / makerView.scale };
+}
+function makerSnap(v) { return Math.round(v * 2) / 2; }
+function makerFitView() {
+  const pts = [makerDraft.start, makerDraft.finish];
+  const add = (x, y) => { if (Number.isFinite(x) && Number.isFinite(y)) pts.push({ x, y }); };
+  for (const p of makerDraft.platforms) { add(p.x - p.w / 2, p.y); add(p.x + p.w / 2, p.y); }
+  for (const a of makerDraft.anchors) add(a.x, a.y);
+  for (const z of makerDraft.ziplines) { add(z.start.x, z.start.y); add(z.end.x, z.end.y); }
+  for (const key of ['windZones', 'slowZones']) for (const z of makerDraft[key]) { add(z.x - z.w / 2, z.y - z.h / 2); add(z.x + z.w / 2, z.y + z.h / 2); }
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+  minX -= 14; maxX += 14; minY -= 10; maxY += 12;
+  makerView.scale = clamp(Math.min(makerCssW / (maxX - minX), makerCssH / (maxY - minY)), 1.5, 32);
+  makerView.x = (minX + maxX) / 2;
+  makerView.y = (minY + maxY) / 2;
+  drawMaker();
+}
+
+function makerSelectedObject() {
+  if (makerSel.type === 'start') return makerDraft.start;
+  if (makerSel.type === 'finish') return makerDraft.finish;
+  const arr = makerDraft[MAKER_LISTS[makerSel.type]];
+  return arr && makerSel.index >= 0 ? arr[makerSel.index] : null;
+}
+function makerPushHistory() {
+  makerHistory.push(JSON.stringify(makerDraft));
+  if (makerHistory.length > 40) makerHistory.shift();
+}
+function makerAfterChange() { persistMakerWork(); drawMaker(); refreshMakerProps(); }
+function makerMessage(text, kind = '') {
+  makerMessageEl.textContent = text;
+  makerMessageEl.className = kind;
+}
+
+// --- Drawing the editor canvas ---
+function makerRect(cx, cy, w, h) {
+  const p = makerWorldToScreen(cx - w / 2, cy + h / 2);
+  return { x: p.x, y: p.y, w: w * makerView.scale, h: h * makerView.scale };
+}
+function makerBBox(type, obj) {
+  switch (type) {
+    case 'start': return { cx: obj.x, cy: obj.y - 0.85, w: 12.6, h: 1.9 };
+    case 'finish': return { cx: obj.x, cy: obj.y + 3.5, w: 36.6, h: 10.2 };
+    case 'platform': return { cx: obj.x, cy: obj.y - 0.85, w: Math.max(obj.w, 2), h: 1.9 };
+    case 'pad': return { cx: obj.x, cy: obj.y - 0.4, w: obj.w, h: 1.4 };
+    case 'boost': return { cx: obj.x, cy: obj.y, w: 4.6, h: 4.6 };
+    case 'wind': case 'slow': return { cx: obj.x, cy: obj.y, w: obj.w, h: obj.h };
+    case 'cache': return { cx: obj.x, cy: obj.y + 0.5, w: 3.2, h: 2.8 };
+    case 'archer': return { cx: obj.x, cy: obj.y + 1.1, w: 3.6, h: 4.6 };
+    case 'zipline': return { cx: (obj.start.x + obj.end.x) / 2, cy: (obj.start.y + obj.end.y) / 2, w: Math.abs(obj.end.x - obj.start.x) + 2, h: Math.abs(obj.end.y - obj.start.y) + 2 };
+    case 'anchor': return { cx: obj.x, cy: obj.y, w: 2.8 + (obj.move ? Math.abs(obj.move.dx) * 2 : 0), h: 2.8 + (obj.move ? Math.abs(obj.move.dy) * 2 : 0) };
+    default: return { cx: obj.x || 0, cy: obj.y || 0, w: 2, h: 2 };
+  }
+}
+function drawMakerPlatform(x, y, w, snowy) {
+  const top = makerWorldToScreen(x - w / 2, y);
+  const bodyH = Math.max(6, 1.7 * makerView.scale);
+  const s = makerView.scale;
+  makerCtx.fillStyle = snowy ? '#a8dcf2' : '#c98b4a';
+  makerCtx.fillRect(top.x, top.y, w * s, bodyH);
+  makerCtx.beginPath();
+  makerCtx.moveTo(top.x, top.y + bodyH);
+  makerCtx.lineTo(top.x + w * s / 2, top.y + bodyH + Math.min(52, w * s * 0.3));
+  makerCtx.lineTo(top.x + w * s, top.y + bodyH);
+  makerCtx.closePath();
+  makerCtx.fillStyle = snowy ? '#8fa8bc' : '#9b5d34';
+  makerCtx.fill();
+  makerCtx.fillStyle = snowy ? '#ffffff' : '#58d13d';
+  makerCtx.fillRect(top.x, top.y, w * s, Math.max(3, 0.5 * s));
+}
+function drawMaker() {
+  if (state !== 'maker') return;
+  const ctx = makerCtx, W = makerCssW, H = makerCssH, s = makerView.scale;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  if (makerDraft.snowy) { sky.addColorStop(0, '#5b8fd6'); sky.addColorStop(0.6, '#bfe4f8'); sky.addColorStop(1, '#ffffff'); }
+  else { sky.addColorStop(0, '#3f9be0'); sky.addColorStop(0.6, '#8fd0ff'); sky.addColorStop(1, '#d8f4ff'); }
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+  // grid every 5 units
+  ctx.strokeStyle = 'rgba(27,42,107,0.16)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  const leftW = makerView.x - W / 2 / s, rightW = makerView.x + W / 2 / s;
+  const bottomW = makerView.y - H / 2 / s, topW = makerView.y + H / 2 / s;
+  for (let gx = Math.floor(leftW / 5) * 5; gx <= rightW; gx += 5) { const p = makerWorldToScreen(gx, 0); ctx.moveTo(p.x, 0); ctx.lineTo(p.x, H); }
+  for (let gy = Math.floor(bottomW / 5) * 5; gy <= topW; gy += 5) { const p = makerWorldToScreen(0, gy); ctx.moveTo(0, p.y); ctx.lineTo(W, p.y); }
+  ctx.stroke();
+  const snowy = makerDraft.snowy;
+  // slow-mo and wind zones first (translucent backgrounds)
+  for (const z of makerDraft.slowZones) {
+    const r = makerRect(z.x, z.y, z.w, z.h);
+    ctx.fillStyle = 'rgba(143,123,255,0.20)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = '#9ffff3'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x, r.y, r.w, r.h);
+    const c = makerWorldToScreen(z.x, z.y);
+    ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(5, 0.9 * s), 0, Math.PI * 2); ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  }
+  for (const z of makerDraft.windZones) {
+    const r = makerRect(z.x, z.y, z.w, z.h);
+    ctx.fillStyle = 'rgba(168,244,255,0.20)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x, r.y, r.w, r.h);
+    const len = Math.hypot(z.forceX, z.forceY) || 1, ux = z.forceX / len, uy = z.forceY / len;
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = Math.max(1.5, 0.12 * s);
+    for (let i = -1; i <= 1; i++) {
+      const c = makerWorldToScreen(z.x + ux * i * 6 - uy * i * 3, z.y + uy * i * 6 + ux * i * 3);
+      const a = Math.atan2(-uy, ux);
+      ctx.beginPath();
+      ctx.moveTo(c.x - Math.cos(a) * 0.8 * s, c.y + Math.sin(a) * 0.8 * s);
+      ctx.lineTo(c.x + Math.cos(a) * 0.8 * s, c.y - Math.sin(a) * 0.8 * s);
+      ctx.stroke();
+    }
+  }
+  // ziplines
+  for (const z of makerDraft.ziplines) {
+    const a = makerWorldToScreen(z.start.x, z.start.y), b = makerWorldToScreen(z.end.x, z.end.y);
+    ctx.strokeStyle = '#34425f'; ctx.lineWidth = Math.max(2, 0.14 * s);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.fillStyle = '#ffd21f';
+    ctx.beginPath(); ctx.arc(a.x, a.y, Math.max(4, 0.5 * s), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8590c';
+    ctx.fillRect(b.x - 3, b.y - 3, 6, 6);
+  }
+  if (makerPendingZip) {
+    const a = makerWorldToScreen(makerPendingZip.x, makerPendingZip.y);
+    const b = makerWorldToScreen(makerMouseWorld.x, makerMouseWorld.y);
+    ctx.setLineDash([6, 5]); ctx.strokeStyle = '#ffd21f'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // platforms, then the START and FINISH islands
+  for (const p of makerDraft.platforms) drawMakerPlatform(p.x, p.y, p.w, snowy);
+  drawMakerPlatform(makerDraft.start.x, makerDraft.start.y, 12, snowy);
+  drawMakerPlatform(makerDraft.finish.x, makerDraft.finish.y, 36, snowy);
+  ctx.font = '900 13px "Trebuchet MS", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  const sp = makerWorldToScreen(makerDraft.start.x, makerDraft.start.y);
+  ctx.fillStyle = '#1e9a52'; ctx.fillRect(sp.x - 2, sp.y - 2.2 * s, 4, 2.2 * s);
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#1b2a6b';
+  ctx.fillText('START', sp.x, sp.y - 2.7 * s);
+  const fp = makerWorldToScreen(makerDraft.finish.x, makerDraft.finish.y);
+  ctx.strokeStyle = '#e84353'; ctx.lineWidth = Math.max(2, 0.3 * s);
+  for (const dx of [-5.5, 5.5]) { const pp = makerWorldToScreen(makerDraft.finish.x + dx, makerDraft.finish.y); ctx.beginPath(); ctx.moveTo(pp.x, pp.y); ctx.lineTo(pp.x, pp.y - 9 * s); ctx.stroke(); }
+  if (s > 3) {
+    ctx.fillStyle = '#ffd21f';
+    ctx.fillRect(fp.x - 5.5 * s, fp.y - 9 * s, 11 * s, Math.max(14, 1.8 * s));
+    ctx.fillStyle = '#1b2a6b';
+    ctx.fillText('FINISH', fp.x, fp.y - 7.6 * s);
+  }
+  // trampolines
+  for (const pad of makerDraft.pads) {
+    const r = makerRect(pad.x, pad.y - 0.35, pad.w, 0.7);
+    ctx.fillStyle = snowy ? '#bffcff' : '#ff4b4b'; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = snowy ? '#6fb6d6' : '#ffe14d'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = r.x + r.w / 4; x < r.x + r.w; x += r.w / 4) { ctx.moveTo(x, r.y); ctx.lineTo(x, r.y + r.h); }
+    ctx.stroke();
+  }
+  // anchors (gold diamonds; moving ones show their sliding rail)
+  for (const a of makerDraft.anchors) {
+    if (a.move) {
+      const p1 = makerWorldToScreen(a.x - a.move.dx, a.y - a.move.dy);
+      const p2 = makerWorldToScreen(a.x + a.move.dx, a.y + a.move.dy);
+      ctx.strokeStyle = '#2a2d45'; ctx.lineWidth = Math.max(2, 0.16 * s);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    }
+    const p = makerWorldToScreen(a.x, a.y), rr = Math.max(5, 0.55 * s);
+    ctx.fillStyle = '#ffc21a'; ctx.strokeStyle = '#1b2a6b'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y - rr); ctx.lineTo(p.x + rr, p.y); ctx.lineTo(p.x, p.y + rr); ctx.lineTo(p.x - rr, p.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // boost rings
+  for (const b of makerDraft.boosts) {
+    const p = makerWorldToScreen(b.x, b.y), rr = Math.max(7, 1.5 * s);
+    ctx.strokeStyle = '#08b8c4'; ctx.lineWidth = Math.max(2.5, 0.22 * s);
+    ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#36ffe1';
+    ctx.beginPath(); ctx.moveTo(p.x - rr * 0.45, p.y - rr * 0.4); ctx.lineTo(p.x + rr * 0.35, p.y); ctx.lineTo(p.x - rr * 0.45, p.y + rr * 0.4); ctx.closePath(); ctx.fill();
+  }
+  // coin caches
+  for (const c of makerDraft.coinCaches) {
+    const r = makerRect(c.x, c.y + 0.45, 1.9, 0.95);
+    ctx.fillStyle = '#8a4f26'; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = '#ffd21f'; ctx.fillRect(r.x, r.y, r.w, Math.max(3, r.h * 0.3));
+    const p = makerWorldToScreen(c.x, c.y + 0.4);
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(4, 0.35 * s), 0, Math.PI * 2); ctx.fill();
+  }
+  // archers
+  for (const a of makerDraft.archers) {
+    const base = makerWorldToScreen(a.x, a.y);
+    ctx.fillStyle = '#75819b'; ctx.fillRect(base.x - 0.8 * s, base.y, 1.6 * s, Math.max(8, 2.2 * s));
+    ctx.fillStyle = '#8e44ad'; ctx.fillRect(base.x - 0.4 * s, base.y - 1.7 * s, 0.8 * s, 1.1 * s);
+    ctx.fillStyle = '#f2b27d'; ctx.beginPath(); ctx.arc(base.x, base.y - 2 * s, Math.max(3, 0.4 * s), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#63307d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(base.x + (a.direction === 1 ? 0.9 : -0.9) * s, base.y - 1.4 * s, Math.max(4, 0.55 * s), -1.1, 1.1, a.direction === 1); ctx.stroke();
+  }
+  // level name tag
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(27,42,107,0.75)';
+  ctx.font = '900 16px "Trebuchet MS", Arial, sans-serif';
+  ctx.fillText(makerDraft.name, 14, 24);
+  // selection outline
+  const selObj = makerSelectedObject();
+  if (selObj && makerSel.type) {
+    const bb = makerBBox(makerSel.type, selObj);
+    const r = makerRect(bb.cx, bb.cy, bb.w, bb.h);
+    ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = '#ffe45c'; ctx.lineWidth = 2.5;
+    ctx.strokeRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8);
+    ctx.setLineDash([]);
+  }
+}
+
+// --- Picking things with the mouse / finger ---
+function makerPx(x, y) { return makerWorldToScreen(x, y); }
+function makerDistPx(x1, y1, x2, y2) {
+  const a = makerPx(x1, y1), b = makerPx(x2, y2);
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+function makerSegmentPx(z, wx, wy) {
+  const a = makerPx(z.start.x, z.start.y), b = makerPx(z.end.x, z.end.y), p = makerPx(wx, wy);
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy || 1;
+  const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, 0, 1);
+  return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+}
+function makerHitTest(w) {
+  const near = 16;   // pixels of wobble room
+  const f = makerDraft.finish;
+  if (Math.abs(w.x - f.x) <= 18 && w.y >= f.y - 1 && w.y <= f.y + 9.5) return { type: 'finish', index: -1 };
+  const st = makerDraft.start;
+  if (Math.abs(w.x - st.x) <= 6.5 && w.y >= st.y - 1.5 && w.y <= st.y + 2.6) return { type: 'start', index: -1 };
+  const tryList = (type, test) => {
+    const arr = makerDraft[MAKER_LISTS[type]];
+    for (let i = arr.length - 1; i >= 0; i--) if (test(arr[i])) return { type, index: i };
+    return null;
+  };
+  return tryList('cache', (c) => makerDistPx(w.x, w.y, c.x, c.y + 0.5) < Math.max(near, 1.4 * makerView.scale))
+    || tryList('boost', (b) => makerDistPx(w.x, w.y, b.x, b.y) < Math.max(near, 1.6 * makerView.scale))
+    || tryList('anchor', (a) => makerDistPx(w.x, w.y, a.x, a.y) < Math.max(near, 1.1 * makerView.scale))
+    || tryList('archer', (a) => Math.abs(w.x - a.x) <= 1.8 && w.y >= a.y - 2.6 && w.y <= a.y + 2.4)
+    || tryList('pad', (p) => Math.abs(w.x - p.x) <= p.w / 2 && w.y >= p.y - 1.1 && w.y <= p.y + 0.4)
+    || tryList('zipline', (z) => makerSegmentPx(z, w.x, w.y) < near)
+    || tryList('wind', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
+    || tryList('slow', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
+    || tryList('platform', (p) => Math.abs(w.x - p.x) <= p.w / 2 && w.y >= p.y - 1.9 && w.y <= p.y + 0.4);
+}
+function makerCreateAt(tool, p) {
+  const makers = {
+    anchor: () => ({ x: p.x, y: p.y }),
+    platform: () => ({ x: p.x, y: p.y, w: 12 }),
+    pad: () => ({ x: p.x, y: p.y, w: 9 }),
+    boost: () => ({ x: p.x, y: p.y, vx: 30, vy: 12, radius: 2.4 }),
+    wind: () => ({ x: p.x, y: p.y, w: 20, h: 30, forceX: 8, forceY: 52 }),
+    slow: () => ({ x: p.x, y: p.y, w: 26, h: 32, scale: 0.45 }),
+    cache: () => ({ x: p.x, y: p.y, value: 25 }),
+    archer: () => ({ x: p.x, y: p.y, direction: -1, range: 29, delay: 1.5, interval: 3.4, speed: 22, aimLead: 0.85 }),
+  };
+  const arr = makerDraft[MAKER_LISTS[tool]];
+  arr.push(makers[tool]());
+  return { type: tool, index: arr.length - 1 };
+}
+function deleteMakerSelection() {
+  if (!makerSel.type) return;
+  if (makerSel.type === 'start' || makerSel.type === 'finish') { makerMessage('START and FINISH stay — drag them to a new spot instead!', 'err'); sounds.no(); return; }
+  const arr = makerDraft[MAKER_LISTS[makerSel.type]];
+  if (!arr || makerSel.index < 0) return;
+  makerPushHistory();
+  arr.splice(makerSel.index, 1);
+  makerSel = { type: null, index: -1 };
+  makerAfterChange();
+}
+
+makerCanvas.addEventListener('pointerdown', (e) => {
+  if (state !== 'maker') return;
+  e.preventDefault();
+  const w = makerScreenToWorld(e);
+  makerMouseWorld = w;
+  try { makerCanvas.setPointerCapture(e.pointerId); } catch { /* synthetic clicks in tests have no real pointer */ }
+  if (makerTool === 'zipline') {
+    const p = { x: makerSnap(w.x), y: makerSnap(w.y) };
+    if (!makerPendingZip) { makerPendingZip = p; drawMaker(); }
+    else {
+      makerPushHistory();
+      makerDraft.ziplines.push({ start: makerPendingZip, end: p });
+      makerSel = { type: 'zipline', index: makerDraft.ziplines.length - 1 };
+      makerPendingZip = null;
+      makerAfterChange();
+    }
+    return;
+  }
+  if (makerTool === 'erase') {
+    const hit = makerHitTest(w);
+    if (hit) { makerSel = hit; deleteMakerSelection(); }
+    return;
+  }
+  if (makerTool !== 'select') {
+    makerPushHistory();
+    makerSel = makerCreateAt(makerTool, { x: makerSnap(w.x), y: makerSnap(w.y) });
+    makerAfterChange();
+    return;
+  }
+  const hit = makerHitTest(w);
+  if (hit) {
+    makerSel = hit;
+    makerPushHistory();
+    const obj = makerSelectedObject();
+    makerDrag = {
+      mode: 'obj', moved: false,
+      base: obj && obj.x !== undefined ? { x: obj.x, y: obj.y } : null,
+      orig: hit.type === 'zipline' ? JSON.parse(JSON.stringify(obj)) : null,
+      grab: w,
+    };
+    refreshMakerProps();
+  } else {
+    makerSel = { type: null, index: -1 };
+    makerDrag = { mode: 'pan', lastX: e.clientX, lastY: e.clientY };
+    refreshMakerProps();
+  }
+  drawMaker();
+});
+makerCanvas.addEventListener('pointermove', (e) => {
+  if (state !== 'maker') return;
+  const w = makerScreenToWorld(e);
+  makerMouseWorld = w;
+  if (!makerDrag) { if (makerPendingZip) drawMaker(); return; }
+  if (makerDrag.mode === 'pan') {
+    makerView.x -= (e.clientX - makerDrag.lastX) / makerView.scale;
+    makerView.y -= (e.clientY - makerDrag.lastY) / makerView.scale;
+    makerDrag.lastX = e.clientX; makerDrag.lastY = e.clientY;
+    drawMaker();
+    return;
+  }
+  const obj = makerSelectedObject();
+  if (!obj) return;
+  makerDrag.moved = true;
+  if (makerDrag.orig) {           // zipline: move both ends together
+    const dx = makerSnap(w.x - makerDrag.grab.x), dy = makerSnap(w.y - makerDrag.grab.y);
+    obj.start = { x: makerDrag.orig.start.x + dx, y: makerDrag.orig.start.y + dy };
+    obj.end = { x: makerDrag.orig.end.x + dx, y: makerDrag.orig.end.y + dy };
+  } else if (makerDrag.base) {
+    obj.x = makerSnap(w.x + (makerDrag.base.x - makerDrag.grab.x));
+    obj.y = makerSnap(w.y + (makerDrag.base.y - makerDrag.grab.y));
+  }
+  drawMaker();
+});
+function makerEndDrag() {
+  if (!makerDrag) return;
+  const wasObj = makerDrag.mode === 'obj' && makerDrag.moved;
+  makerDrag = null;
+  if (wasObj) makerAfterChange();   // saves the moved position + refreshes the settings panel
+}
+window.addEventListener('pointerup', makerEndDrag);
+window.addEventListener('pointercancel', makerEndDrag);
+makerCanvas.addEventListener('wheel', (e) => {
+  if (state !== 'maker') return;
+  e.preventDefault();
+  const before = makerScreenToWorld(e);
+  makerView.scale = clamp(makerView.scale * Math.exp(-e.deltaY * 0.0012), 2, 40);
+  const rect = makerCanvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  makerView.x = before.x - (sx - makerCssW / 2) / makerView.scale;
+  makerView.y = before.y + (sy - makerCssH / 2) / makerView.scale;
+  drawMaker();
+}, { passive: false });
+makerCanvas.addEventListener('contextmenu', () => { makerPendingZip = null; drawMaker(); });
+
+// --- Settings panel for the selected thing ---
+function makerRangeRow(label, field, min, max, step, value) {
+  return `<label>${label}: <span data-out="${field}">${value}</span></label>`
+    + `<input type="range" data-field="${field}" min="${min}" max="${max}" step="${step}" value="${value}">`;
+}
+function refreshMakerProps() {
+  const obj = makerSelectedObject();
+  if (!obj || !makerSel.type) {
+    makerPropsEl.innerHTML = '<p class="maker-prop-note">Click something with the ✋ Select tool to move it or change its settings here.</p>';
+    return;
+  }
+  const names = { start: 'START flag', finish: 'FINISH gate', anchor: 'Anchor ◆', platform: 'Platform', pad: 'Trampoline', boost: 'Boost ring', wind: 'Wind zone', slow: 'Slow-mo zone', cache: 'Coin cache', archer: 'Archer', zipline: 'Zipline' };
+  let html = `<p class="maker-prop-note"><b style="color:#ffe45c">${names[makerSel.type]}</b> — drag it to move it.</p>`;
+  if (makerSel.type === 'zipline') {
+    const len = Math.round(Math.hypot(obj.end.x - obj.start.x, obj.end.y - obj.start.y));
+    html += `<p class="maker-prop-note">Length: ${len} spaces. Drag it to move both ends together.</p>`;
+  } else {
+    html += `<label>Sideways position X</label><input type="number" data-field="x" step="0.5" value="${obj.x}">`;
+    html += `<label>Height position Y</label><input type="number" data-field="y" step="0.5" value="${obj.y}">`;
+  }
+  if (makerSel.type === 'platform') html += makerRangeRow('How wide?', 'w', 2, 40, 1, obj.w);
+  if (makerSel.type === 'pad') html += makerRangeRow('How wide?', 'w', 3, 20, 1, obj.w);
+  if (makerSel.type === 'boost') html += makerRangeRow('Push rightwards', 'vx', -10, 50, 1, obj.vx) + makerRangeRow('Launch upwards', 'vy', -10, 35, 1, obj.vy);
+  if (makerSel.type === 'anchor') {
+    html += `<label><input type="checkbox" data-field="moving" ${obj.move ? 'checked' : ''}> Slides back and forth</label>`;
+    if (obj.move) {
+      html += makerRangeRow('Slide sideways', 'dx', -6, 6, 0.5, obj.move.dx)
+        + makerRangeRow('Slide up/down', 'dy', -6, 6, 0.5, obj.move.dy)
+        + makerRangeRow('Slide speed (seconds)', 'seconds', 1, 8, 0.5, obj.move.seconds);
+    }
+  }
+  if (makerSel.type === 'wind') html += makerRangeRow('Width', 'w', 4, 50, 1, obj.w) + makerRangeRow('Height', 'h', 6, 50, 1, obj.h) + makerRangeRow('Push rightwards', 'forceX', -20, 25, 1, obj.forceX) + makerRangeRow('Lift upwards', 'forceY', -10, 70, 1, obj.forceY);
+  if (makerSel.type === 'slow') html += makerRangeRow('How slow? (smaller = slower)', 'scale', 0.15, 0.9, 0.05, obj.scale) + makerRangeRow('Width', 'w', 6, 50, 1, obj.w) + makerRangeRow('Height', 'h', 8, 50, 1, obj.h);
+  if (makerSel.type === 'cache') html += makerRangeRow('Coins inside', 'value', 5, 200, 5, obj.value);
+  if (makerSel.type === 'archer') {
+    html += `<label>Shoots…</label><select data-field="direction">`
+      + `<option value="-1" ${obj.direction === -1 ? 'selected' : ''}>Left (at you coming from the left)</option>`
+      + `<option value="1" ${obj.direction === 1 ? 'selected' : ''}>Right</option></select>`
+      + makerRangeRow('How far can it shoot?', 'range', 10, 55, 1, obj.range);
+  }
+  if (makerSel.type !== 'start' && makerSel.type !== 'finish') {
+    html += '<label></label><button id="maker-delete" class="maker-btn danger" type="button">Delete this</button>';
+  } else {
+    html += '<p class="maker-prop-note">START and FINISH can be moved, but not deleted.</p>';
+  }
+  makerPropsEl.innerHTML = html;
+}
+let makerPropsSnapshot = null;
+makerPropsEl.addEventListener('focusin', () => {
+  if (makerPropsSnapshot === null) makerPropsSnapshot = JSON.stringify(makerDraft);
+});
+function makerApplyProp(e) {
+  const field = e.target && e.target.dataset && e.target.dataset.field;
+  const obj = makerSelectedObject();
+  if (!field || !obj) return;
+  if (field === 'moving') {
+    if (e.target.checked) obj.move = { dx: 2, dy: 0, seconds: 3, start: 0 };
+    else delete obj.move;
+    persistMakerWork(); drawMaker(); refreshMakerProps();
+    return;
+  }
+  const value = Number(e.target.value);
+  if (!Number.isFinite(value)) return;
+  if (['dx', 'dy', 'seconds'].includes(field)) {
+    if (!obj.move) obj.move = { dx: 2, dy: 0, seconds: 3, start: 0 };
+    obj.move[field] = value;
+  } else if (field === 'direction') obj.direction = value === 1 ? 1 : -1;
+  else if (field === 'value') obj.value = clamp(Math.round(value), 0, 999);
+  else if (field === 'scale') obj.scale = clamp(value, 0.1, 1);
+  else if (field === 'w' || field === 'h') obj[field] = Math.max(2, value);
+  else obj[field] = value;
+  const out = makerPropsEl.querySelector(`[data-out="${field}"]`);
+  if (out) out.textContent = e.target.value;
+  persistMakerWork();
+  drawMaker();
+}
+makerPropsEl.addEventListener('input', makerApplyProp);
+makerPropsEl.addEventListener('change', (e) => {
+  makerApplyProp(e);
+  if (makerPropsSnapshot !== null) {
+    makerHistory.push(makerPropsSnapshot);
+    if (makerHistory.length > 40) makerHistory.shift();
+    makerPropsSnapshot = null;
+  }
+});
+makerPropsEl.addEventListener('click', (e) => { if (e.target.id === 'maker-delete') deleteMakerSelection(); });
+
+function makerSyncInputs() {
+  makerNameInput.value = makerDraft.name;
+  makerSnowyInput.checked = makerDraft.snowy;
+}
+function undoMaker() {
+  if (!makerHistory.length) { makerMessage('Nothing to undo yet.', 'err'); return; }
+  makerDraft = normalizeDraft(JSON.parse(makerHistory.pop()));
+  makerSel = { type: null, index: -1 };
+  makerPendingZip = null;
+  makerSyncInputs(); persistMakerWork(); drawMaker(); refreshMakerProps();
+  makerMessage('Undone!', 'ok');
+}
+
+// --- Saved levels list, loading, saving and playtesting ---
+function loadMakerDraft(draft) {
+  makerPushHistory();
+  makerDraft = normalizeDraft(draft);
+  makerSel = { type: null, index: -1 };
+  makerPendingZip = null;
+  makerSyncInputs(); persistMakerWork();
+  makerFitView(); refreshMakerProps();
+  makerMessage(`Loaded “${makerDraft.name}”.`, 'ok');
+}
+function renderMakerSavedList() {
+  const heading = document.getElementById('maker-saved-heading');
+  if (heading) heading.textContent = `My saved levels (${customDrafts.length}/${MAKER_MAX_LEVELS})`;
+  makerSavedListEl.innerHTML = '';
+  if (!customDrafts.length) {
+    const p = document.createElement('p');
+    p.className = 'maker-prop-note';
+    p.textContent = 'No saved levels yet. Build something and press 💾 Save level!';
+    makerSavedListEl.appendChild(p);
+    return;
+  }
+  for (const d of customDrafts) {
+    const row = document.createElement('div');
+    row.className = 'maker-saved-row';
+    const name = document.createElement('span');
+    name.className = 'maker-saved-name';
+    name.textContent = d.name;
+    const loadBtn = document.createElement('button');
+    loadBtn.className = 'maker-btn'; loadBtn.type = 'button'; loadBtn.textContent = 'Load';
+    loadBtn.addEventListener('click', () => loadMakerDraft(d));
+    const delBtn = document.createElement('button');
+    delBtn.className = 'maker-btn danger'; delBtn.type = 'button'; delBtn.textContent = '✕';
+    delBtn.title = 'Delete this saved level forever';
+    delBtn.addEventListener('click', () => {
+      customDrafts = customDrafts.filter((item) => item.id !== d.id);
+      persistCustomDrafts(); syncCustomLevels(); renderMakerSavedList();
+      makerMessage(`Deleted “${d.name}”.`, 'ok');
+    });
+    row.append(name, loadBtn, delBtn);
+    makerSavedListEl.appendChild(row);
+  }
+}
+function makerValidate() {
+  const errs = [];
+  if (!makerDraft.name.trim()) errs.push('Give your level a name in the top box first.');
+  if (!makerDraft.anchors.length) errs.push('Add at least one gold ◆ anchor for your hook to grab!');
+  if (makerDraft.finish.x < makerDraft.start.x + 15) errs.push('Move the FINISH gate further right of START (at least 15 spaces).');
+  return errs;
+}
+function makerSyncName() {
+  makerDraft.name = makerNameInput.value.trim() || 'My Level';
+  makerNameInput.value = makerDraft.name;
+}
+function saveMakerLevel() {
+  makerSyncName();
+  const errs = makerValidate();
+  if (errs.length) { makerMessage(errs[0], 'err'); sounds.no(); return; }
+  const clean = normalizeDraft(makerDraft);
+  makerDraft = clean;
+  const at = customDrafts.findIndex((d) => d.id === clean.id);
+  if (at < 0 && customDrafts.length >= MAKER_MAX_LEVELS) {
+    makerMessage(`You already have ${MAKER_MAX_LEVELS} saved levels — delete one with ✕ first!`, 'err'); sounds.no(); return;
+  }
+  if (at >= 0) customDrafts[at] = clean; else customDrafts.push(clean);
+  if (!persistCustomDrafts()) { makerMessage('Could not save — this browser may be blocking saved data.', 'err'); sounds.no(); return; }
+  persistMakerWork(); syncCustomLevels(); renderMakerSavedList();
+  makerMessage(`Saved “${clean.name}”! Find it with a ★ MY LEVEL badge at the end of the level select.`, 'ok');
+  sounds.buy();
+}
+function playtestMakerLevel() {
+  makerSyncName();
+  const errs = makerValidate();
+  if (errs.length) { makerMessage(errs[0], 'err'); sounds.no(); return; }
+  syncPlaytestLevel();
+  const idx = LEVELS.findIndex((lv) => lv.customId === makerDraft.id);
+  if (idx < 0) return;
+  hideMakerOverlay();
+  startLevel(idx);
+}
+
+// --- Opening the maker, toolbar buttons and keys ---
+function setMakerTool(tool) {
+  makerTool = tool;
+  document.querySelectorAll('[data-maker-tool]').forEach((btn) => btn.classList.toggle('active', btn.dataset.makerTool === tool));
+  makerCanvas.style.cursor = tool === 'select' ? 'default' : tool === 'erase' ? 'not-allowed' : 'crosshair';
+  if (tool !== 'zipline') makerPendingZip = null;
+  drawMaker();
+}
+function hideMakerOverlay() { if (makerEl) makerEl.classList.add('hidden'); }
+function openMaker() {
+  wakeAudio();
+  state = 'maker';
+  hideLevelSelect(); hideShop(); hideOverlay();
+  lavaView.group.visible = false;
+  makerEl.classList.remove('hidden');
+  makerSyncInputs();
+  setMakerTool(makerTool);
+  renderMakerSavedList(); refreshMakerProps();
+  makerMessage(customDrafts.length
+    ? 'Pick a tool and click the grid — or load a saved level on the right!'
+    : 'Pick a tool and click the grid to build your first level!');
+  requestAnimationFrame(() => { makerResize(); makerFitView(); });
+}
+function closeMaker() { hideMakerOverlay(); showLevelSelect(); }
+
+document.getElementById('maker-button').addEventListener('click', openMaker);
+document.getElementById('maker-back').addEventListener('click', closeMaker);
+document.getElementById('maker-play').addEventListener('click', playtestMakerLevel);
+document.getElementById('maker-save').addEventListener('click', saveMakerLevel);
+document.getElementById('maker-fit').addEventListener('click', makerFitView);
+document.getElementById('maker-undo').addEventListener('click', undoMaker);
+document.getElementById('maker-zoom-in').addEventListener('click', () => { makerView.scale = clamp(makerView.scale * 1.3, 2, 40); drawMaker(); });
+document.getElementById('maker-zoom-out').addEventListener('click', () => { makerView.scale = clamp(makerView.scale / 1.3, 2, 40); drawMaker(); });
+document.querySelectorAll('[data-maker-tool]').forEach((btn) => btn.addEventListener('click', () => setMakerTool(btn.dataset.makerTool)));
+document.querySelectorAll('[data-maker-template]').forEach((btn) => btn.addEventListener('click', () => loadMakerDraft(starterDraft(btn.dataset.makerTemplate))));
+makerNameInput.addEventListener('input', () => { makerDraft.name = makerNameInput.value; persistMakerWork(); drawMaker(); });
+makerSnowyInput.addEventListener('change', () => { makerPushHistory(); makerDraft.snowy = makerSnowyInput.checked; makerAfterChange(); });
+window.addEventListener('resize', () => { if (state === 'maker') makerResize(); });
+window.addEventListener('keydown', (e) => {
+  if (state !== 'maker') return;
+  if (e.code === 'Escape') {
+    if (makerPendingZip) { makerPendingZip = null; drawMaker(); }
+    else closeMaker();
+    return;
+  }
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); deleteMakerSelection(); }
+  else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); undoMaker(); }
+  else if (e.code === 'KeyF') makerFitView();
+});
+
 // --- Start ---
+grantMilestoneSkins();        // anyone who already finished 50+ levels gets their skin right away
 applySkin();
 updateCoinLabels();
 startLevel(0);
@@ -4673,12 +5899,22 @@ window.game = {
   get hardcoreMode() { return hardcoreMode; },
   get lavaX() { return lavaX; },
   unlockedCount,
+  completedLevelCount,
+  grantMilestoneSkins,
   saveGame,
   hasBeatenHardcore,
   showShop,
   rewardForTime,
   get coins() { return profile.coins; },
   get profile() { return JSON.parse(JSON.stringify(profile)); },
+  get windZone() { return sim.windZone; },
+  maker: {
+    open: openMaker,
+    get draft() { return JSON.parse(JSON.stringify(makerDraft)); },
+    get saved() { return customDrafts.map((d) => d.name); },
+    screenFor(x, y) { const p = makerWorldToScreen(x, y); const r = makerCanvas.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; },
+  },
+  get wingsVisible() { return stickman.accessories.wings.visible; },
   get time() { return runTime; },
   get musicStep() { return music.step; },
   get audioState() { return audio ? audio.state : 'not started'; },

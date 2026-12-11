@@ -25,6 +25,8 @@
   #hardcore-status.hidden { display: none; }
   #hardcore-status.danger { color: #ff6a4a; animation: lava-danger 0.45s ease-in-out infinite alternate; }
   #slowmo-status { position: absolute; top: 84px; left: 22px; font-size: 17px; font-weight: 900; color: #9ffff3; }
+  #wind-status { position: absolute; top: 117px; left: 22px; font-size: 17px; font-weight: 900; color: #bffcff; text-shadow: 0 2px 0 rgba(16, 40, 93, 0.55), 0 0 10px rgba(168, 244, 255, 0.7); }
+  #wind-status.hidden { display: none; }
   #slowmo-status.hidden { display: none; }
   #potion-status { position: absolute; top: 88px; right: 22px; padding: 6px 12px; border: 3px solid #9ffff3; border-radius: 12px; color: #10285d; background: linear-gradient(#d9ffff, #70e9ff); font-family: inherit; font-size: 15px; font-weight: 900; text-shadow: none; box-shadow: 0 4px 0 #1b2a6b; pointer-events: auto; cursor: pointer; }
   #potion-status.active { color: #fff; background: linear-gradient(#c368ff, #663399); border-color: #ffe45c; animation: potion-hud-pulse 0.6s ease-in-out infinite alternate; }
@@ -89,6 +91,8 @@
   #hardcore-toggle.active { color: #fff; background: linear-gradient(#ff6a35, #c82d16); border-color: #671b20; box-shadow: 0 6px 0 #671b20; }
   #hardcore-help { font-size: 16px !important; min-height: 20px; margin: 4px 0 !important; }
   #hardcore-help.active { color: #ffcf5c; }
+  #milestone-help { font-size: 16px !important; min-height: 20px; margin: 4px 0; color: #ffd9f2; }
+  .skin-unlock { color: #ffe45c; font-weight: 900; text-shadow: 0 0 8px rgba(255, 228, 92, 0.7); }
 
   /* The shop: skins, wearable clothes and dances, including rare effects. */
   #shop { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 22px 0 30px; text-align: center; background: radial-gradient(circle at 50% 0, rgba(80, 109, 255, 0.6), transparent 42%), linear-gradient(rgba(8, 25, 74, 0.96), rgba(24, 18, 72, 0.97)); pointer-events: auto; overflow: auto; scrollbar-color: #8f7bff #101d51; }
@@ -104,6 +108,9 @@
   .shop-item.rarity-rare { background: linear-gradient(160deg, #f0fbff, #b9e5ff); border-color: #368ee8; box-shadow: 0 8px 0 #174f91, 0 12px 24px rgba(54, 142, 232, 0.2); }
   .shop-item.rarity-epic { background: linear-gradient(160deg, #f8efff, #d2b1ff); border-color: #9a63e8; box-shadow: 0 8px 0 #4b277d, 0 12px 26px rgba(143, 123, 255, 0.28); }
   .shop-item.rarity-legendary { background: linear-gradient(145deg, #fffbd0, #ffc75f 52%, #ff9d6c); border-color: #ffcf4d; box-shadow: 0 8px 0 #7b3c12, 0 0 24px rgba(255, 210, 31, 0.48); animation: legendary-card 2.4s ease-in-out infinite alternate; }
+  .shop-item.rarity-milestone { background: linear-gradient(145deg, #fff6c9, #ffd21f 34%, #ff4fd8 72%, #8f7bff); border-color: #ffe45c; box-shadow: 0 8px 0 #7b3c12, 0 0 28px rgba(255, 210, 31, 0.65); animation: legendary-card 1.6s ease-in-out infinite alternate; }
+  .shop-item.locked { filter: saturate(0.55) brightness(0.92); }
+  .shop-item.locked button:disabled { background: #8a8fa3; }
   .shop-item.equipped { background: linear-gradient(160deg, #effff3, #a9f5c3); border-color: #42e885; box-shadow: 0 8px 0 #11713d, 0 0 24px rgba(66, 232, 133, 0.35); }
   .shop-item .new { position: absolute; z-index: 2; top: 10px; right: 9px; padding: 3px 7px; border-radius: 7px; color: #fff; background: linear-gradient(135deg, #ff4fd8, #7542b8); font-size: 11px; font-weight: 900; letter-spacing: 1px; box-shadow: 0 3px 0 #4b277d; }
   .shop-item .rarity { font-size: 11px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.72; }
@@ -140,6 +147,12 @@
   .mini-stick .accessory-horns::before { left: 0; transform: rotate(-25deg); }
   .mini-stick .accessory-horns::after { right: 0; transform: rotate(25deg); }
   .mini-stick .accessory-crystal { left: 12px; top: -12px; width: 31px; height: 25px; background: linear-gradient(90deg, #75dfff, #fff, #8f7bff); clip-path: polygon(0 100%, 8% 35%, 30% 68%, 50% 0, 70% 68%, 92% 35%, 100% 100%); filter: drop-shadow(0 0 4px #75dfff); }
+  .mini-stick .accessory-wings { left: -16px; top: 12px; width: 86px; height: 48px; background: transparent; z-index: 0; }
+  .mini-stick .accessory-wings::before, .mini-stick .accessory-wings::after { content: ''; position: absolute; top: 0; width: 44px; height: 44px; background: linear-gradient(160deg, #ffe45c, #ff9d2e 70%, #ff4fd8); clip-path: polygon(0 85%, 18% 38%, 48% 58%, 58% 4%, 100% 0, 72% 58%, 96% 72%, 42% 96%); filter: drop-shadow(0 0 4px #ffd21f); }
+  .mini-stick .accessory-wings::before { left: 0; transform: scaleX(-1); animation: wing-flap-left 0.7s ease-in-out infinite alternate; transform-origin: 100% 80%; }
+  .mini-stick .accessory-wings::after { right: 0; animation: wing-flap-right 0.7s ease-in-out infinite alternate; transform-origin: 0 80%; }
+  @keyframes wing-flap-right { to { transform: rotate(-14deg); } }
+  @keyframes wing-flap-left { to { transform: scaleX(-1) rotate(-14deg); } }
   .mini-stick .shirt { left: 20px; top: 26px; width: 14px; height: 25px; border-radius: 4px; z-index: 1; }
   .mini-stick .shirt-none, .mini-stick .hat-none { display: none; }
   .mini-stick .shirt-tee { background: #ef4756; }
@@ -182,8 +195,8 @@
   .mini-stick .hat-spacehat { left: 9px; top: -9px; box-sizing: border-box; width: 37px; height: 37px; border: 4px solid #f4f7ff; border-radius: 50%; background: rgba(159, 255, 243, 0.28); box-shadow: 0 0 7px #36ffe1; }
   .mini-stick .hat-spacehat::after { right: 3px; top: 3px; width: 7px; height: 7px; border-radius: 50%; background: #36ffe1; }
   @keyframes mini-propeller { to { transform: rotate(360deg); } }
-  .skin-neon, .skin-galaxy, .skin-diamond, .skin-frost, .skin-void, .skin-prism { filter: drop-shadow(0 0 6px var(--scarf)); }
-  .mini-stick.skin-prism .head, .mini-stick.skin-prism .body { animation: prism-colors 3s linear infinite; }
+  .skin-neon, .skin-galaxy, .skin-diamond, .skin-frost, .skin-void, .skin-prism, .skin-legend50, .skin-legend100, .skin-legend150, .skin-legend200 { filter: drop-shadow(0 0 6px var(--scarf)); }
+  .mini-stick.skin-prism .head, .mini-stick.skin-prism .body, .mini-stick.skin-legend50 .head, .mini-stick.skin-legend50 .body, .mini-stick.skin-legend150 .head, .mini-stick.skin-legend150 .body, .mini-stick.skin-legend200 .head, .mini-stick.skin-legend200 .body { animation: prism-colors 3s linear infinite; }
   @keyframes prism-colors { to { filter: hue-rotate(360deg); } }
   .dance-cheer .arm-left { animation: cheer-left 0.6s ease-in-out infinite alternate; }
   .dance-cheer .arm-right { animation: cheer-right 0.6s ease-in-out infinite alternate; }
@@ -219,6 +232,38 @@
   @keyframes tornado { 0% { transform: rotateY(0deg) translateY(0); } 50% { transform: rotateY(180deg) translateY(-6px); } 100% { transform: rotateY(360deg) translateY(0); } }
   #shop-message { min-height: 28px; max-width: 90vw; font-size: 21px; font-weight: 800; color: #ffe45c; margin: 10px 0; }
   #shop-back { min-width: 180px; margin: 8px 0 12px; padding: 10px 30px; font-size: 23px; }
+  /* The level maker: a full-screen editor for building your own courses. */
+  #level-maker { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; background: linear-gradient(rgba(8, 25, 74, 0.94), rgba(24, 18, 72, 0.97)); pointer-events: auto; overflow: hidden; }
+  #level-maker.hidden { display: none; }
+  #maker-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; }
+  #maker-header h1 { margin: 0; font-size: clamp(30px, 5vh, 44px); color: #ffe45c; letter-spacing: 3px; text-shadow: 0 5px 0 #1b2a6b, 0 0 18px rgba(255, 228, 92, 0.35); }
+  #maker-name { font-family: inherit; font-size: 18px; font-weight: 800; color: #1b2a6b; border: 3px solid #38549a; border-radius: 10px; padding: 6px 10px; width: 210px; max-width: 60vw; }
+  #maker-main { flex: 1; display: flex; min-height: 0; }
+  #maker-canvas-wrap { flex: 1; position: relative; min-width: 0; padding: 0 6px 6px 14px; box-sizing: border-box; }
+  #maker-canvas { width: 100%; height: 100%; min-height: 280px; display: block; border: 4px solid #38549a; border-radius: 14px; background: #7ec8f7; touch-action: none; box-shadow: 0 8px 0 #101d51; }
+  #maker-side { width: 288px; flex: none; overflow-y: auto; padding: 0 14px 14px 8px; box-sizing: border-box; scrollbar-color: #8f7bff #101d51; }
+  #maker-side h2 { font-size: 18px; margin: 12px 0 6px; color: #d9e8ff; }
+  #maker-tools { display: flex; flex-wrap: wrap; gap: 7px; }
+  .maker-btn { font-family: inherit; font-size: 15px; font-weight: 900; color: #fff; background: linear-gradient(#4c8cff, #2861cf); border: 3px solid #1b2a6b; border-radius: 10px; padding: 7px 10px; cursor: pointer; box-shadow: 0 3px 0 #1b2a6b; }
+  .maker-btn:hover { filter: brightness(1.12); }
+  .maker-btn.active { background: linear-gradient(#ffb84d, #e8590c); }
+  .maker-btn.danger { background: linear-gradient(#ff6a5e, #c62d3c); }
+  .maker-btn.big { font-size: 18px; padding: 9px 16px; }
+  #maker-props label { display: block; font-size: 15px; font-weight: 800; color: #d9e8ff; margin: 9px 0 3px; }
+  #maker-props input[type=number], #maker-props input[type=range], #maker-props select { width: 92%; font-family: inherit; font-size: 16px; font-weight: 800; color: #1b2a6b; border-radius: 8px; border: 3px solid #38549a; padding: 4px 7px; box-sizing: border-box; }
+  #maker-props input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; }
+  .maker-prop-note { font-size: 15px; font-weight: 700; color: #bcd2ff; line-height: 1.35; }
+  .maker-saved-row { display: flex; align-items: center; gap: 6px; margin: 7px 0; background: rgba(116, 146, 255, 0.13); border: 2px solid rgba(159, 255, 243, 0.2); border-radius: 10px; padding: 7px 9px; }
+  .maker-saved-row .maker-saved-name { flex: 1; font-weight: 900; color: #ffe45c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .maker-saved-row .maker-btn { font-size: 13px; padding: 5px 8px; }
+  #maker-message { min-height: 24px; font-size: 16px; font-weight: 900; color: #ffe45c; margin: 8px 0 0; }
+  #maker-message.err { color: #ff8a7a; }
+  #maker-message.ok { color: #7dffab; }
+  @media (max-width: 760px) {
+    #maker-main { flex-direction: column; }
+    #maker-canvas-wrap { padding: 0 10px; }
+    #maker-side { width: 100%; max-height: 42%; padding: 4px 14px 14px; }
+  }
   .potion-item { width: 260px; }
   .potion-preview { display: block; width: 90px; height: 120px; margin: 4px 0 8px; filter: drop-shadow(0 0 12px #36ffe1); animation: potion-bob 1.5s ease-in-out infinite alternate; }
   .potion-preview::before { content: ''; position: absolute; left: 18px; top: 35px; box-sizing: border-box; width: 54px; height: 70px; border: 5px solid #e9ffff; border-radius: 16px 16px 25px 25px; background: linear-gradient(135deg, rgba(255,255,255,0.85), rgba(54,255,225,0.35)); }
@@ -255,6 +300,7 @@
   <div id="level-name"></div>
   <div id="hardcore-status" class="hidden">HARDCORE</div>
   <div id="slowmo-status" class="hidden">SLOW MOTION</div>
+  <div id="wind-status" class="hidden">WIND CURRENT</div>
   <button id="potion-status" class="hidden" type="button" aria-label="Drink flight potion">FLIGHT POTION · F</button>
   <div id="timer">0.00</div>
   <div id="level-progress" class="hidden" role="progressbar" aria-label="Level progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0% complete">
@@ -304,8 +350,9 @@
     <p>Finish quickly to earn coins for skins, clothes and victory dances!</p>
     <div id="level-list"></div>
     <p id="level-select-message"></p>
-    <p id="menu-actions"><button id="shop-button" class="big-button">Shop</button><button id="save-button" class="big-button" type="button">Save</button><button id="credits-button" class="big-button" type="button">Credits</button><button id="hardcore-toggle" class="big-button" aria-pressed="false">Hardcore: OFF</button><span id="menu-coins"><span class="coin"></span><span id="menu-coins-number">0</span></span></p>
+    <p id="menu-actions"><button id="shop-button" class="big-button">Shop</button><button id="maker-button" class="big-button" type="button">Level Maker</button><button id="save-button" class="big-button" type="button">Save</button><button id="credits-button" class="big-button" type="button">Credits</button><button id="hardcore-toggle" class="big-button" aria-pressed="false">Hardcore: OFF</button><span id="menu-coins"><span class="coin"></span><span id="menu-coins-number">0</span></span></p>
     <p id="hardcore-help">Want a bigger challenge? Outrun the lava for 50% more coins. Press H to toggle.</p>
+    <p id="milestone-help"></p>
     <p id="level-select-keys"><span class="key">A</span> <span class="key">D</span> push left / right &nbsp;·&nbsp; <span class="key">F</span> flight potion &nbsp;·&nbsp; <span class="key">R</span> restart &nbsp;·&nbsp; <span class="key">L</span> levels &nbsp;·&nbsp; <span class="key">S</span> shop &nbsp;·&nbsp; <span class="key">H</span> hardcore &nbsp;·&nbsp; <span class="key">N</span> music &nbsp;·&nbsp; <span class="key">M</span> mute</p>
   </div>
   <div id="shop" class="hidden">
@@ -325,7 +372,7 @@
         <button id="buy-flight-potion" class="buy" type="button">Buy Potion</button>
       </div>
     </div>
-    <h2>Skins · animated colors, accessories & particle trails</h2>
+    <h2>Skins · buy with coins, or earn a milestone skin every 50 levels you finish!</h2>
     <div id="shop-skins" class="shop-row"></div>
     <h2>Hats · wizards, Vikings, astronauts & more</h2>
     <div id="shop-hats" class="shop-row"></div>
@@ -335,6 +382,55 @@
     <div id="shop-dances" class="shop-row"></div>
     <p id="shop-message"></p>
     <button id="shop-back" class="big-button">Back</button>
+  </div>
+  <div id="level-maker" class="hidden">
+    <div id="maker-header">
+      <h1>LEVEL MAKER</h1>
+      <input id="maker-name" type="text" maxlength="40" aria-label="Level name" placeholder="My awesome level">
+      <button id="maker-play" class="maker-btn big" type="button">▶ Playtest</button>
+      <button id="maker-save" class="maker-btn big" type="button">💾 Save level</button>
+      <button id="maker-back" class="maker-btn big" type="button">Back</button>
+    </div>
+    <div id="maker-main">
+      <div id="maker-canvas-wrap"><canvas id="maker-canvas"></canvas></div>
+      <div id="maker-side">
+        <h2>Tools — pick one, then click the level</h2>
+        <div id="maker-tools">
+          <button class="maker-btn" type="button" data-maker-tool="select">✋ Select / Move</button>
+          <button class="maker-btn" type="button" data-maker-tool="anchor">◆ Anchor</button>
+          <button class="maker-btn" type="button" data-maker-tool="platform">▬ Platform</button>
+          <button class="maker-btn" type="button" data-maker-tool="pad">↟ Trampoline</button>
+          <button class="maker-btn" type="button" data-maker-tool="boost">◎ Boost ring</button>
+          <button class="maker-btn" type="button" data-maker-tool="wind">🌬 Wind zone</button>
+          <button class="maker-btn" type="button" data-maker-tool="slow">◷ Slow-mo zone</button>
+          <button class="maker-btn" type="button" data-maker-tool="cache">🧰 Coin cache</button>
+          <button class="maker-btn" type="button" data-maker-tool="archer">➶ Archer</button>
+          <button class="maker-btn" type="button" data-maker-tool="zipline">⌁ Zipline</button>
+          <button class="maker-btn danger" type="button" data-maker-tool="erase">✕ Eraser</button>
+        </div>
+        <p id="maker-message"></p>
+        <h2>Selected thing</h2>
+        <div id="maker-props"><p class="maker-prop-note">Click something with the ✋ Select tool to move it or change its settings here.</p></div>
+        <h2>View &amp; starting points</h2>
+        <div>
+          <button id="maker-fit" class="maker-btn" type="button">⛶ Fit whole level</button>
+          <button id="maker-zoom-in" class="maker-btn" type="button">＋ Zoom in</button>
+          <button id="maker-zoom-out" class="maker-btn" type="button">－ Zoom out</button>
+          <button id="maker-undo" class="maker-btn" type="button">↩ Undo</button>
+        </div>
+        <label class="maker-prop-note" style="display:block;margin-top:10px;"><input id="maker-snowy" type="checkbox"> ❄ Make it a snowy level</label>
+        <h2>Start a new level from…</h2>
+        <div>
+          <button class="maker-btn" type="button" data-maker-template="starter">Starter course</button>
+          <button class="maker-btn" type="button" data-maker-template="blank">Blank</button>
+          <button class="maker-btn" type="button" data-maker-template="snow">Snowy wind ride</button>
+        </div>
+        <h2 id="maker-saved-heading">My saved levels (0/10)</h2>
+        <div id="maker-saved-list"></div>
+        <h2>How to build</h2>
+        <p class="maker-prop-note">1. Pick a tool, then click the grid to place things (ziplines need two clicks).<br>2. Drag empty space to pan. Scroll to zoom.<br>3. Gold ◆ anchors are what your hook grabs — make a trail of them from START to FINISH!<br>4. Press ▶ Playtest to try it, 💾 Save to keep it forever. Saved levels appear at the end of the level select.<br>5. Delete key removes the selected thing. Your work-in-progress saves itself as you go.<br>Custom levels are just for fun — they don't count toward milestone skins and give no shop coins.</p>
+      </div>
+    </div>
   </div>
 </div>
 

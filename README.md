@@ -131,6 +131,21 @@ clouds, mountains, and snowy peaks change together. Explore neon midnight, drago
 blue, storm grey, candy pink, meteor red, clockwork gold, pirate teal, void purple, and celebration
 skies. Older levels keep the original blue-sky theme.
 
+## Snow expedition (Levels 51–100) and Wind Currents
+
+The last 50 levels are a snowy expedition, from **First Flurry** to the final summit
+**Eternal Winter**. Everything turns wintery: islands are covered in white snow with
+snow-capped pine trees, snowballs instead of flowers, and icicles underneath; trampolines
+turn icy blue; snow falls all around you (more and more the further you go); and the
+cloud sea and mountains stay icy white.
+
+These levels also introduce a brand-new mechanic: **Wind Currents**. Glowing rectangles
+of rushing air — look for the white streaks and arrowheads — push you forwards and lift
+you upwards while you are inside, kind of like an invisible elevator. The wind **gusts**:
+it breathes in and out, and the HUD shows its current strength (`WIND CURRENT · LIFT %`).
+Ride a strong gust up, then fly out at the top. Wind does not affect you while standing
+on the ground or riding a zipline. Level cards for these levels show a **WIND CURRENTS** badge.
+
 ## Boost Rings
 
 Level 6 introduces glowing **cyan boost rings**, and several later levels use them too. Fly through
@@ -210,6 +225,26 @@ resets the lava; turning Hardcore off restores normal rules.
 Hardcore finishes award **50% more coins**: **8 coins** for finishing, **18** for silver, or
 **30** for gold. The level cards show these boosted prizes while Hardcore is active.
 
+## Level Maker
+
+Press **Level Maker** on the level-select screen to build your own courses. Pick a tool, then
+click the grid to place things:
+
+- **◆ Anchor** — gold grapple points (tick *Slides back and forth* to make one move)
+- **Platform**, **Trampoline**, **Boost ring**, treasure **Coin cache**, **Archer** (aims left or right)
+- **Wind zone** and **Slow-mo zone** rectangles, and **Ziplines** (click twice: start, then end)
+- Drag the **START** flag and **FINISH** gate to move them; drag empty space to pan, scroll to zoom
+- Click any placed thing with the ✋ Select tool to move it and change its settings (widths,
+  boost strength, wind lift, archer range, and more) in the settings panel. `Delete` removes it,
+  `Ctrl+Z` / **Undo** undoes, `F` fits the whole level on screen
+
+**▶ Playtest** tries your level right away. **💾 Save level** keeps it forever (up to 10 levels):
+saved levels appear at the end of the level select with a **★ MY LEVEL** badge, plus a snow badge
+if you ticked *Make it a snowy level*. Work in progress saves itself in the browser as you edit.
+Starter/blank/snowy templates are one click away. Custom levels are just for fun: they don't count
+toward milestone skins, don't unlock story levels, and pay **no shop coins** — neither the finish
+reward nor their coin caches add anything to your shop balance.
+
 ## Coins and the shop
 
 Every finish earns **5 coins**. Beat the silver or gold target shown on a level card to earn
@@ -217,16 +252,35 @@ Every finish earns **5 coins**. Beat the silver or gold target shown on a level 
 levels and their treasure routes to keep saving up for expensive items.
 
 Open the **Shop** from the level select or press `S`. Coins buy stickman skins, clothes, and victory dances.
-There are **13 skins, 10 hat choices, 10 shirt choices, and 9 dances**—42 cosmetic items, plus the
+There are **17 skins, 10 hat choices, 10 shirt choices, and 9 dances**—46 cosmetic items, plus the
 consumable Flight Potion—with
-common, rare, epic, and legendary rarities. The shop has large animated previews, NEW badges, and
+common, rare, epic, legendary, and milestone rarities. The shop has large animated previews, NEW badges, and
 glowing legendary cards. Wearable gear includes a wizard hat, Viking helmet, transparent space
 helmet, flowing royal cape, dragon armor, and astro suit. Clothes are real low-poly 3D models and
 move with the stickman; hats and shirts can be mixed with any skin. Choose **No Hat** or **No Shirt**
-to take clothing off. Premium skins add glowing colors, accessories, or particle trails. Frost Spirit
+to take clothing off. A hat replaces a skin's headgear (crown, halo, horns, crystal), but the
+**Space Helmet and every other hat can be worn with the milestone Legend skins** — their wings sit
+on your back, so the wings (and the Shadow Ninja/Neon Rider visors) stay on when you put a hat on. Premium skins add glowing colors, accessories, or particle trails. Frost Spirit
 has an ice crown, Voidwalker has a dark halo, and Prism Legend animates through rainbow colors.
 Hero Pose and the particle-filled Prism Party add new victory celebrations. Prices go all the way
 up to **1,500 coins** for Prism Legend.
+
+### Milestone skins (earned, never bought)
+
+Every **50 different levels** you finish earns a special skin for free — no coins needed, and
+replays of a level you already beat do not count twice. The level-select screen shows how close
+you are (for example, "finished 37/50").
+
+- **50-Star Legend** (finish 50 levels) — rainbow-shifting armor, big golden wings that flap,
+  and a gold/pink/cyan star trail. Finishing the game's 50th level unlocks it.
+- **Century Phoenix** (finish 100 levels) — fiery phoenix wings and a blazing trail.
+- **Eternal Nova** (finish 150 levels) — rainbow cosmic armor with glowing wings.
+- **Universe Crown** (finish 200 levels) — the ultimate rainbow crown skin.
+
+The 100/150/200 skins unlock automatically when future levels push the total that high.
+When you earn one, the finish screen announces it with fireworks; then press `S` to equip it
+in the shop. If you finished 50 levels before this update, the skin is added to your shop
+automatically on your next visit.
 
 Buying an item equips it immediately; click any other owned item to equip that instead. Your coins,
 purchases, and equipped items are saved in the browser. Existing saves automatically receive the
