@@ -42,6 +42,7 @@ do not change the live game.
 | Hold `Space`, the mouse button, or your finger | Throw your hook at the anchor with the green ring |
 | Let go | Release and fly |
 | `A` / `D` or `←` / `→` | Push left / right (swings harder, steers in the air, runs on the ground) |
+| `↓` (bottom arrow key) | Jump: on the ground, off a swing or zipline, or once per flight in mid-air (landing or grabbing a hook/zipline refills the mid-air jump) |
 | `R` | Restart the level |
 | `L` or `Esc` | Open the level select (the game pauses while it is open) |
 | `S` | Open the shop; press it again (or `Esc`) to go back |
@@ -133,8 +134,7 @@ skies. Older levels keep the original blue-sky theme.
 
 ## Snow expedition (Levels 51–100) and Wind Currents
 
-The last 50 levels are a snowy expedition, from **First Flurry** to the final summit
-**Eternal Winter**. Everything turns wintery: islands are covered in white snow with
+The 50 snowy levels run from **First Flurry** to **Eternal Winter**. Everything turns wintery: islands are covered in white snow with
 snow-capped pine trees, snowballs instead of flowers, and icicles underneath; trampolines
 turn icy blue; snow falls all around you (more and more the further you go); and the
 cloud sea and mountains stay icy white.
@@ -145,6 +145,32 @@ you upwards while you are inside, kind of like an invisible elevator. The wind *
 it breathes in and out, and the HUD shows its current strength (`WIND CURRENT · LIFT %`).
 Ride a strong gust up, then fly out at the top. Wind does not affect you while standing
 on the ground or riding a zipline. Level cards for these levels show a **WIND CURRENTS** badge.
+
+## Castle Siege (Levels 101–150) and Magic Portals
+
+The final 50 levels are a castle siege, from **Gatehouse Gauntlet** to **Kingsfall Citadel**, and
+they are much harder than the snowy expedition: longer courses (36–58 anchors), wider gaps,
+more and faster moving anchors (from the 2nd castle level on), up to 11 quicker archers with
+better aim, tighter gold times, and a much sparser trampoline safety net. Everything turns to stone: grey battlements, torches, and corner towers
+with cone roofs and flags replace the trees and flowers, under five castle sky palettes
+(twilight stone, crimson keep, emerald fortress, moonlit keep, and obsidian doom). Level cards
+show **CASTLE** and **MAGIC PORTALS** badges.
+
+These levels introduce a brand-new mechanic: **Magic Portals**. Glowing rings come in linked
+pairs of the same colour. Fly into one ring and you pop out of its twin ring further ahead,
+keeping your speed — a shortcut over the hardest stretches (and a way back if you fall, since
+portals work both ways). Teleporting lets go of any hook or zipline, and a short cooldown stops
+an instant there-and-back loop. Early castle levels have 2 gentle pairs; the finale has 4.
+Portal rings are a touch smaller and the shortcuts shorter than a castaway might wish.
+The normal anchor route always stays swingable, so portals are a shortcut, never a blind
+leap of faith. Finishing all 150 levels also finally earns the **Eternal Nova** milestone skin.
+
+About half the castle levels (24 of them, including the Kingsfall finale) also stretch a golden
+**zipline** high over the course between two anchors: swing through the bottom of the start
+anchor's arc while holding to grab the handle, ride downhill over the traps below, and launch
+off near the far anchor — or release early (or press `↓`) to jump off. Castle ziplines are
+placed to stay clear of the portal rings, so a ride never teleports halfway. Their level cards
+show the **MASSIVE ZIPLINE** badge.
 
 ## Boost Rings
 
@@ -233,6 +259,9 @@ click the grid to place things:
 - **◆ Anchor** — gold grapple points (tick *Slides back and forth* to make one move)
 - **Platform**, **Trampoline**, **Boost ring**, treasure **Coin cache**, **Archer** (aims left or right)
 - **Wind zone** and **Slow-mo zone** rectangles, and **Ziplines** (click twice: start, then end)
+- **🔮 Portal** (click twice: one ring, then its twin) — flying into a ring pops you out of the
+  other one, both ways; drag a pair to move both rings together and set the ring size in the
+  settings panel (bigger is easier to jump into)
 - Drag the **START** flag and **FINISH** gate to move them; drag empty space to pan, scroll to zoom
 - Click any placed thing with the ✋ Select tool to move it and change its settings (widths,
   boost strength, wind lift, archer range, and more) in the settings panel. `Delete` removes it,
@@ -240,8 +269,11 @@ click the grid to place things:
 
 **▶ Playtest** tries your level right away. **💾 Save level** keeps it forever (up to 10 levels):
 saved levels appear at the end of the level select with a **★ MY LEVEL** badge, plus a snow badge
-if you ticked *Make it a snowy level*. Work in progress saves itself in the browser as you edit.
-Starter/blank/snowy templates are one click away. Custom levels are just for fun: they don't count
+if you ticked *Make it a snowy level* (or a castle badge and a portal badge). Work in progress saves itself in the browser as you edit.
+Starter/blank/snowy/castle templates are one click away — the **🏰 Castle portals** template is a
+ready-made stone course with a portal shortcut, a long zipline, an archer and a coin cache, or
+tick *Make it a castle level* on any draft for grey stone islands with battlements, torches and
+corner towers under a castle sky (a level is snowy **or** castle, never both). Custom levels are just for fun: they don't count
 toward milestone skins, don't unlock story levels, and pay **no shop coins** — neither the finish
 reward nor their coin caches add anything to your shop balance.
 
@@ -252,9 +284,9 @@ Every finish earns **5 coins**. Beat the silver or gold target shown on a level 
 levels and their treasure routes to keep saving up for expensive items.
 
 Open the **Shop** from the level select or press `S`. Coins buy stickman skins, clothes, and victory dances.
-There are **17 skins, 10 hat choices, 10 shirt choices, and 9 dances**—46 cosmetic items, plus the
+There are **22 skins, 10 hat choices, 10 shirt choices, and 9 dances**—51 cosmetic items, plus the
 consumable Flight Potion—with
-common, rare, epic, legendary, and milestone rarities. The shop has large animated previews, NEW badges, and
+common, rare, epic, legendary, mythic, and milestone rarities. The shop has large animated previews, NEW badges, and
 glowing legendary cards. Wearable gear includes a wizard hat, Viking helmet, transparent space
 helmet, flowing royal cape, dragon armor, and astro suit. Clothes are real low-poly 3D models and
 move with the stickman; hats and shirts can be mixed with any skin. Choose **No Hat** or **No Shirt**
@@ -263,7 +295,20 @@ to take clothing off. A hat replaces a skin's headgear (crown, halo, horns, crys
 on your back, so the wings (and the Shadow Ninja/Neon Rider visors) stay on when you put a hat on. Premium skins add glowing colors, accessories, or particle trails. Frost Spirit
 has an ice crown, Voidwalker has a dark halo, and Prism Legend animates through rainbow colors.
 Hero Pose and the particle-filled Prism Party add new victory celebrations. Prices go all the way
-up to **1,500 coins** for Prism Legend.
+up to **1,500 coins** for Prism Legend — except the five **Mythic skins at 10,000 coins each**
+(Solar Titan, Void Emperor, Crystal Sovereign, Neon Overlord, and Diamond Empress). Mythic skins
+animate through rainbow colours, glow, and leave five-colour particle trails; their shop cards
+are dark purple with a pulsing gold glow.
+
+### Secret code skin (free, random, once only)
+
+The shop has a **secret-code box** at the top. Typing the code `time to swing` (capitals and
+extra spaces/hyphens/underscores don't matter) and pressing **Redeem Code** (or Enter) wins
+**one Mythic skin for free**: a random one of the five you don't already own yet — you cannot
+choose, and the winner is equipped straight away. The code works **once per save, ever**: after
+redeeming, the box is disabled and the shop remembers which skin you won. If you already bought
+all five Mythic skins, redeeming does not use the code up; it just tells you there is nothing new
+to win.
 
 ### Milestone skins (earned, never bought)
 
@@ -277,7 +322,8 @@ you are (for example, "finished 37/50").
 - **Eternal Nova** (finish 150 levels) — rainbow cosmic armor with glowing wings.
 - **Universe Crown** (finish 200 levels) — the ultimate rainbow crown skin.
 
-The 100/150/200 skins unlock automatically when future levels push the total that high.
+The 200 skin unlocks automatically if future levels push the total that high (100 and 150 are
+now reachable: finish every level up to **Eternal Winter** / **Kingsfall Citadel**).
 When you earn one, the finish screen announces it with fireworks; then press `S` to equip it
 in the shop. If you finished 50 levels before this update, the skin is added to your shop
 automatically on your next visit.

@@ -109,6 +109,8 @@
   .shop-item.rarity-epic { background: linear-gradient(160deg, #f8efff, #d2b1ff); border-color: #9a63e8; box-shadow: 0 8px 0 #4b277d, 0 12px 26px rgba(143, 123, 255, 0.28); }
   .shop-item.rarity-legendary { background: linear-gradient(145deg, #fffbd0, #ffc75f 52%, #ff9d6c); border-color: #ffcf4d; box-shadow: 0 8px 0 #7b3c12, 0 0 24px rgba(255, 210, 31, 0.48); animation: legendary-card 2.4s ease-in-out infinite alternate; }
   .shop-item.rarity-milestone { background: linear-gradient(145deg, #fff6c9, #ffd21f 34%, #ff4fd8 72%, #8f7bff); border-color: #ffe45c; box-shadow: 0 8px 0 #7b3c12, 0 0 28px rgba(255, 210, 31, 0.65); animation: legendary-card 1.6s ease-in-out infinite alternate; }
+  .shop-item.rarity-mythic { background: linear-gradient(145deg, #2a1454, #171329 45%, #4a147a 75%, #ff9d6c); color: #fff3c4; border-color: #ffe45c; box-shadow: 0 8px 0 #3b147a, 0 0 32px rgba(255, 210, 31, 0.55); animation: legendary-card 1.1s ease-in-out infinite alternate; }
+  .shop-item.rarity-mythic .desc { opacity: 0.92; }
   .shop-item.locked { filter: saturate(0.55) brightness(0.92); }
   .shop-item.locked button:disabled { background: #8a8fa3; }
   .shop-item.equipped { background: linear-gradient(160deg, #effff3, #a9f5c3); border-color: #42e885; box-shadow: 0 8px 0 #11713d, 0 0 24px rgba(66, 232, 133, 0.35); }
@@ -122,6 +124,14 @@
   .shop-item button:active { transform: translateY(3px); box-shadow: 0 1px 0 #1b2a6b; }
   .shop-item button.buy { background: linear-gradient(#ff9b35, #e8590c); }
   .shop-item button:disabled { background: #73ba91; cursor: default; filter: none; }
+  #secret-code { box-sizing: border-box; width: min(900px, 94vw); margin: 6px auto 4px; padding: 14px 16px; border: 4px solid #ffe45c; border-radius: 20px; background: linear-gradient(145deg, rgba(60, 30, 110, 0.95), rgba(20, 16, 60, 0.95)); box-shadow: 0 8px 0 #101d51, 0 0 24px rgba(255, 210, 31, 0.35); }
+  #secret-code h2 { width: auto; margin: 0 0 4px; padding: 0; background: none; border: none; }
+  #secret-code-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+  #secret-code-input { box-sizing: border-box; width: min(360px, 80vw); min-height: 46px; padding: 10px 14px; font-family: inherit; font-size: 20px; font-weight: 800; text-align: center; color: #1b2a6b; background: #fffbd0; border: 3px solid #1b2a6b; border-radius: 12px; }
+  #secret-code-input:disabled { opacity: 0.55; }
+  #secret-code-button { min-height: 46px; padding: 10px 22px; font-family: inherit; font-size: 19px; font-weight: 900; color: #fff; background: linear-gradient(#ff9b35, #e8590c); border: 3px solid #1b2a6b; border-radius: 12px; cursor: pointer; box-shadow: 0 4px 0 #1b2a6b; }
+  #secret-code-button:disabled { background: #8a8fa3; cursor: default; box-shadow: none; }
+  #secret-code-status { margin: 8px 0 0; font-size: 16px; font-weight: 700; color: #ffe9a8; }
   @keyframes legendary-card { to { box-shadow: 0 8px 0 #7b3c12, 0 0 34px rgba(255, 228, 92, 0.75); } }
   .mini-stick { position: relative; display: block; width: 54px; height: 64px; transform-origin: 50% 85%; }
   .shop-item .mini-stick { top: 38px; height: 94px; margin: 14px 0 48px; scale: 1.45; }
@@ -195,8 +205,8 @@
   .mini-stick .hat-spacehat { left: 9px; top: -9px; box-sizing: border-box; width: 37px; height: 37px; border: 4px solid #f4f7ff; border-radius: 50%; background: rgba(159, 255, 243, 0.28); box-shadow: 0 0 7px #36ffe1; }
   .mini-stick .hat-spacehat::after { right: 3px; top: 3px; width: 7px; height: 7px; border-radius: 50%; background: #36ffe1; }
   @keyframes mini-propeller { to { transform: rotate(360deg); } }
-  .skin-neon, .skin-galaxy, .skin-diamond, .skin-frost, .skin-void, .skin-prism, .skin-legend50, .skin-legend100, .skin-legend150, .skin-legend200 { filter: drop-shadow(0 0 6px var(--scarf)); }
-  .mini-stick.skin-prism .head, .mini-stick.skin-prism .body, .mini-stick.skin-legend50 .head, .mini-stick.skin-legend50 .body, .mini-stick.skin-legend150 .head, .mini-stick.skin-legend150 .body, .mini-stick.skin-legend200 .head, .mini-stick.skin-legend200 .body { animation: prism-colors 3s linear infinite; }
+  .mini-stick .skin-neon, .mini-stick .skin-galaxy, .mini-stick .skin-diamond, .mini-stick .skin-frost, .mini-stick .skin-void, .mini-stick .skin-prism, .mini-stick .skin-legend50, .mini-stick .skin-legend100, .mini-stick .skin-legend150, .mini-stick .skin-legend200, .mini-stick .skin-solar-titan, .mini-stick .skin-void-emperor, .mini-stick .skin-crystal-sovereign, .mini-stick .skin-neon-overlord, .mini-stick .skin-diamond-empress { filter: drop-shadow(0 0 9px var(--scarf)); }
+  .mini-stick.skin-prism .head, .mini-stick.skin-prism .body, .mini-stick.skin-legend50 .head, .mini-stick.skin-legend50 .body, .mini-stick.skin-legend150 .head, .mini-stick.skin-legend150 .body, .mini-stick.skin-legend200 .head, .mini-stick.skin-legend200 .body, .mini-stick.skin-solar-titan .head, .mini-stick.skin-solar-titan .body, .mini-stick.skin-void-emperor .head, .mini-stick.skin-void-emperor .body, .mini-stick.skin-crystal-sovereign .head, .mini-stick.skin-crystal-sovereign .body, .mini-stick.skin-neon-overlord .head, .mini-stick.skin-neon-overlord .body, .mini-stick.skin-diamond-empress .head, .mini-stick.skin-diamond-empress .body { animation: prism-colors 3s linear infinite; }
   @keyframes prism-colors { to { filter: hue-rotate(360deg); } }
   .dance-cheer .arm-left { animation: cheer-left 0.6s ease-in-out infinite alternate; }
   .dance-cheer .arm-right { animation: cheer-right 0.6s ease-in-out infinite alternate; }
@@ -353,12 +363,20 @@
     <p id="menu-actions"><button id="shop-button" class="big-button">Shop</button><button id="maker-button" class="big-button" type="button">Level Maker</button><button id="save-button" class="big-button" type="button">Save</button><button id="credits-button" class="big-button" type="button">Credits</button><button id="hardcore-toggle" class="big-button" aria-pressed="false">Hardcore: OFF</button><span id="menu-coins"><span class="coin"></span><span id="menu-coins-number">0</span></span></p>
     <p id="hardcore-help">Want a bigger challenge? Outrun the lava for 50% more coins. Press H to toggle.</p>
     <p id="milestone-help"></p>
-    <p id="level-select-keys"><span class="key">A</span> <span class="key">D</span> push left / right &nbsp;·&nbsp; <span class="key">F</span> flight potion &nbsp;·&nbsp; <span class="key">R</span> restart &nbsp;·&nbsp; <span class="key">L</span> levels &nbsp;·&nbsp; <span class="key">S</span> shop &nbsp;·&nbsp; <span class="key">H</span> hardcore &nbsp;·&nbsp; <span class="key">N</span> music &nbsp;·&nbsp; <span class="key">M</span> mute</p>
+    <p id="level-select-keys"><span class="key">A</span> <span class="key">D</span> push left / right &nbsp;·&nbsp; <span class="key">↓</span> jump &nbsp;·&nbsp; <span class="key">F</span> flight potion &nbsp;·&nbsp; <span class="key">R</span> restart &nbsp;·&nbsp; <span class="key">L</span> levels &nbsp;·&nbsp; <span class="key">S</span> shop &nbsp;·&nbsp; <span class="key">H</span> hardcore &nbsp;·&nbsp; <span class="key">N</span> music &nbsp;·&nbsp; <span class="key">M</span> mute</p>
   </div>
   <div id="shop" class="hidden">
     <h1>SHOP</h1>
     <p id="shop-coins"><span class="coin"></span><span id="shop-coins-number">0</span> coins</p>
     <p>Build your legend! Bigger previews, animated gear, glowing accessories and particle trails.</p>
+    <div id="secret-code">
+      <h2>🔐 Secret code · win a FREE Mythic skin!</h2>
+      <div id="secret-code-row">
+        <input id="secret-code-input" type="text" placeholder="Enter secret code…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Secret code">
+        <button id="secret-code-button" type="button">Redeem Code</button>
+      </div>
+      <p id="secret-code-status"></p>
+    </div>
     <h2>Potions · powerful consumables, one at a time</h2>
     <div class="shop-row">
       <div id="flight-potion-card" class="shop-item rarity-legendary potion-item">
@@ -372,7 +390,7 @@
         <button id="buy-flight-potion" class="buy" type="button">Buy Potion</button>
       </div>
     </div>
-    <h2>Skins · buy with coins, or earn a milestone skin every 50 levels you finish!</h2>
+    <h2>Skins · buy with coins, earn a milestone skin every 50 levels you finish — or grab one of the five Mythic skins for 10,000 coins each!</h2>
     <div id="shop-skins" class="shop-row"></div>
     <h2>Hats · wizards, Vikings, astronauts & more</h2>
     <div id="shop-hats" class="shop-row"></div>
@@ -406,6 +424,7 @@
           <button class="maker-btn" type="button" data-maker-tool="cache">🧰 Coin cache</button>
           <button class="maker-btn" type="button" data-maker-tool="archer">➶ Archer</button>
           <button class="maker-btn" type="button" data-maker-tool="zipline">⌁ Zipline</button>
+          <button class="maker-btn" type="button" data-maker-tool="portal">🔮 Portal (2 clicks)</button>
           <button class="maker-btn danger" type="button" data-maker-tool="erase">✕ Eraser</button>
         </div>
         <p id="maker-message"></p>
@@ -419,16 +438,18 @@
           <button id="maker-undo" class="maker-btn" type="button">↩ Undo</button>
         </div>
         <label class="maker-prop-note" style="display:block;margin-top:10px;"><input id="maker-snowy" type="checkbox"> ❄ Make it a snowy level</label>
+        <label class="maker-prop-note" style="display:block;margin-top:10px;"><input id="maker-castle" type="checkbox"> 🏰 Make it a castle level</label>
         <h2>Start a new level from…</h2>
         <div>
           <button class="maker-btn" type="button" data-maker-template="starter">Starter course</button>
           <button class="maker-btn" type="button" data-maker-template="blank">Blank</button>
           <button class="maker-btn" type="button" data-maker-template="snow">Snowy wind ride</button>
+          <button class="maker-btn" type="button" data-maker-template="castle">🏰 Castle portals</button>
         </div>
         <h2 id="maker-saved-heading">My saved levels (0/10)</h2>
         <div id="maker-saved-list"></div>
         <h2>How to build</h2>
-        <p class="maker-prop-note">1. Pick a tool, then click the grid to place things (ziplines need two clicks).<br>2. Drag empty space to pan. Scroll to zoom.<br>3. Gold ◆ anchors are what your hook grabs — make a trail of them from START to FINISH!<br>4. Press ▶ Playtest to try it, 💾 Save to keep it forever. Saved levels appear at the end of the level select.<br>5. Delete key removes the selected thing. Your work-in-progress saves itself as you go.<br>Custom levels are just for fun — they don't count toward milestone skins and give no shop coins.</p>
+        <p class="maker-prop-note">1. Pick a tool, then click the grid to place things (ziplines and portal ring pairs need two clicks).<br>2. Drag empty space to pan. Scroll to zoom.<br>3. Gold ◆ anchors are what your hook grabs — make a trail of them from START to FINISH!<br>3b. 🔮 Portals come in pairs: click once for one ring, again for its twin — flying into a ring pops you out of the other. 🏰 Tick “castle level” for stone islands, towers and torches.<br>4. Press ▶ Playtest to try it, 💾 Save to keep it forever. Saved levels appear at the end of the level select.<br>5. Delete key removes the selected thing. Your work-in-progress saves itself as you go.<br>Custom levels are just for fun — they don't count toward milestone skins and give no shop coins.</p>
       </div>
     </div>
   </div>

@@ -30,6 +30,8 @@ const SETTINGS = {
   pumpAccel: 16,        // push from A/D while swinging
   airAccel: 9,          // push from A/D while flying
   runSpeed: 7,          // A/D speed on the ground
+  jumpSpeed: 18,        // upward speed of a jump with the bottom arrow key (↓)
+  airJumpSpeed: 15,     // upward speed of the one bonus mid-air jump (↓ again)
   padBounce: 27,        // upward speed from a trampoline
   landBounce: 0.35,     // how bouncy the ground is (0 = no bounce, 1 = full bounce)
 };
@@ -61,6 +63,11 @@ const ARCHER_RULES = {
 // pays 50% more. Premium items are long-term goals earned by replaying levels.
 const COIN_REWARDS = { finish: 5, silver: 12, gold: 20 };
 const FLIGHT_POTION = { price: 500, duration: 6, cacheChance: 0.12 };
+// The one secret shop code. Capitals, extra spaces, hyphens and underscores do
+// not matter (see normalizeSecretCode). It works once per save, ever, and wins
+// a RANDOM one of the five 10,000-coin Mythic skins you do not own yet.
+const SECRET_CODE = 'time to swing';
+const MYTHIC_SKIN_PRICE = 10000;
 const SKINS = [
   { id: 'classic', name: 'Classic', price: 0, color: 0x2a2d45, scarf: 0xff3b30, rarity: 'common', desc: 'The original look' },
   { id: 'cherry', name: 'Cherry', price: 50, color: 0xe84393, scarf: 0xffe14d, rarity: 'common', desc: 'Bright pink and bold' },
@@ -75,6 +82,13 @@ const SKINS = [
   { id: 'frost', name: 'Frost Spirit', price: 550, color: 0x75dfff, scarf: 0xffffff, accessory: 'crystal', glow: 0x164f78, trail: [0xffffff, 0x75dfff, 0x8f7bff], rarity: 'epic', isNew: true, desc: 'Ice crystals and a freezing trail' },
   { id: 'void', name: 'Voidwalker', price: 1000, color: 0x171329, scarf: 0xc368ff, accessory: 'halo', glow: 0x3d1464, trail: [0xc368ff, 0x5b2cff, 0x36ffe1], rarity: 'legendary', isNew: true, desc: 'A dark halo and dimensional energy' },
   { id: 'prism', name: 'Prism Legend', price: 1500, color: 0xff4fd8, scarf: 0xffffff, accessory: 'gem', glow: 0x4a147a, trail: [0xff4fd8, 0xffe14d, 0x36ffe1, 0x8f7bff], rarity: 'legendary', isNew: true, desc: 'Animated rainbow armor and four-color trail' },
+  // Mythic skins: the five ultimate flexes. Each costs 10,000 coins — or type
+  // the secret code in the shop to win ONE of them at random, for free.
+  { id: 'solar-titan', name: 'Solar Titan', price: MYTHIC_SKIN_PRICE, color: 0xffb300, scarf: 0xff5a36, accessory: 'wings', wingColor: 0xffd21f, glow: 0x8a5200, trail: [0xffd21f, 0xff8a36, 0xffffff, 0xff4fd8, 0x36ffe1], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'Living sunlight with blazing wings and a five-colour fire trail!' },
+  { id: 'void-emperor', name: 'Void Emperor', price: MYTHIC_SKIN_PRICE, color: 0x171329, scarf: 0xc368ff, accessory: 'halo', glow: 0x3d1464, trail: [0xc368ff, 0xff4fd8, 0x36ffe1, 0xffffff, 0x5b2cff], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'A black-hole halo and swirling cosmic energy from beyond the stars!' },
+  { id: 'crystal-sovereign', name: 'Crystal Sovereign', price: MYTHIC_SKIN_PRICE, color: 0x75dfff, scarf: 0x8f7bff, accessory: 'crystal', glow: 0x164f78, trail: [0x75dfff, 0xffffff, 0x8f7bff, 0xff4fd8, 0xffe14d], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'A floating mega-crystal crown and a sparkling rainbow-crystal trail!' },
+  { id: 'neon-overlord', name: 'Neon Overlord', price: MYTHIC_SKIN_PRICE, color: 0x0b1026, scarf: 0x36ffe1, accessory: 'visor', glow: 0x063d50, trail: [0x36ffe1, 0xff4fd8, 0xff9d6c, 0xffe14d, 0xffffff], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'A glowing cyber visor and a neon trail faster than the eye!' },
+  { id: 'diamond-empress', name: 'Diamond Empress', price: MYTHIC_SKIN_PRICE, color: 0xe8fbff, scarf: 0xffffff, accessory: 'gem', glow: 0x267a99, trail: [0xffffff, 0x8eeeff, 0xffe14d, 0xff4fd8, 0x8f7bff], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'The hardest shine in the sky, with a gem that sparkles like fireworks!' },
   // Milestone skins cannot be bought with coins. Finish the number of levels in
   // requiredLevels and the skin is added to your collection automatically
   // (see grantMilestoneSkins). One new skin unlocks every 50 levels finished.
@@ -1913,6 +1927,210 @@ function makeSnowLevels() {
 }
 LEVELS.push(...makeSnowLevels());
 
+// Levels 101–150 are a castle siege: much harder than the snowy expedition
+// (longer courses, wider gaps, faster moving anchors, more and quicker
+// archers, fewer rescue trampolines) plus a brand-new mechanic — paired
+// MAGIC PORTALS. Fly into one glowing ring and you pop out of its twin ring
+// further ahead, skipping a stretch of course. The anchor route always
+// stays swingable, so portals are a shortcut (and a way back if you fall),
+// never a blind leap of faith.
+const CASTLE_LEVEL_NAMES = [
+  'Gatehouse Gauntlet', 'Torchlit Towers', 'Portcullis Pass', 'Castle Crash', 'Moat Mayhem',
+  'Battlement Bounce', 'Dungeon Dash', 'Wizard Wing', 'Throne Room Rush', 'Drawbridge Drop',
+  'Rampart Run', 'Stonewall Sprint', 'Crown Jewel Chase', "Dragon's Keep", 'Haunted Halls',
+  'Turret Turbo', 'Knights Patrol', 'Royal Rumble', 'Wizard Window', 'Portal Passage',
+  'Castle Crash II', 'Iron Gate Gauntlet', 'Torchbearer Trail', 'Dungeon Depths', 'Battlements Rush',
+  'Crown Tower Climb', 'Haunted Keep', 'Dragon Scale Ascent', 'Turret Towers', 'Moat Crossing',
+  'Portcullis Peril', 'Wizard Tower Trial', 'Throne of Thorns', 'Drawbridge Dash', 'Rampart Revenge',
+  'Stonekeep Sprint', 'Crownless Chaos', 'Ember Keep', 'Obsidian Ascent', 'Gilded Gatehouse',
+  'Spectral Stronghold', 'Dragon Hoard Dive', 'Knightfall Crossing', 'Haunted Battlements', 'Wizard Portal Plunge',
+  'Royal Vault Rush', 'Castle Kingsfall', 'Eternal Fortress', 'Portal Crown', 'Kingsfall Citadel',
+];
+
+const CASTLE_THEMES = [
+  { skyTop: 0x2b2440, skyMid: 0x6b5b95, horizon: 0xffb36b, sea: 0x4a3f66, cloud: 0xd8cfe8, mountainA: 0x3a3348, mountainB: 0x55486e, snow: 0xe8e0ff },
+  { skyTop: 0x3d1220, skyMid: 0xa52b36, horizon: 0xffa45e, sea: 0x713344, cloud: 0xe9a08e, mountainA: 0x541d31, mountainB: 0x7f2934, snow: 0xffd9b0 },
+  { skyTop: 0x0d2f33, skyMid: 0x2e7d74, horizon: 0xc9f4df, sea: 0x2c5f5a, cloud: 0xd8f4e8, mountainA: 0x1e4d47, mountainB: 0x35685e, snow: 0xe4fff1 },
+  { skyTop: 0x101c3d, skyMid: 0x35527a, horizon: 0xa9c3d9, sea: 0x3d4f6e, cloud: 0xb9c7dc, mountainA: 0x263b5b, mountainB: 0x3f5773, snow: 0xdceaff },
+  { skyTop: 0x070513, skyMid: 0x241344, horizon: 0xff8a36, sea: 0x211b3c, cloud: 0x9a86bd, mountainA: 0x171329, mountainB: 0x35245f, snow: 0xffc98a },
+];
+for (const theme of CASTLE_THEMES) theme.castle = true;   // stone islands, towers and torches (see makeIsland)
+
+function makeCastleLevels() {
+  return CASTLE_LEVEL_NAMES.map((name, index) => {
+    let seed = 27183 + index * 104729;
+    const rnd = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const difficulty = index / (CASTLE_LEVEL_NAMES.length - 1);   // 0 = first castle, 1 = finale
+    const count = 36 + Math.floor(index * 0.45);                  // 36–58 anchors (snowy topped out at 33)
+    const spacing = 13.2 + difficulty * 2.3;                      // gaps start wider than snow and grow wider still
+    const finishY = 10 + Math.round(Math.sin(index * 0.9) * 4 + difficulty * 6);
+    const anchors = [];
+    const pattern = index % 5;
+    let ax = 5;
+    for (let i = 0; i < count; i++) {
+      if (i > 0) ax += spacing + (rnd() - 0.5) * 3.2;
+      const progress = i / (count - 1);
+      const amp = 1.25 + difficulty * 0.7;                        // waves start big and get bigger deeper in the castle
+      const wave = pattern === 0 ? Math.sin(i * 0.7) * 3 * amp
+        : pattern === 1 ? Math.sin(i * 0.48) * 5 * amp
+          : pattern === 2 ? ((i % 6) - 2.5) * 1.35 * amp
+            : pattern === 3 ? Math.sin(i * 1.05) * 4 * amp
+              : Math.sin(i * 0.36) * 6 * amp;
+      const climb = pattern === 4 ? progress * 11 : Math.sin(progress * Math.PI) * difficulty * 9;
+      const finalBlend = Math.max(0, (progress - 0.82) / 0.18);
+      const normalY = 10 + wave + climb + (rnd() - 0.5) * 2;
+      const y = normalY * (1 - finalBlend) + (finishY + 8) * finalBlend;
+      const anchor = { x: Math.round(ax * 10) / 10, y: Math.max(8, Math.round(y * 2) / 2) };
+      // Moving anchors from the 2nd castle level on: every 3rd anchor early,
+      // every 2nd anchor later, sliding further and faster than snowy sliders.
+      const moveEvery = index < 10 ? 3 : 2;
+      if (index >= 1 && i > 3 && i < count - 2 && i % moveEvery === 0) {
+        anchor.move = index % 2
+          ? { dx: 2.1 + difficulty * 1.7, dy: 0, seconds: Math.max(1.9, 3.3 - difficulty * 1.4), start: i * 0.4 }
+          : { dx: 0, dy: 1.8 + difficulty * 1.4, seconds: Math.max(2.1, 3.5 - difficulty * 1.4), start: i * 0.35 };
+      }
+      anchors.push(anchor);
+    }
+    const finishLine = anchors[anchors.length - 1].x + 11.5;   // same last-anchor-to-finish distance as snowy
+
+    // MAGIC PORTALS: pairs of rings straddling the route. The entrance sits at
+    // the bottom of a swing between two anchors; the exit twin sits a few
+    // anchors ahead, also at swing-bottom height, so flying in pops you out
+    // in front of the next stretch — with your speed kept.
+    const portals = [];
+    const pairCount = 2 + Math.floor(difficulty * 2);             // 2 early, up to 4 in the finale
+    const spanBase = 3 + Math.floor(difficulty * 2);              // shortcuts skip 3 anchors early, 5 late
+    const swingBottom = (a, b) => ({
+      x: Math.round(((a.x + b.x) / 2) * 10) / 10,
+      y: Math.max(4, Math.round(((a.y + b.y) / 2 - 6) * 10) / 10),
+    });
+    for (let k = 0; k < pairCount; k++) {
+      const enterIdx = Math.floor(3 + k * (count - 10) / pairCount);
+      const span = Math.min(spanBase + (k % 2), count - 3 - enterIdx);
+      if (span < 2 || enterIdx + span + 1 >= count) continue;
+      portals.push({
+        a: swingBottom(anchors[enterIdx], anchors[enterIdx + 1]),
+        b: swingBottom(anchors[enterIdx + span], anchors[enterIdx + span + 1]),
+        radius: 2.8,
+      });
+    }
+
+    // ZIPLINES on some castle levels: a high cable stretched between two
+    // anchors along the route. Swing through the bottom of the start anchor's
+    // arc while holding to grab the golden handle, ride downhill over the
+    // course, and launch off near the far anchor. The cable is threaded to
+    // stay well clear of every portal ring, so a ride never teleports halfway.
+    const ziplines = [];
+    if (index >= 3 && (index % 2 === 0 || index === CASTLE_LEVEL_NAMES.length - 1)) {
+      const distToSeg = (px, py, x1, y1, x2, y2) => {
+        const dx = x2 - x1, dy = y2 - y1;
+        const t = Math.min(1, Math.max(0, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+      };
+      const spanBase = 12 + Math.floor(difficulty * 8);           // cable spans 12 anchors early, 20 late
+      const preferred = 2 + ((index * 7) % 8);
+      let cable = null;
+      for (let attempt = 0; attempt < 40 && !cable; attempt++) {
+        const startIdx = 2 + ((preferred + attempt * 2) % Math.max(1, count - 16));
+        for (const span of [spanBase, spanBase + 2, spanBase - 2, spanBase + 4]) {
+          const endIdx = startIdx + span;
+          if (endIdx >= count - 2) continue;
+          const a = anchors[startIdx], b = anchors[endIdx];
+          const start = { x: a.x, y: Math.round((a.y - 0.5) * 10) / 10 };
+          const end = { x: b.x, y: Math.round((b.y - 0.5) * 10) / 10 };
+          if (end.y >= start.y - 2) continue;                     // cables run downhill
+          // Your middle rides 1 unit below the cable (handle drop minus centre offset).
+          let clear = true;
+          for (const p of portals) {
+            for (const pt of [p.a, p.b]) {
+              if (distToSeg(pt.x, pt.y, start.x, start.y - 1, end.x, end.y - 1) < 4.2) { clear = false; break; }
+            }
+            if (!clear) break;
+          }
+          if (!clear) continue;
+          cable = {
+            start, end,
+            startBaseY: Math.max(-2, Math.round((start.y - 14) * 10) / 10),
+            endBaseY: Math.max(-2, Math.round((end.y - 12) * 10) / 10),
+            radius: Math.round((5.6 - difficulty * 0.8) * 10) / 10,
+          };
+          break;
+        }
+      }
+      if (cable) ziplines.push(cable);
+    }
+
+    const windZones = [];
+    if (index >= 25) {                                            // chilly drafts through broken windows, deep castle only
+      for (let x = 48, n = 0; x < finishLine - 30; x += 92, n++) {
+        const near = anchors[Math.min(anchors.length - 1, Math.round((x - anchors[0].x) / spacing))];
+        windZones.push({ x, y: Math.max(12, near.y - 1), w: n % 2 ? 17 : 20, h: 30, forceX: 6 + difficulty * 6, forceY: 42 + (n % 3) * 3 });
+      }
+    }
+    const pads = [];
+    for (let i = 7; i < anchors.length - 2; i += 8 + Math.floor(difficulty * 4)) {   // rescue net is tiny
+      pads.push({ x: anchors[i].x + 5, y: Math.max(-2, anchors[i].y - 15), w: 7 });
+    }
+    const boosts = [];
+    if (index >= 6) {
+      for (let i = 8; i < anchors.length - 3; i += 10) {
+        boosts.push({ x: anchors[i].x + 6, y: (anchors[i].y + anchors[i + 1].y) / 2 - 3, vx: 27 + difficulty * 5, vy: 13 + difficulty * 3, radius: 2.2 });
+      }
+    }
+    const archers = [];
+    if (index >= 2) {
+      const archerCount = Math.min(11, 2 + Math.floor((index - 2) / 4));   // up to 11 castle archers
+      for (let i = 0; i < archerCount; i++) {
+        archers.push({
+          x: Math.round((84 + i * (finishLine - 150) / Math.max(1, archerCount - 1)) * 10) / 10,
+          y: Math.max(-1, finishY - 15),
+          range: 30 + difficulty * 5,
+          delay: 1.6 - difficulty * 0.4,
+          interval: 3.6 - difficulty * 1.1,
+          speed: 24 + difficulty * 5,
+          aimLead: 0.7 + difficulty * 0.2,
+          direction: i % 3 === 2 ? 1 : -1,
+        });
+      }
+    }
+    const slowZones = [];
+    if (index >= 18 && index % 3 === 0) {
+      for (let i = 0; i < archers.length; i += 4) {
+        const a = archers[i];
+        slowZones.push({ x: a.x, y: Math.max(12, finishY + 6), w: 24, h: 30, scale: 0.5 });
+      }
+    }
+    const coinCaches = [];
+    const cacheCount = 3 + Math.floor(index / 12);
+    for (let i = 0; i < cacheCount; i++) {
+      const a = anchors[Math.floor((i + 1) * (anchors.length - 2) / (cacheCount + 1))];
+      coinCaches.push({ x: a.x + 3, y: a.y - 7, value: 25 + Math.floor(index / 10) * 5 });
+    }
+    const gold = Math.round(28 + finishLine / 6.8);   // tighter gold times than snowy
+    return {
+      name,
+      tip: index === 0 ? 'NEW: Fly into a glowing MAGIC PORTAL ring and you will pop out of its twin ring further ahead — a shortcut that keeps your speed!'
+        : index === CASTLE_LEVEL_NAMES.length - 1 ? 'KINGSFALL CITADEL! Every portal, zipline, archer and slider at once. Take the crown!'
+          : ziplines.length && index % 10 === 4 ? 'Hold SPACE and swing through the golden ZIPLINE handle to grab on. Release or press ↓ to jump off early!'
+            : index % 10 === 0 ? 'Castle rule: portals come in pairs, and they work both ways. Mind which ring you fly into!'
+              : index % 10 === 5 ? 'Way harder than the snow levels now: watch for archers hiding in the slow zones.' : undefined,
+      castle: true,
+      theme: CASTLE_THEMES[index % CASTLE_THEMES.length],
+      camMinY: 8,
+      start: { x: -2, y: 0 },
+      platforms: [{ x: -3, y: 0, w: 12 }, { x: finishLine + 18, y: finishY, w: 36 }],
+      anchors, portals, ziplines, windZones, pads, boosts, archers, coinCaches, slowZones,
+      finishX: finishLine - 0.5,
+      finishY,
+      coinTimes: { gold, silver: Math.round(gold * 1.35) },
+    };
+  });
+}
+LEVELS.push(...makeCastleLevels());
+
 // ============================================================
 // 3. PHYSICS
 // ============================================================
@@ -1920,6 +2138,11 @@ function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 // The stickman's raised hands sit this far below a zipline cable.
 const ZIPLINE_DROP = 1.65;
+
+// MAGIC PORTALS (castle levels): two rings linked together. Touch one ring
+// and you appear at its twin with your speed kept. The cooldown stops a
+// there-and-back teleport loop in the same breath.
+const PORTAL_RULES = { radius: 3.1, cooldown: 1.0 };
 
 // A "sim" is the stickman's physical state: where it is, how fast it moves,
 // and what it is hanging from.
@@ -1932,6 +2155,8 @@ function createSim(level) {
     ropeGoal: 0,       // the length the rope is reeling in to
     taut: false,       // is the rope pulled tight?
     grounded: true,    // standing on the ground? (the stickman starts on the start island)
+    portalCooldown: 0,  // seconds until a magic portal ring can teleport us again
+    airJumpReady: true, // is the one bonus mid-air jump (↓) available? Landing or grabbing a hook/zipline refills it
     target: -1,        // the anchor we would grab if we pressed the button now
     lastHook: -1,      // the anchor we let go of most recently
     sinceRelease: 99,  // seconds since we last let go
@@ -2110,13 +2335,51 @@ function stepArchers(sim, level, dt) {
   }
 }
 
+// Touch a portal ring and pop out of its twin. Returns true if it teleported.
+// Any hook or zipline is let go (a rope to a far-away anchor would yank you
+// straight back), but your velocity is kept exactly as it was.
+function stepPortals(sim, level) {
+  if (sim.portalCooldown > 0) return false;
+  const pairs = level.portals || [];
+  for (let i = 0; i < pairs.length; i++) {
+    const ends = [[pairs[i].a, pairs[i].b], [pairs[i].b, pairs[i].a]];   // portals work both ways
+    for (const [from, to] of ends) {
+      const radius = from.radius || pairs[i].radius || PORTAL_RULES.radius;
+      if (Math.hypot(sim.x - from.x, sim.y + 0.65 - from.y) > radius) continue;
+      sim.x = to.x;
+      sim.y = to.y - 0.65;                     // our middle (y + 0.65) lands on the twin ring's middle
+      if (sim.hook >= 0) {
+        sim.lastHook = sim.hook;
+        sim.sinceRelease = 0;
+        sim.hook = -1;
+        sim.taut = false;
+      }
+      if (sim.zip >= 0) {
+        sim.zip = -1;
+        sim.zipCooldown = 0.55;
+      }
+      sim.grounded = false;
+      sim.portalCooldown = PORTAL_RULES.cooldown;
+      sim.events.push('portal:' + i);
+      return true;
+    }
+  }
+  return false;
+}
+
 // Move the stickman forward in time by dt seconds.
 // input.hold = is the hook button held down?   input.move = -1 (left), 0, or +1 (right)
+// input.jumpPressed = did the jump key (↓) just go down since the last step? (optional)
 function stepPhysics(sim, level, input, dt) {
   const S = SETTINGS;
   sim.t += dt;
   sim.sinceRelease += dt;
   sim.zipCooldown = Math.max(0, sim.zipCooldown - dt);
+  sim.portalCooldown = Math.max(0, (sim.portalCooldown || 0) - dt);
+  // A jump press is used up by the first physics step that sees it, so one
+  // tap of ↓ cannot jump twice when several steps run in one picture.
+  const jumpPressed = Boolean(input.jumpPressed);
+  if (input.jumpPressed) input.jumpPressed = false;
 
   // --- Wind currents (snow levels): rectangles that push and lift the player.
   // The strength breathes in and out like a gust, so timing matters: ride a
@@ -2147,6 +2410,7 @@ function stepPhysics(sim, level, input, dt) {
     sim.x += sim.vx * dt;
     sim.y += sim.vy * dt;
     sim.flightTime = Math.max(0, sim.flightTime - dt);
+    stepPortals(sim, level);
     stepCoinCaches(sim, level);
     stepArchers(sim, level, dt);
     if (sim.flightTime === 0) sim.events.push('flight-end');
@@ -2154,8 +2418,19 @@ function stepPhysics(sim, level, input, dt) {
   }
 
   // --- Ziplines: grab a nearby golden handle, ride, or jump off ---
-  if (sim.zip >= 0) {
+  let jumped = false;
+  if (sim.zip >= 0 && jumpPressed) {
+    // ↓ jumps off the cable: let go, keep your speed along it, and fly up.
+    sim.zip = -1;
+    sim.zipCooldown = 0.55;
+    sim.sinceRelease = 0;
+    sim.vx *= S.releaseBoost;
+    sim.vy = Math.max(sim.vy * S.releaseBoost, S.jumpSpeed);
+    sim.events.push('jump');
+    jumped = true;
+  } else if (sim.zip >= 0) {
     if (stepZipline(sim, level.ziplines[sim.zip], input, dt)) {
+      stepPortals(sim, level);
       stepCoinCaches(sim, level);                          // treasure can be collected from the cable
       stepArchers(sim, level, dt);                         // arrows keep flying during a cable ride
       return;
@@ -2173,8 +2448,10 @@ function stepPhysics(sim, level, input, dt) {
       sim.hook = -1;
       sim.taut = false;
       sim.lastHook = -1;
+      sim.airJumpReady = true;   // grabbing the cable refills the mid-air jump
       sim.events.push('zipline:' + i);
       stepZipline(sim, z, input, dt);
+      stepPortals(sim, level);
       stepCoinCaches(sim, level);
       stepArchers(sim, level, dt);
       return;
@@ -2182,8 +2459,18 @@ function stepPhysics(sim, level, input, dt) {
   }
   sim.target = sim.hook < 0 ? findAnchor(sim, level) : -1;
 
-  // --- Hook on, or let go ---
-  if (sim.hook >= 0 && !input.hold) {
+  // --- Hook on, let go, or jump off with ↓ ---
+  if (jumpPressed && !jumped && sim.hook >= 0) {
+    // ↓ while swinging: let go and jump. Your swing speed stays, plus an upward kick.
+    sim.lastHook = sim.hook;
+    sim.sinceRelease = 0;
+    sim.hook = -1;
+    sim.taut = false;
+    sim.vx *= S.releaseBoost;
+    sim.vy = Math.max(sim.vy * S.releaseBoost, S.jumpSpeed);
+    sim.events.push('jump');
+    jumped = true;
+  } else if (sim.hook >= 0 && !input.hold) {
     sim.lastHook = sim.hook;
     sim.sinceRelease = 0;
     sim.hook = -1;
@@ -2191,7 +2478,7 @@ function stepPhysics(sim, level, input, dt) {
     sim.vx *= S.releaseBoost;
     sim.vy *= S.releaseBoost;
     sim.events.push('release');
-  } else if (sim.hook < 0 && input.hold && sim.target >= 0) {
+  } else if (sim.hook < 0 && !jumped && input.hold && sim.target >= 0) {
     const a = anchorAt(level.anchors[sim.target], sim.t, anchorNow);
     const d = Math.hypot(a.x - sim.x, a.y - sim.y);
     sim.hook = sim.target;
@@ -2200,7 +2487,24 @@ function stepPhysics(sim, level, input, dt) {
     // Standing on the ground? Then reel in far enough to lift the stickman off it.
     if (sim.grounded) sim.ropeGoal = Math.min(sim.ropeGoal, Math.max(S.ropeMin, a.y - sim.y - 0.5));
     sim.taut = false;
+    sim.airJumpReady = true;   // grabbing a hook refills the mid-air jump
     sim.events.push('hook:' + sim.hook);
+  }
+
+  // --- Jump (↓): on the ground, or the one bonus jump in mid-air ---
+  // Jumping off a hook or zipline above already used this press. The mid-air
+  // jump comes back on landing or on a new grab, so tapping ↓ forever
+  // cannot make the stickman fly.
+  if (jumpPressed && !jumped) {
+    if (sim.grounded) {
+      sim.vy = S.jumpSpeed;
+      sim.grounded = false;
+      sim.events.push('jump');
+    } else if (sim.airJumpReady !== false) {
+      sim.airJumpReady = false;
+      sim.vy = S.airJumpSpeed;
+      sim.events.push('jump');
+    }
   }
 
   // --- Forces ---
@@ -2277,11 +2581,15 @@ function stepPhysics(sim, level, input, dt) {
           sim.vy = 0;
         }
         sim.grounded = sim.vy === 0;
+        if (sim.grounded) sim.airJumpReady = true;   // landing refills the mid-air jump
         if (!wasGrounded) sim.events.push('land');
         break;
       }
     }
   }
+
+  // --- Magic portals: touch a ring, pop out of its twin (speed kept) ---
+  stepPortals(sim, level);
 
   // --- Trampolines ---
   if (sim.vy < 0) {
@@ -2528,7 +2836,7 @@ function buildScenery(xFrom, xTo, seaY, theme = {}) {
   // Floating islands in the background (they slide past slowly because they are far away).
   for (let i = 0; i < 9; i++) {
     const w = range(rnd, 7, 16);
-    const island = makeIsland(w, 6, 100 + i, theme.snowy);
+    const island = makeIsland(w, 6, 100 + i, theme.snowy, theme.castle);
     island.position.set(range(rnd, xFrom - 40, xTo + 40), range(rnd, seaY + 6, 46), range(rnd, -120, -40));
     island.scale.setScalar(range(rnd, 0.7, 1.3));
     sceneryGroup.add(island);
@@ -2626,38 +2934,73 @@ function makeTree(kind, snowy = false) {
 
 // A floating island: grass on top, dirt, then rock tapering to a point.
 // Snowy islands (levels 51-100) swap the green for white snow and ice-blue rock.
-function makeIsland(width, depth = 8, seed = 1, snowy = false) {
+// Castle islands (levels 101-150) are grey stone with battlements, torches and
+// corner towers instead of trees and flowers.
+function makeIsland(width, depth = 8, seed = 1, snowy = false, castle = false) {
   const rnd = makeRandom(seed);
   const g = new THREE.Group();
 
-  const side = mat(snowy ? 0xa8dcf2 : 0x4cc733);
-  const top = texturedMat(snowy
-    ? checkerTexture('#ffffff', '#d9f2ff', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
-    : checkerTexture('#62dc46', '#4fcb35', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4))));
+  const side = mat(castle ? 0x8b93a8 : snowy ? 0xa8dcf2 : 0x4cc733);
+  const top = texturedMat(castle
+    ? checkerTexture('#a39cb5', '#7d7690', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
+    : snowy
+      ? checkerTexture('#ffffff', '#d9f2ff', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
+      : checkerTexture('#62dc46', '#4fcb35', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4))));
   const grass = new THREE.Mesh(new THREE.BoxGeometry(width, 0.7, depth), [side, side, top, side, side, side]);
   grass.position.y = -0.35;                                   // the top surface sits exactly at y = 0
   g.add(grass);
 
-  const dirt = new THREE.Mesh(new THREE.BoxGeometry(width * 0.97, 1.0, depth * 0.97), mat(snowy ? 0x9db8c8 : 0xc98b4a));
+  const dirt = new THREE.Mesh(new THREE.BoxGeometry(width * 0.97, 1.0, depth * 0.97), mat(castle ? 0x6e6878 : snowy ? 0x9db8c8 : 0xc98b4a));
   dirt.position.y = -1.2;
   g.add(dirt);
 
   const rockHeight = Math.min(width, 16) * 0.5;
-  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(snowy ? 0x8fa8bc : 0x9b5d34));
+  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(castle ? 0x5c5666 : snowy ? 0x8fa8bc : 0x9b5d34));
   rock.scale.set(width * 0.9, rockHeight, depth * 0.9);
   rock.position.y = -1.7 - rockHeight / 2;
   rock.rotation.y = Math.PI / 7;
   g.add(rock);
 
   // Scenery: trees at the back, flowers at the front (the stickman runs down the middle).
-  const treeCount = Math.max(1, Math.round(width / 5));
-  for (let i = 0; i < treeCount; i++) {
+  if (!castle) for (let i = 0; i < Math.max(1, Math.round(width / 5)); i++) {
     const tree = makeTree(snowy ? 'pine' : (rnd() < 0.4 ? 'pine' : 'round'), snowy);   // snowy islands grow snow-capped pines
     tree.position.set(range(rnd, -width / 2 + 1.2, width / 2 - 1.2), 0, range(rnd, -depth / 2 + 0.8, -depth / 2 + 2.2));
     tree.scale.setScalar(range(rnd, 0.85, 1.25));
     g.add(tree);
   }
-  if (snowy) {
+  if (castle) {
+    // Stone castle dressing at the back (the stickman runs down the middle):
+    // battlements along the back edge, unlit torches, and a tower with a cone
+    // roof and flag in each back corner of wide islands (start/finish).
+    const stoneDark = mat(0x554e66);
+    const roofMat = mat(0x7542b8);
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb21f, fog: false });
+    for (let x = -width / 2 + 0.9; x < width / 2 - 0.4; x += 1.9) {
+      const crenel = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 0.7), stoneDark);
+      crenel.position.set(x, 0.45, -depth / 2 + 0.45);
+      g.add(crenel);
+    }
+    if (width >= 12) {
+      for (const x of [-width / 3, 0, width / 3]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 1.7, 5), mat(0x3a2c1c));
+        pole.position.set(x, 0.85, -depth / 2 + 1.15);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.85, 5), flameMat);
+        flame.position.set(x, 2.05, -depth / 2 + 1.15);
+        g.add(pole, flame);
+      }
+      for (const corner of [-1, 1]) {
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.4, 4.2, 7), stoneDark);
+        tower.position.set(corner * (width / 2 - 1.7), 2.1, -depth / 2 + 1.5);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(1.75, 2.1, 7), roofMat);
+        roof.position.set(tower.position.x, 5.25, tower.position.z);
+        const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.4, 4), mat(0x2a2d45));
+        flagPole.position.set(tower.position.x, 6.5, tower.position.z);
+        const flag = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 0.08), mat(0xff3b30));
+        flag.position.set(tower.position.x - corner * 0.6, 6.95, tower.position.z);
+        g.add(tower, roof, flagPole, flag);
+      }
+    }
+  } else if (snowy) {
     // Snowballs instead of flowers, plus icicles hanging under the front edge.
     const ballCount = Math.round(width * 0.6);
     for (let i = 0; i < ballCount; i++) {
@@ -2717,6 +3060,35 @@ function makeBoostRing(boost) {
   }
   group.add(ring, inner, arrows);
   return { group, ring, inner, arrows, flash: 0 };
+}
+
+// One end of a magic portal: a glowing ring with a shimmering disc in the
+// middle. Two rings share a colour pair, so matching twins are easy to spot.
+const PORTAL_COLORS = [
+  [0xc368ff, 0x36ffe1], [0xff9d6c, 0xffe14d], [0x63ff8f, 0x36c5ff], [0xff4fd8, 0x8f7bff], [0xff5a5a, 0xffb21f],
+];
+function makePortalRing(pos, colors) {
+  const group = new THREE.Group();
+  group.position.set(pos.x, pos.y, 0);
+  const outer = new THREE.Mesh(
+    new THREE.TorusGeometry(2.4, 0.22, 6, 24),
+    new THREE.MeshLambertMaterial({ color: colors[0], emissive: colors[0], emissiveIntensity: 0.55, flatShading: true }),
+  );
+  const inner = new THREE.Mesh(
+    new THREE.TorusGeometry(1.85, 0.08, 5, 24),
+    new THREE.MeshBasicMaterial({ color: colors[1], fog: false }),
+  );
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(2.15, 24),
+    new THREE.MeshBasicMaterial({ color: colors[0], transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  disc.position.z = -0.15;
+  group.add(outer, inner, disc);
+  return { group, outer, inner, disc };
+}
+function makePortal(pair, pairIndex) {
+  const colors = PORTAL_COLORS[pairIndex % PORTAL_COLORS.length];
+  return { a: makePortalRing(pair.a, colors), b: makePortalRing(pair.b, colors), flash: 0 };
 }
 
 function makePad(pad, snowy = false) {
@@ -3088,6 +3460,7 @@ let archerViews = [];
 let arrowViews = [];
 let slowZoneViews = [];
 let windZoneViews = [];
+let portalViews = [];
 let cacheViews = [];
 let starView = null;
 let starBaseY = 0;
@@ -3104,10 +3477,11 @@ function buildLevel(level) {
   arrowViews = [];
   slowZoneViews = [];
   windZoneViews = [];
+  portalViews = [];
   cacheViews = [];
 
   for (const p of level.platforms) {
-    const island = makeIsland(p.w, 8, Math.round(p.x) + 50, level.snowy);
+    const island = makeIsland(p.w, 8, Math.round(p.x) + 50, level.snowy, level.castle);
     island.position.set(p.x, p.y, 0);
     levelGroup.add(island);
   }
@@ -3154,6 +3528,11 @@ function buildLevel(level) {
     levelGroup.add(view.group);
     windZoneViews.push(view);
   }
+  (level.portals || []).forEach((pair, i) => {
+    const view = makePortal(pair, i);
+    levelGroup.add(view.a.group, view.b.group);
+    portalViews.push(view);
+  });
   for (const archer of level.archers || []) {
     const view = makeArcher(archer);
     levelGroup.add(view.group);
@@ -3637,6 +4016,8 @@ const sounds = {
   release: () => beep(720, 300, 0.1, 'sine', 0.09),
   catch: () => beep(170, 120, 0.06, 'square', 0.04),
   bounce: () => beep(190, 640, 0.22, 'sine', 0.12),
+  jump: () => beep(320, 760, 0.12, 'triangle', 0.09),
+  portal: () => { beep(280, 1150, 0.22, 'sine', 0.1); beep(1150, 420, 0.18, 'triangle', 0.07, 0.08); },
   boost: () => beep(240, 1200, 0.24, 'sawtooth', 0.09),
   arrow: () => beep(980, 180, 0.13, 'triangle', 0.075),
   slow: () => beep(520, 130, 0.35, 'sine', 0.075),
@@ -3778,9 +4159,9 @@ function updateMusic() {
 // ============================================================
 // 7. INPUT
 // ============================================================
-const input = { hold: false, move: 0 };
-const NO_INPUT = { hold: false, move: 0 };
-const keys = { hook: new Set(), left: new Set(), right: new Set() };
+const input = { hold: false, move: 0, jumpPressed: false };
+const NO_INPUT = { hold: false, move: 0, jumpPressed: false };
+const keys = { hook: new Set(), left: new Set(), right: new Set(), jump: new Set() };
 let pointerHeld = false;
 let inputBlocked = false;        // true right after a restart, until the button is let go
 
@@ -3789,6 +4170,7 @@ function readInput() {
   if (!held) inputBlocked = false;
   input.hold = held && !inputBlocked;
   input.move = (keys.right.size > 0 ? 1 : 0) - (keys.left.size > 0 ? 1 : 0);
+  if (state !== 'playing') input.jumpPressed = false;  // a ↓ tap on a menu/retry screen must not jump after the (re)start
 }
 
 function wakeAudio() {           // browsers only allow sound after the player does something
@@ -3809,9 +4191,12 @@ const KEY_GROUPS = {
   Space: 'hook', ArrowUp: 'hook', KeyW: 'hook',
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right',
+  ArrowDown: 'jump',   // the bottom arrow key jumps
 };
 
 window.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;  // typing a secret code (or a level name) must not trigger game shortcuts like S or Space
   if (state === 'maker') {                             // the level maker handles its own keys (Esc, Delete...)
     if (KEY_GROUPS[e.code]) e.preventDefault();
     return;
@@ -3820,6 +4205,7 @@ window.addEventListener('keydown', (e) => {
   if (group) {
     e.preventDefault();                                       // stop the page from scrolling
     if (!e.repeat && group === 'hook') pressHookButton();
+    if (!e.repeat && group === 'jump') { wakeAudio(); input.jumpPressed = true; }  // physics uses this up on its next step
     keys[group].add(e.code);
   } else if (e.code === 'KeyR') {
     restart();
@@ -3866,6 +4252,8 @@ window.addEventListener('blur', () => {                               // never l
   keys.hook.clear();
   keys.left.clear();
   keys.right.clear();
+  keys.jump.clear();
+  input.jumpPressed = false;
   pointerHeld = false;
 });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -3896,6 +4284,9 @@ const hud = {
   shopShirts: document.getElementById('shop-shirts'),
   shopDances: document.getElementById('shop-dances'),
   shopMessage: document.getElementById('shop-message'),
+  secretCodeInput: document.getElementById('secret-code-input'),
+  secretCodeButton: document.getElementById('secret-code-button'),
+  secretCodeStatus: document.getElementById('secret-code-status'),
   hardcoreToggle: document.getElementById('hardcore-toggle'),
   hardcoreHelp: document.getElementById('hardcore-help'),
   milestoneHelp: document.getElementById('milestone-help'),
@@ -4009,6 +4400,7 @@ function loadProfile() {
     flightPotion: 0,
     ownedSkins: ['classic'], ownedHats: ['none'], ownedShirts: ['none'], ownedDances: ['cheer'],
     selectedSkin: 'classic', selectedHat: 'none', selectedShirt: 'none', selectedDance: 'cheer',
+    secretCodeRedeemed: false, secretCodeReward: null,   // the secret code works once, ever
   };
   try {
     const saved = JSON.parse(localStorage.getItem(PROFILE_KEY));
@@ -4016,6 +4408,8 @@ function loadProfile() {
     const coins = Number(saved.coins);
     profile.coins = Number.isFinite(coins) ? clamp(Math.floor(coins), 0, 999999) : 0;
     profile.flightPotion = saved.flightPotion === 1 ? 1 : 0; // inventory is always capped at one
+    profile.secretCodeRedeemed = saved.secretCodeRedeemed === true;
+    profile.secretCodeReward = SKINS.some((skin) => skin.mythic && skin.id === saved.secretCodeReward) ? saved.secretCodeReward : null;
     // New clothing slots get their free default items when an old save opens.
     for (const type of Object.values(SHOP_TYPES)) {
       for (const item of type.items) {
@@ -4243,6 +4637,8 @@ function renderLevelCards() {
       + (beatenHardcore ? '<span class="hardcore-complete">★ HARDCORE BEATEN</span>' : '')
       + (lv.custom ? '<span class="mechanic">★ MY LEVEL</span>' : '')
       + (lv.snowy ? '<span class="mechanic">SNOWY</span>' : '')
+      + (lv.castle ? '<span class="mechanic">CASTLE</span>' : '')
+      + (lv.portals?.length ? '<span class="mechanic">MAGIC PORTALS</span>' : '')
       + (lv.boosts?.length ? '<span class="mechanic">BOOST RINGS</span>' : '')
       + (lv.ziplines?.length ? '<span class="mechanic">MASSIVE ZIPLINE</span>' : '')
       + (lv.archers?.length ? `<span class="mechanic">${lv.archers.length} ARCHER${lv.archers.length === 1 ? '' : 'S'}</span>` : '')
@@ -4444,6 +4840,9 @@ function handleEvents() {
     } else if (e === 'land') {
       burst(sim.x, sim.y + 0.2, 0xffffff, 5, 4, 0.35);
       sounds.land();
+    } else if (e === 'jump') {
+      burst(sim.x, sim.y + 0.2, 0xffffff, 7, 5, 0.35);
+      sounds.jump();
     } else if (e.startsWith('boost:')) {
       const i = Number(e.slice(6));
       boostViews[i].flash = 1;
@@ -4502,6 +4901,13 @@ function handleEvents() {
       burst(sim.x, sim.y + ZIPLINE_DROP, 0xffffff, 8, 8, 0.5);
       showNotice('BIG AIR!', 1);
       sounds.release();
+    } else if (e.startsWith('portal:')) {
+      const i = Number(e.slice(7));
+      if (portalViews[i]) portalViews[i].flash = 1;
+      burst(sim.x, sim.y + 0.65, 0xc368ff, 14, 8, 0.55);
+      burst(sim.x, sim.y + 0.65, 0x36ffe1, 10, 7, 0.45);
+      showNotice('PORTAL!', 0.8);
+      sounds.portal();
     } else if (e.startsWith('bounce:')) {
       const i = Number(e.slice(7));
       padViews[i].squash = 1;
@@ -4819,6 +5225,16 @@ function updateWorld(dt) {
       arrow.mesh.position.set(v.ux * (arrow.offset + bob), v.uy * (arrow.offset + bob), 1.05);
     }
   }
+  for (let i = 0; i < portalViews.length; i++) {
+    const v = portalViews[i];
+    v.flash = Math.max(0, v.flash - dt * 2.5);
+    for (const ring of [v.a, v.b]) {
+      ring.outer.rotation.z += dt * 1.4;
+      ring.inner.rotation.z -= dt * 2.2;
+      ring.disc.material.opacity = 0.14 + Math.sin(clock * 5 + i * 1.3) * 0.05;
+      ring.group.scale.setScalar(1 + Math.sin(clock * 3 + i) * 0.03 + v.flash * 0.45);
+    }
+  }
   if (sim.windZone >= 0 && level.windZones) {          // kicked-up snow while riding a current
     windParticleTimer -= dt;
     if (windParticleTimer <= 0) {
@@ -4981,7 +5397,7 @@ function frame(now) {
   if (speedText !== speedoText) { speedoNumber.textContent = speedText; speedoText = speedText; }
   const hint = clock < noticeUntil ? notice
     : state === 'playing' && hooksThisSession < 3 && levelIndex === 0
-      ? `Hold ${KEY('SPACE')} or the mouse button to hook &nbsp;·&nbsp; let go to fly`
+      ? `Hold ${KEY('SPACE')} or the mouse button to hook &nbsp;·&nbsp; let go to fly &nbsp;·&nbsp; ${KEY('↓')} jump`
       : '';
   if (hint !== lastHint) { hud.hint.innerHTML = hint; lastHint = hint; }
 
@@ -5036,7 +5452,7 @@ function renderShop() {
         + `<span class="desc">${item.desc}</span>`
         + `<span class="price">${item.requiredLevels
           ? (locked ? `Locked · ${finishedLevels}/${item.requiredLevels} levels finished` : `★ Earned at ${item.requiredLevels} levels`)
-          : (item.price ? `<span class="coin"></span>${item.price}` : 'Free')}</span>`;
+          : (item.price ? `<span class="coin"></span>${item.price.toLocaleString()}` : 'Free')}</span>`;
       const button = document.createElement('button');
       button.textContent = equipped ? 'Equipped' : locked ? `Locked · ${finishedLevels}/${item.requiredLevels}` : owned ? 'Equip' : 'Buy';
       button.disabled = equipped || locked;
@@ -5048,6 +5464,7 @@ function renderShop() {
     }
   }
   renderPotionShop();
+  renderSecretCodeStatus();
 }
 
 function buyOrEquip(kind, id) {
@@ -5067,7 +5484,7 @@ function buyOrEquip(kind, id) {
   if (!owned) {
     if (profile.coins < item.price) {
       const needed = item.price - profile.coins;
-      hud.shopMessage.textContent = `You need ${needed} more coin${needed === 1 ? '' : 's'} for ${item.name}. Finish levels quickly to earn more!`;
+      hud.shopMessage.textContent = `You need ${needed.toLocaleString()} more coin${needed === 1 ? '' : 's'} for ${item.name}. Finish levels quickly to earn more!`;
       sounds.no();
       return;
     }
@@ -5081,6 +5498,56 @@ function buyOrEquip(kind, id) {
   profile[type.selected] = id;
   if (kind !== 'Dances') applySkin();
   saveProfile();
+  renderShop();
+}
+
+// --- Secret code: one free Mythic skin, chosen at random, once ever ---
+function normalizeSecretCode(text) {
+  return String(text || '').toLowerCase().trim().replace(/[\s_-]+/g, ' ');
+}
+
+function renderSecretCodeStatus() {
+  const used = profile.secretCodeRedeemed === true;
+  const prize = SKINS.find((skin) => skin.id === profile.secretCodeReward);
+  hud.secretCodeInput.disabled = used;
+  hud.secretCodeButton.disabled = used;
+  hud.secretCodeButton.textContent = used ? 'Code Used ✓' : 'Redeem Code';
+  hud.secretCodeStatus.textContent = used
+    ? `✓ Already redeemed${prize ? ` — you won the ${prize.name}!` : ''} One code works only once, ever.`
+    : 'Type the secret code and press Redeem (or Enter). One use only — and the Mythic skin you win is random, you cannot choose!';
+  if (used) hud.secretCodeInput.value = '';
+}
+
+function redeemSecretCode() {
+  wakeAudio();
+  if (profile.secretCodeRedeemed === true) {
+    hud.shopMessage.textContent = 'That secret code has already been redeemed. It only works once, ever!';
+    sounds.no();
+    renderSecretCodeStatus();
+    return;
+  }
+  if (normalizeSecretCode(hud.secretCodeInput.value) !== SECRET_CODE) {
+    hud.shopMessage.textContent = "Hmm, that code didn't work. Check the spelling and try again!";
+    sounds.no();
+    return;
+  }
+  // You don't get to choose: a random Mythic skin you do not own yet.
+  const pool = SKINS.filter((skin) => skin.mythic && !profile.ownedSkins.includes(skin.id));
+  if (!pool.length) {
+    hud.shopMessage.textContent = 'You already own all five Mythic skins, so there is nothing new to win. Your code was NOT used up!';
+    sounds.no();
+    return;
+  }
+  const prize = pool[Math.floor(Math.random() * pool.length)];
+  profile.secretCodeRedeemed = true;      // used up for good, even after closing the game
+  profile.secretCodeReward = prize.id;
+  profile.ownedSkins.push(prize.id);
+  profile.selectedSkin = prize.id;        // winner is equipped straight away, like a purchase
+  applySkin();
+  saveProfile();
+  hud.secretCodeInput.value = '';
+  hud.shopMessage.textContent = `🎉 SECRET CODE! You won the ${prize.name} Mythic skin FREE (worth ${MYTHIC_SKIN_PRICE.toLocaleString()} coins) — picked at random for you, and now equipped! The code cannot be used again.`;
+  sounds.win();
   renderShop();
 }
 
@@ -5108,6 +5575,13 @@ document.getElementById('credits-button').addEventListener('click', showCredits)
 document.getElementById('credits-back').addEventListener('click', showLevelSelect);
 document.getElementById('hardcore-toggle').addEventListener('click', () => { wakeAudio(); toggleHardcore(); });
 document.getElementById('shop-back').addEventListener('click', closeShop);
+document.getElementById('secret-code-button').addEventListener('click', redeemSecretCode);
+document.getElementById('secret-code-input').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  e.stopPropagation();
+  redeemSecretCode();
+});
 document.getElementById('buy-flight-potion').addEventListener('click', () => { wakeAudio(); buyFlightPotion(); });
 document.getElementById('potion-status').addEventListener('click', activateFlightPotion);
 
@@ -5117,7 +5591,8 @@ document.getElementById('potion-status').addEventListener('click', activateFligh
 // A maker draft is a plain list of things (anchors, platforms, boosts...).
 // Saving turns a draft into a real level (see draftToLevel) and adds it to
 // the end of LEVELS, so your levels play with all the usual game rules:
-// wind currents, archers, slow-mo zones, ziplines, snow and all.
+// wind currents, archers, slow-mo zones, ziplines, magic portals, snow
+// and castles and all.
 const CUSTOM_LEVELS_KEY = 'stickman-swing-custom-levels-v1';
 const MAKER_DRAFT_KEY = 'stickman-swing-maker-draft-v1';
 const MAKER_MAX_LEVELS = 10;
@@ -5126,6 +5601,7 @@ const makerCanvas = document.getElementById('maker-canvas');
 const makerCtx = makerCanvas.getContext('2d');
 const makerNameInput = document.getElementById('maker-name');
 const makerSnowyInput = document.getElementById('maker-snowy');
+const makerCastleInput = document.getElementById('maker-castle');
 const makerPropsEl = document.getElementById('maker-props');
 const makerSavedListEl = document.getElementById('maker-saved-list');
 const makerMessageEl = document.getElementById('maker-message');
@@ -5135,7 +5611,7 @@ function makerNum(value, fallback) { const n = Number(value); return Number.isFi
 function makerPoint(p, fallback) { return { x: makerNum(p && p.x, fallback.x), y: makerNum(p && p.y, fallback.y) }; }
 const MAKER_LISTS = {
   anchor: 'anchors', platform: 'platforms', pad: 'pads', boost: 'boosts',
-  wind: 'windZones', slow: 'slowZones', cache: 'coinCaches', archer: 'archers', zipline: 'ziplines',
+  wind: 'windZones', slow: 'slowZones', cache: 'coinCaches', archer: 'archers', zipline: 'ziplines', portal: 'portals',
 };
 
 // Clean up any draft (from a save file or a template) so every field exists
@@ -5143,10 +5619,12 @@ const MAKER_LISTS = {
 function normalizeDraft(input) {
   const d = input && typeof input === 'object' ? input : {};
   const list = (key, make) => (Array.isArray(d[key]) ? d[key] : []).map(make).filter(Boolean);
+  const castle = Boolean(d.castle);   // a level is snowy OR castle, never both (castle wins)
   return {
     id: typeof d.id === 'string' && d.id ? d.id : makerNewId(),
     name: (typeof d.name === 'string' && d.name.trim() ? d.name.trim() : 'My Level').slice(0, 40),
-    snowy: Boolean(d.snowy),
+    snowy: Boolean(d.snowy) && !castle,
+    castle,
     start: makerPoint(d.start, { x: 0, y: 0 }),
     finish: makerPoint(d.finish, { x: 80, y: 6 }),
     platforms: list('platforms', (p) => ({ x: makerNum(p.x, 0), y: makerNum(p.y, 0), w: clamp(makerNum(p.w, 12), 2, 60) })),
@@ -5169,6 +5647,12 @@ function normalizeDraft(input) {
       const start = makerPoint(z.start, { x: 0, y: 20 }), end = makerPoint(z.end, { x: 40, y: 12 });
       return Math.hypot(end.x - start.x, end.y - start.y) > 4 ? { start, end } : null;
     }),
+    // A portal pair is two rings linked together — same shape the game plays with.
+    portals: list('portals', (p) => {
+      const a = makerPoint(p.a, { x: 0, y: 10 }), b = makerPoint(p.b, { x: 40, y: 12 });
+      return Math.hypot(b.x - a.x, b.y - a.y) > 4
+        ? { a, b, radius: clamp(makerNum(p.radius, 2.8), 1.5, 5) } : null;
+    }),
   };
 }
 
@@ -5176,6 +5660,24 @@ function starterDraft(kind = 'starter') {
   const base = { id: makerNewId(), start: { x: 0, y: 0 }, finish: { x: 84, y: 6 } };
   if (kind === 'blank') {
     return normalizeDraft({ ...base, name: 'My Blank Level', platforms: [{ x: 42, y: -4, w: 14 }], anchors: [{ x: 14, y: 13 }, { x: 30, y: 16 }, { x: 46, y: 14 }, { x: 62, y: 15 }] });
+  }
+  if (kind === 'castle') {
+    // A ready-made castle course: stone anchors route, a portal shortcut in
+    // the middle, a long zipline over the back half, one archer and a cache.
+    return normalizeDraft({
+      ...base, name: 'Castle Portal Course', castle: true, finish: { x: 185, y: 10 },
+      platforms: [{ x: 58, y: -3, w: 16 }, { x: 112, y: -2, w: 14 }],
+      anchors: [
+        { x: 14, y: 13 }, { x: 27, y: 17 }, { x: 40, y: 15 }, { x: 53, y: 19 }, { x: 66, y: 16 },
+        { x: 79, y: 20 }, { x: 92, y: 17 }, { x: 105, y: 21 }, { x: 118, y: 17 }, { x: 131, y: 15 },
+        { x: 144, y: 18 }, { x: 157, y: 16 }, { x: 170, y: 19 },
+      ],
+      pads: [{ x: 33, y: -2, w: 9 }, { x: 86, y: -1, w: 9 }, { x: 150, y: -2, w: 9 }],
+      portals: [{ a: { x: 59.5, y: 11.5 }, b: { x: 111.5, y: 13 }, radius: 2.8 }],
+      ziplines: [{ start: { x: 79, y: 19.5 }, end: { x: 170, y: 18.5 } }],
+      archers: [{ x: 124, y: 2, direction: -1, range: 29, delay: 1.5, interval: 3.4, speed: 22, aimLead: 0.85 }],
+      coinCaches: [{ x: 98, y: 11, value: 25 }],
+    });
   }
   if (kind === 'snow') {
     return normalizeDraft({
@@ -5214,15 +5716,22 @@ function draftToLevel(draftRaw) {
   const length = Math.max(10, d.finish.x - d.start.x);
   const gold = Math.max(10, Math.round(15 + length / 5));
   let theme = {};
-  if (d.snowy) {
+  if (d.castle) {
+    let hash = 0;
+    for (const ch of d.id) hash += ch.charCodeAt(0);
+    theme = { ...CASTLE_THEMES[hash % CASTLE_THEMES.length] };
+  } else if (d.snowy) {
     let hash = 0;
     for (const ch of d.id) hash += ch.charCodeAt(0);
     theme = { ...SNOW_THEMES[hash % SNOW_THEMES.length] };
   }
   return {
     name: d.name, custom: true, customId: d.id, bestKey: 'custom:' + d.id,
-    tip: d.snowy ? 'My snowy level! Ride the WIND CURRENTS up and forwards!' : 'My own level! Swing from the gold anchors to FINISH!',
-    snowy: d.snowy, snowDensity: d.snowy ? 0.75 : 0, theme,
+    tip: d.castle ? 'My castle level! Fly through the MAGIC PORTALS and mind the archers!'
+      : d.snowy ? 'My snowy level! Ride the WIND CURRENTS up and forwards!'
+        : d.portals.length ? 'My level has MAGIC PORTALS! Fly into a ring, pop out of its twin!'
+          : 'My own level! Swing from the gold anchors to FINISH!',
+    castle: d.castle, snowy: d.snowy, snowDensity: d.snowy ? 0.75 : 0, theme,
     camMinY: Math.min(8, Math.floor(d.start.y)),
     start: { ...d.start },
     platforms: [
@@ -5233,6 +5742,7 @@ function draftToLevel(draftRaw) {
     anchors: d.anchors, pads: d.pads, boosts: d.boosts,
     windZones: d.windZones, slowZones: d.slowZones, coinCaches: d.coinCaches, archers: d.archers,
     ziplines: d.ziplines.map((z) => ({ start: { ...z.start }, end: { ...z.end }, startBaseY: z.start.y - 10, endBaseY: z.end.y - 10, radius: 5 })),
+    portals: d.portals.map((p) => ({ a: { ...p.a }, b: { ...p.b }, radius: p.radius })),
     finishX: d.finish.x, finishY: d.finish.y,
     coinTimes: { gold, silver: Math.round(gold * 1.35) },
   };
@@ -5258,6 +5768,7 @@ let makerTool = 'select';
 let makerSel = { type: null, index: -1 };
 let makerDrag = null;
 let makerPendingZip = null;
+let makerPendingPortal = null;   // first ring clicked, waiting for its twin
 let makerMouseWorld = { x: 0, y: 0 };
 const makerHistory = [];
 
@@ -5284,6 +5795,7 @@ function makerFitView() {
   for (const p of makerDraft.platforms) { add(p.x - p.w / 2, p.y); add(p.x + p.w / 2, p.y); }
   for (const a of makerDraft.anchors) add(a.x, a.y);
   for (const z of makerDraft.ziplines) { add(z.start.x, z.start.y); add(z.end.x, z.end.y); }
+  for (const p of makerDraft.portals) { add(p.a.x, p.a.y); add(p.b.x, p.b.y); }
   for (const key of ['windZones', 'slowZones']) for (const z of makerDraft[key]) { add(z.x - z.w / 2, z.y - z.h / 2); add(z.x + z.w / 2, z.y + z.h / 2); }
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
@@ -5326,24 +5838,25 @@ function makerBBox(type, obj) {
     case 'cache': return { cx: obj.x, cy: obj.y + 0.5, w: 3.2, h: 2.8 };
     case 'archer': return { cx: obj.x, cy: obj.y + 1.1, w: 3.6, h: 4.6 };
     case 'zipline': return { cx: (obj.start.x + obj.end.x) / 2, cy: (obj.start.y + obj.end.y) / 2, w: Math.abs(obj.end.x - obj.start.x) + 2, h: Math.abs(obj.end.y - obj.start.y) + 2 };
+    case 'portal': return { cx: (obj.a.x + obj.b.x) / 2, cy: (obj.a.y + obj.b.y) / 2, w: Math.abs(obj.b.x - obj.a.x) + obj.radius * 2 + 1, h: Math.abs(obj.b.y - obj.a.y) + obj.radius * 2 + 1 };
     case 'anchor': return { cx: obj.x, cy: obj.y, w: 2.8 + (obj.move ? Math.abs(obj.move.dx) * 2 : 0), h: 2.8 + (obj.move ? Math.abs(obj.move.dy) * 2 : 0) };
     default: return { cx: obj.x || 0, cy: obj.y || 0, w: 2, h: 2 };
   }
 }
-function drawMakerPlatform(x, y, w, snowy) {
+function drawMakerPlatform(x, y, w, snowy, castle = false) {
   const top = makerWorldToScreen(x - w / 2, y);
   const bodyH = Math.max(6, 1.7 * makerView.scale);
   const s = makerView.scale;
-  makerCtx.fillStyle = snowy ? '#a8dcf2' : '#c98b4a';
+  makerCtx.fillStyle = castle ? '#7d7690' : snowy ? '#a8dcf2' : '#c98b4a';
   makerCtx.fillRect(top.x, top.y, w * s, bodyH);
   makerCtx.beginPath();
   makerCtx.moveTo(top.x, top.y + bodyH);
   makerCtx.lineTo(top.x + w * s / 2, top.y + bodyH + Math.min(52, w * s * 0.3));
   makerCtx.lineTo(top.x + w * s, top.y + bodyH);
   makerCtx.closePath();
-  makerCtx.fillStyle = snowy ? '#8fa8bc' : '#9b5d34';
+  makerCtx.fillStyle = castle ? '#554e66' : snowy ? '#8fa8bc' : '#9b5d34';
   makerCtx.fill();
-  makerCtx.fillStyle = snowy ? '#ffffff' : '#58d13d';
+  makerCtx.fillStyle = castle ? '#a39cb5' : snowy ? '#ffffff' : '#58d13d';
   makerCtx.fillRect(top.x, top.y, w * s, Math.max(3, 0.5 * s));
 }
 function drawMaker() {
@@ -5352,7 +5865,8 @@ function drawMaker() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const sky = ctx.createLinearGradient(0, 0, 0, H);
-  if (makerDraft.snowy) { sky.addColorStop(0, '#5b8fd6'); sky.addColorStop(0.6, '#bfe4f8'); sky.addColorStop(1, '#ffffff'); }
+  if (makerDraft.castle) { sky.addColorStop(0, '#2b2440'); sky.addColorStop(0.6, '#6b5b95'); sky.addColorStop(1, '#ffb36b'); }
+  else if (makerDraft.snowy) { sky.addColorStop(0, '#5b8fd6'); sky.addColorStop(0.6, '#bfe4f8'); sky.addColorStop(1, '#ffffff'); }
   else { sky.addColorStop(0, '#3f9be0'); sky.addColorStop(0.6, '#8fd0ff'); sky.addColorStop(1, '#d8f4ff'); }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, H);
@@ -5366,6 +5880,7 @@ function drawMaker() {
   for (let gy = Math.floor(bottomW / 5) * 5; gy <= topW; gy += 5) { const p = makerWorldToScreen(0, gy); ctx.moveTo(0, p.y); ctx.lineTo(W, p.y); }
   ctx.stroke();
   const snowy = makerDraft.snowy;
+  const castle = makerDraft.castle;
   // slow-mo and wind zones first (translucent backgrounds)
   for (const z of makerDraft.slowZones) {
     const r = makerRect(z.x, z.y, z.w, z.h);
@@ -5399,16 +5914,45 @@ function drawMaker() {
     ctx.fillStyle = '#e8590c';
     ctx.fillRect(b.x - 3, b.y - 3, 6, 6);
   }
+  // magic portal pairs: two glowing rings (same colour = linked twins)
+  makerDraft.portals.forEach((p, i) => {
+    const colors = PORTAL_COLORS[i % PORTAL_COLORS.length];
+    const css = (c) => '#' + c.toString(16).padStart(6, '0');
+    const ca = makerWorldToScreen(p.a.x, p.a.y), cb = makerWorldToScreen(p.b.x, p.b.y);
+    ctx.setLineDash([5, 5]);
+    ctx.globalAlpha = 0.45; ctx.strokeStyle = css(colors[0]); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(ca.x, ca.y); ctx.lineTo(cb.x, cb.y); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    for (const c of [ca, cb]) {
+      const rr = Math.max(9, p.radius * s);
+      ctx.fillStyle = css(colors[0]); ctx.globalAlpha = 0.18;
+      ctx.beginPath(); ctx.arc(c.x, c.y, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1; ctx.strokeStyle = css(colors[0]); ctx.lineWidth = Math.max(2, 0.3 * s);
+      ctx.beginPath(); ctx.arc(c.x, c.y, rr, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = css(colors[1]); ctx.lineWidth = Math.max(1.5, 0.12 * s);
+      ctx.beginPath(); ctx.arc(c.x, c.y, rr * 0.68, 0, Math.PI * 2); ctx.stroke();
+    }
+  });
   if (makerPendingZip) {
     const a = makerWorldToScreen(makerPendingZip.x, makerPendingZip.y);
     const b = makerWorldToScreen(makerMouseWorld.x, makerMouseWorld.y);
     ctx.setLineDash([6, 5]); ctx.strokeStyle = '#ffd21f'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
   }
+  if (makerPendingPortal) {
+    const a = makerWorldToScreen(makerPendingPortal.x, makerPendingPortal.y);
+    const b = makerWorldToScreen(makerMouseWorld.x, makerMouseWorld.y);
+    ctx.setLineDash([6, 5]); ctx.strokeStyle = '#c368ff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+    for (const c of [a, b]) {
+      ctx.strokeStyle = '#c368ff'; ctx.lineWidth = Math.max(2, 0.3 * s);
+      ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(9, 2.8 * s), 0, Math.PI * 2); ctx.stroke();
+    }
+  }
   // platforms, then the START and FINISH islands
-  for (const p of makerDraft.platforms) drawMakerPlatform(p.x, p.y, p.w, snowy);
-  drawMakerPlatform(makerDraft.start.x, makerDraft.start.y, 12, snowy);
-  drawMakerPlatform(makerDraft.finish.x, makerDraft.finish.y, 36, snowy);
+  for (const p of makerDraft.platforms) drawMakerPlatform(p.x, p.y, p.w, snowy, castle);
+  drawMakerPlatform(makerDraft.start.x, makerDraft.start.y, 12, snowy, castle);
+  drawMakerPlatform(makerDraft.finish.x, makerDraft.finish.y, 36, snowy, castle);
   ctx.font = '900 13px "Trebuchet MS", Arial, sans-serif';
   ctx.textAlign = 'center';
   const sp = makerWorldToScreen(makerDraft.start.x, makerDraft.start.y);
@@ -5516,6 +6060,7 @@ function makerHitTest(w) {
     || tryList('anchor', (a) => makerDistPx(w.x, w.y, a.x, a.y) < Math.max(near, 1.1 * makerView.scale))
     || tryList('archer', (a) => Math.abs(w.x - a.x) <= 1.8 && w.y >= a.y - 2.6 && w.y <= a.y + 2.4)
     || tryList('pad', (p) => Math.abs(w.x - p.x) <= p.w / 2 && w.y >= p.y - 1.1 && w.y <= p.y + 0.4)
+    || tryList('portal', (p) => makerDistPx(w.x, w.y, p.a.x, p.a.y) < Math.max(near, p.radius * makerView.scale) || makerDistPx(w.x, w.y, p.b.x, p.b.y) < Math.max(near, p.radius * makerView.scale))
     || tryList('zipline', (z) => makerSegmentPx(z, w.x, w.y) < near)
     || tryList('wind', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
     || tryList('slow', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
@@ -5553,6 +6098,18 @@ makerCanvas.addEventListener('pointerdown', (e) => {
   const w = makerScreenToWorld(e);
   makerMouseWorld = w;
   try { makerCanvas.setPointerCapture(e.pointerId); } catch { /* synthetic clicks in tests have no real pointer */ }
+  if (makerTool === 'portal') {
+    const p = { x: makerSnap(w.x), y: makerSnap(w.y) };
+    if (!makerPendingPortal) { makerPendingPortal = p; drawMaker(); }
+    else {
+      makerPushHistory();
+      makerDraft.portals.push({ a: makerPendingPortal, b: p, radius: 2.8 });
+      makerSel = { type: 'portal', index: makerDraft.portals.length - 1 };
+      makerPendingPortal = null;
+      makerAfterChange();
+    }
+    return;
+  }
   if (makerTool === 'zipline') {
     const p = { x: makerSnap(w.x), y: makerSnap(w.y) };
     if (!makerPendingZip) { makerPendingZip = p; drawMaker(); }
@@ -5584,7 +6141,7 @@ makerCanvas.addEventListener('pointerdown', (e) => {
     makerDrag = {
       mode: 'obj', moved: false,
       base: obj && obj.x !== undefined ? { x: obj.x, y: obj.y } : null,
-      orig: hit.type === 'zipline' ? JSON.parse(JSON.stringify(obj)) : null,
+      orig: (hit.type === 'zipline' || hit.type === 'portal') ? JSON.parse(JSON.stringify(obj)) : null,
       grab: w,
     };
     refreshMakerProps();
@@ -5599,7 +6156,7 @@ makerCanvas.addEventListener('pointermove', (e) => {
   if (state !== 'maker') return;
   const w = makerScreenToWorld(e);
   makerMouseWorld = w;
-  if (!makerDrag) { if (makerPendingZip) drawMaker(); return; }
+  if (!makerDrag) { if (makerPendingZip || makerPendingPortal) drawMaker(); return; }
   if (makerDrag.mode === 'pan') {
     makerView.x -= (e.clientX - makerDrag.lastX) / makerView.scale;
     makerView.y -= (e.clientY - makerDrag.lastY) / makerView.scale;
@@ -5610,10 +6167,15 @@ makerCanvas.addEventListener('pointermove', (e) => {
   const obj = makerSelectedObject();
   if (!obj) return;
   makerDrag.moved = true;
-  if (makerDrag.orig) {           // zipline: move both ends together
+  if (makerDrag.orig) {           // zipline/portal: move both ends together
     const dx = makerSnap(w.x - makerDrag.grab.x), dy = makerSnap(w.y - makerDrag.grab.y);
-    obj.start = { x: makerDrag.orig.start.x + dx, y: makerDrag.orig.start.y + dy };
-    obj.end = { x: makerDrag.orig.end.x + dx, y: makerDrag.orig.end.y + dy };
+    if (makerDrag.orig.start) {
+      obj.start = { x: makerDrag.orig.start.x + dx, y: makerDrag.orig.start.y + dy };
+      obj.end = { x: makerDrag.orig.end.x + dx, y: makerDrag.orig.end.y + dy };
+    } else {
+      obj.a = { x: makerDrag.orig.a.x + dx, y: makerDrag.orig.a.y + dy };
+      obj.b = { x: makerDrag.orig.b.x + dx, y: makerDrag.orig.b.y + dy };
+    }
   } else if (makerDrag.base) {
     obj.x = makerSnap(w.x + (makerDrag.base.x - makerDrag.grab.x));
     obj.y = makerSnap(w.y + (makerDrag.base.y - makerDrag.grab.y));
@@ -5639,7 +6201,7 @@ makerCanvas.addEventListener('wheel', (e) => {
   makerView.y = before.y + (sy - makerCssH / 2) / makerView.scale;
   drawMaker();
 }, { passive: false });
-makerCanvas.addEventListener('contextmenu', () => { makerPendingZip = null; drawMaker(); });
+makerCanvas.addEventListener('contextmenu', () => { makerPendingZip = null; makerPendingPortal = null; drawMaker(); });
 
 // --- Settings panel for the selected thing ---
 function makerRangeRow(label, field, min, max, step, value) {
@@ -5652,11 +6214,15 @@ function refreshMakerProps() {
     makerPropsEl.innerHTML = '<p class="maker-prop-note">Click something with the ✋ Select tool to move it or change its settings here.</p>';
     return;
   }
-  const names = { start: 'START flag', finish: 'FINISH gate', anchor: 'Anchor ◆', platform: 'Platform', pad: 'Trampoline', boost: 'Boost ring', wind: 'Wind zone', slow: 'Slow-mo zone', cache: 'Coin cache', archer: 'Archer', zipline: 'Zipline' };
+  const names = { start: 'START flag', finish: 'FINISH gate', anchor: 'Anchor ◆', platform: 'Platform', pad: 'Trampoline', boost: 'Boost ring', wind: 'Wind zone', slow: 'Slow-mo zone', cache: 'Coin cache', archer: 'Archer', zipline: 'Zipline', portal: 'Magic portal 🔮' };
   let html = `<p class="maker-prop-note"><b style="color:#ffe45c">${names[makerSel.type]}</b> — drag it to move it.</p>`;
   if (makerSel.type === 'zipline') {
     const len = Math.round(Math.hypot(obj.end.x - obj.start.x, obj.end.y - obj.start.y));
     html += `<p class="maker-prop-note">Length: ${len} spaces. Drag it to move both ends together.</p>`;
+  } else if (makerSel.type === 'portal') {
+    const len = Math.round(Math.hypot(obj.b.x - obj.a.x, obj.b.y - obj.a.y));
+    html += `<p class="maker-prop-note">Rings are ${len} spaces apart. Fly into one ring, pop out of the other — it works both ways! Drag to move both rings together.</p>`;
+    html += makerRangeRow('Ring size (bigger = easier to jump into)', 'radius', 1.5, 5, 0.1, obj.radius);
   } else {
     html += `<label>Sideways position X</label><input type="number" data-field="x" step="0.5" value="${obj.x}">`;
     html += `<label>Height position Y</label><input type="number" data-field="y" step="0.5" value="${obj.y}">`;
@@ -5731,12 +6297,14 @@ makerPropsEl.addEventListener('click', (e) => { if (e.target.id === 'maker-delet
 function makerSyncInputs() {
   makerNameInput.value = makerDraft.name;
   makerSnowyInput.checked = makerDraft.snowy;
+  makerCastleInput.checked = makerDraft.castle;
 }
 function undoMaker() {
   if (!makerHistory.length) { makerMessage('Nothing to undo yet.', 'err'); return; }
   makerDraft = normalizeDraft(JSON.parse(makerHistory.pop()));
   makerSel = { type: null, index: -1 };
   makerPendingZip = null;
+  makerPendingPortal = null;
   makerSyncInputs(); persistMakerWork(); drawMaker(); refreshMakerProps();
   makerMessage('Undone!', 'ok');
 }
@@ -5747,6 +6315,7 @@ function loadMakerDraft(draft) {
   makerDraft = normalizeDraft(draft);
   makerSel = { type: null, index: -1 };
   makerPendingZip = null;
+  makerPendingPortal = null;
   makerSyncInputs(); persistMakerWork();
   makerFitView(); refreshMakerProps();
   makerMessage(`Loaded “${makerDraft.name}”.`, 'ok');
@@ -5788,6 +6357,7 @@ function makerValidate() {
   if (!makerDraft.name.trim()) errs.push('Give your level a name in the top box first.');
   if (!makerDraft.anchors.length) errs.push('Add at least one gold ◆ anchor for your hook to grab!');
   if (makerDraft.finish.x < makerDraft.start.x + 15) errs.push('Move the FINISH gate further right of START (at least 15 spaces).');
+  if (makerDraft.portals.some((p) => Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) <= 4)) errs.push('Portal rings need to be more than 4 spaces apart. Drag a portal pair further apart!');
   return errs;
 }
 function makerSyncName() {
@@ -5827,6 +6397,7 @@ function setMakerTool(tool) {
   document.querySelectorAll('[data-maker-tool]').forEach((btn) => btn.classList.toggle('active', btn.dataset.makerTool === tool));
   makerCanvas.style.cursor = tool === 'select' ? 'default' : tool === 'erase' ? 'not-allowed' : 'crosshair';
   if (tool !== 'zipline') makerPendingZip = null;
+  if (tool !== 'portal') makerPendingPortal = null;
   drawMaker();
 }
 function hideMakerOverlay() { if (makerEl) makerEl.classList.add('hidden'); }
@@ -5857,12 +6428,14 @@ document.getElementById('maker-zoom-out').addEventListener('click', () => { make
 document.querySelectorAll('[data-maker-tool]').forEach((btn) => btn.addEventListener('click', () => setMakerTool(btn.dataset.makerTool)));
 document.querySelectorAll('[data-maker-template]').forEach((btn) => btn.addEventListener('click', () => loadMakerDraft(starterDraft(btn.dataset.makerTemplate))));
 makerNameInput.addEventListener('input', () => { makerDraft.name = makerNameInput.value; persistMakerWork(); drawMaker(); });
-makerSnowyInput.addEventListener('change', () => { makerPushHistory(); makerDraft.snowy = makerSnowyInput.checked; makerAfterChange(); });
+makerSnowyInput.addEventListener('change', () => { makerPushHistory(); makerDraft.snowy = makerSnowyInput.checked; if (makerDraft.snowy) { makerDraft.castle = false; makerCastleInput.checked = false; } makerAfterChange(); });
+makerCastleInput.addEventListener('change', () => { makerPushHistory(); makerDraft.castle = makerCastleInput.checked; if (makerDraft.castle) { makerDraft.snowy = false; makerSnowyInput.checked = false; } makerAfterChange(); });
 window.addEventListener('resize', () => { if (state === 'maker') makerResize(); });
 window.addEventListener('keydown', (e) => {
   if (state !== 'maker') return;
   if (e.code === 'Escape') {
-    if (makerPendingZip) { makerPendingZip = null; drawMaker(); }
+    if (makerPendingPortal) { makerPendingPortal = null; drawMaker(); }
+    else if (makerPendingZip) { makerPendingZip = null; drawMaker(); }
     else closeMaker();
     return;
   }
@@ -5888,6 +6461,9 @@ window.game = {
   SETTINGS,
   HARDCORE,
   LEVELS,
+  SKINS,
+  SECRET_CODE,
+  redeemSecretCode,
   restart,
   startLevel,
   nextLevel,
@@ -5906,6 +6482,7 @@ window.game = {
   showShop,
   rewardForTime,
   get coins() { return profile.coins; },
+  get secretCodeRedeemed() { return profile.secretCodeRedeemed === true; },
   get profile() { return JSON.parse(JSON.stringify(profile)); },
   get windZone() { return sim.windZone; },
   maker: {
