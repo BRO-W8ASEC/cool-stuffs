@@ -1,2 +1,5 @@
 node_modules/
 .DS_Store
+# Levels players publish through the game server (created on first publish).
+published-levels.json
+published-levels.json.tmp

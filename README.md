@@ -172,6 +172,22 @@ off near the far anchor — or release early (or press `↓`) to jump off. Castl
 placed to stay clear of the portal rings, so a ride never teleports halfway. Their level cards
 show the **MASSIVE ZIPLINE** badge.
 
+## Space Expedition (Levels 153–200) and Moon Gravity
+
+After the two up-and-down courses (**Skyward Staircase** and **Cloudfall Drop**, levels 151–152),
+48 space levels run from **Lunar Launch** to **Moonfall Marathon**. Islands become grey
+moon-rock with craters and glowing crystals, planets (one ringed!) and a starfield hang in the
+dark sky behind the course, and the skies run through five deep-space palettes.
+
+The brand-new mechanic is **🌙 Moon Gravity**: glowing purple zones where gravity drops to
+about a third of normal (weaker still deeper in). Inside a zone your swings float wide and
+slow, jumps hang in the air, and letting go near the top of a swing sends you drifting a long
+way — the HUD shows `MOON GRAVITY · % GRAVITY` while you are inside. The anchor route always
+works in normal gravity too, so moon zones reward smooth, gentle swinging. Deeper levels add
+wormhole portal pairs, skyhook ziplines, solar-wind currents and time-dilation slow zones.
+Finishing all **200 levels** earns the **Universe Crown** milestone skin. The Level Maker has a
+**🌙 Moon gravity** tool, and published levels can use it too.
+
 ## Boost Rings
 
 Level 6 introduces glowing **cyan boost rings**, and several later levels use them too. Fly through
@@ -270,12 +286,28 @@ click the grid to place things:
 **▶ Playtest** tries your level right away. **💾 Save level** keeps it forever (up to 10 levels):
 saved levels appear at the end of the level select with a **★ MY LEVEL** badge, plus a snow badge
 if you ticked *Make it a snowy level* (or a castle badge and a portal badge). Work in progress saves itself in the browser as you edit.
-Starter/blank/snowy/castle templates are one click away — the **🏰 Castle portals** template is a
+Starter/blank/snowy/castle templates are one click away, plus **⬆ Upward tower** and
+**⬇ Downhill drop** for courses that climb or dive instead of going right (FINISH just needs to
+be at least 15 spaces from START, in any direction; the last two built-in courses,
+**Skyward Staircase** and **Cloudfall Drop**, do the same) — the **🏰 Castle portals** template is a
 ready-made stone course with a portal shortcut, a long zipline, an archer and a coin cache, or
 tick *Make it a castle level* on any draft for grey stone islands with battlements, torches and
 corner towers under a castle sky (a level is snowy **or** castle, never both). Custom levels are just for fun: they don't count
 toward milestone skins, don't unlock story levels, and pay **no shop coins** — neither the finish
 reward nor their coin caches add anything to your shop balance.
+
+## Published levels 🌍
+
+In the Level Maker's side panel, type your creator name and press **🚀 Publish to everyone**.
+The server saves the level in `published-levels.json`, and every player who opens the game
+through that server can play it from the **🌍 Published Levels** button on the main menu
+(searchable by level name or creator, with play counts) — published levels also appear at the
+end of the normal level select with a **🌍 PUBLISHED** badge. The hub's **↻ Refresh** button
+picks up levels other players have just published. Only the browser that published a level can
+**Unpublish** it again. Deleting your saved copy with ✕ in the Level Maker only removes it from
+your browser — the published copy stays online for everyone until you unpublish it in the hub. Publishing needs the game opened through the server (`npm start`, then
+`http://localhost:3000`) — a level published this way is shared with everyone using that same
+server, and like maker levels it pays no shop coins.
 
 ## Coins and the shop
 
@@ -284,6 +316,10 @@ Every finish earns **5 coins**. Beat the silver or gold target shown on a level 
 levels and their treasure routes to keep saving up for expensive items.
 
 Open the **Shop** from the level select or press `S`. Coins buy stickman skins, clothes, and victory dances.
+The shop has a **search box**, **All / Owned ✓ / Not owned** filters, and **sorting** (featured,
+price either way, or name). The header shows your **collection progress** (`🏆 Collection: X/Y`)
+with a progress bar, cards you cannot afford yet say how many coins you still need, and the
+**🎲 Surprise me!** button equips a random outfit from everything you own.
 There are **22 skins, 10 hat choices, 10 shirt choices, and 9 dances**—51 cosmetic items, plus the
 consumable Flight Potion—with
 common, rare, epic, legendary, mythic, and milestone rarities. The shop has large animated previews, NEW badges, and

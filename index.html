@@ -27,6 +27,8 @@
   #slowmo-status { position: absolute; top: 84px; left: 22px; font-size: 17px; font-weight: 900; color: #9ffff3; }
   #wind-status { position: absolute; top: 117px; left: 22px; font-size: 17px; font-weight: 900; color: #bffcff; text-shadow: 0 2px 0 rgba(16, 40, 93, 0.55), 0 0 10px rgba(168, 244, 255, 0.7); }
   #wind-status.hidden { display: none; }
+  #moon-status { position: absolute; top: 150px; left: 22px; font-size: 17px; font-weight: 900; color: #d9c8ff; text-shadow: 0 2px 0 rgba(40, 20, 90, 0.55), 0 0 10px rgba(190, 170, 255, 0.7); }
+  #moon-status.hidden { display: none; }
   #slowmo-status.hidden { display: none; }
   #potion-status { position: absolute; top: 88px; right: 22px; padding: 6px 12px; border: 3px solid #9ffff3; border-radius: 12px; color: #10285d; background: linear-gradient(#d9ffff, #70e9ff); font-family: inherit; font-size: 15px; font-weight: 900; text-shadow: none; box-shadow: 0 4px 0 #1b2a6b; pointer-events: auto; cursor: pointer; }
   #potion-status.active { color: #fff; background: linear-gradient(#c368ff, #663399); border-color: #ffe45c; animation: potion-hud-pulse 0.6s ease-in-out infinite alternate; }
@@ -86,6 +88,7 @@
   .big-button:active { transform: translateY(4px); box-shadow: 0 2px 0 #1b2a6b; }
   #menu-coins { font-size: 24px; font-weight: 900; color: #ffe45c; margin-left: 14px; }
   #save-button, #credits-button, #hardcore-toggle { margin-left: 12px; }
+  #published-button { margin-left: 12px; }
   #menu-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
   #menu-actions .big-button, #menu-actions #menu-coins { margin-left: 0; }
   #hardcore-toggle.active { color: #fff; background: linear-gradient(#ff6a35, #c82d16); border-color: #671b20; box-shadow: 0 6px 0 #671b20; }
@@ -241,6 +244,42 @@
   @keyframes moonwalk { from { transform: translateX(-8px) rotate(-8deg); } to { transform: translateX(8px) rotate(-8deg); } }
   @keyframes tornado { 0% { transform: rotateY(0deg) translateY(0); } 50% { transform: rotateY(180deg) translateY(-6px); } 100% { transform: rotateY(360deg) translateY(0); } }
   #shop-message { min-height: 28px; max-width: 90vw; font-size: 21px; font-weight: 800; color: #ffe45c; margin: 10px 0; }
+  /* Shop helpers: search, ownership filter, sorting, collection progress. */
+  #shop-tools { box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; width: min(1100px, 94vw); margin: 8px auto 2px; padding: 12px 14px; border: 3px solid #38549a; border-radius: 16px; background: rgba(116, 146, 255, 0.13); }
+  #shop-search { box-sizing: border-box; width: min(300px, 76vw); min-height: 42px; padding: 8px 12px; font-family: inherit; font-size: 17px; font-weight: 800; color: #1b2a6b; background: #fff; border: 3px solid #38549a; border-radius: 11px; }
+  #shop-sort { box-sizing: border-box; min-height: 42px; padding: 8px 10px; font-family: inherit; font-size: 16px; font-weight: 800; color: #1b2a6b; background: #fff; border: 3px solid #38549a; border-radius: 11px; }
+  .shop-filter-btn { min-height: 42px; padding: 8px 16px; font-family: inherit; font-size: 16px; font-weight: 900; color: #1b2a6b; background: linear-gradient(#dfe9ff, #b9cdf5); border: 3px solid #1b2a6b; border-radius: 11px; cursor: pointer; box-shadow: 0 3px 0 #1b2a6b; }
+  .shop-filter-btn.active { color: #fff; background: linear-gradient(#ff9b35, #e8590c); }
+  #shop-random { min-height: 42px; padding: 8px 16px; font-family: inherit; font-size: 16px; font-weight: 900; color: #1b2a6b; background: linear-gradient(#ffe45c, #ffb21f); border: 3px solid #1b2a6b; border-radius: 11px; cursor: pointer; box-shadow: 0 3px 0 #1b2a6b; }
+  #shop-collection { font-size: 19px; font-weight: 900; color: #9ffff3; margin: 10px 0 4px; }
+  #shop-collection-bar { box-sizing: border-box; width: min(520px, 80vw); height: 16px; margin: 0 auto 4px; border: 3px solid #1b2a6b; border-radius: 10px; background: rgba(27, 42, 107, 0.7); overflow: hidden; }
+  #shop-collection-fill { width: 0; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #63ff8f, #ffe45c, #ff9d2e); transition: width 0.3s; }
+  .shop-empty { width: 100%; font-size: 16px; font-weight: 800; color: #bcd2ff; }
+  .shop-item button.cant-afford { filter: saturate(0.45) brightness(0.85); }
+  /* The published-levels hub: levels other players have shared through the server. */
+  #published { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 22px 0 30px; text-align: center; background: linear-gradient(rgba(8, 25, 74, 0.95), rgba(24, 18, 72, 0.97)); pointer-events: auto; overflow: auto; scrollbar-color: #8f7bff #101d51; }
+  #published.hidden { display: none; }
+  #published h1 { font-size: clamp(40px, 7vh, 66px); margin: 0; color: #ffe45c; letter-spacing: 3px; text-shadow: 0 7px 0 #1b2a6b, 3px 0 0 #1b2a6b, -3px 0 0 #1b2a6b, 0 -3px 0 #1b2a6b, 0 0 24px rgba(255, 228, 92, 0.35); }
+  #published p { font-size: 20px; font-weight: 800; margin: 6px 0; max-width: 92vw; }
+  #published-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 12px 0 4px; }
+  #published-search { box-sizing: border-box; width: min(340px, 80vw); min-height: 44px; padding: 8px 14px; font-family: inherit; font-size: 18px; font-weight: 800; color: #1b2a6b; background: #fff; border: 3px solid #38549a; border-radius: 12px; }
+  #published-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; width: min(1200px, 96vw); padding: 14px 4px 6px; }
+  .published-card { box-sizing: border-box; width: 250px; padding: 14px 12px 12px; border-radius: 18px; border: 4px solid #1b2a6b; background: linear-gradient(#ffe45c, #ffb21f); color: #1b2a6b; text-shadow: none; display: flex; flex-direction: column; align-items: center; gap: 4px; box-shadow: 0 8px 0 #1b2a6b; }
+  .published-card .name { font-size: 23px; font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; }
+  .published-card .byline { font-size: 16px; font-weight: 800; opacity: 0.85; }
+  .published-card .meta { font-size: 14px; font-weight: 800; opacity: 0.75; }
+  .published-card .best { font-size: 14px; font-weight: 800; color: #075d74; }
+  .published-card .badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .published-card .mechanic { font-size: 11px; font-weight: 900; letter-spacing: 0.5px; color: #075d74; background: #9ffff3; border-radius: 7px; padding: 2px 7px; }
+  .published-card .play { box-sizing: border-box; width: 100%; min-height: 42px; margin-top: 6px; font-family: inherit; font-size: 18px; font-weight: 900; color: #fff; background: linear-gradient(#4c8cff, #2861cf); border: 3px solid #1b2a6b; border-radius: 12px; padding: 7px 14px; cursor: pointer; box-shadow: 0 4px 0 #1b2a6b; }
+  .published-card .play:hover { filter: brightness(1.12); }
+  .published-card .unpublish { box-sizing: border-box; width: 100%; min-height: 34px; font-family: inherit; font-size: 14px; font-weight: 900; color: #fff; background: linear-gradient(#ff6a5e, #c62d3c); border: 3px solid #1b2a6b; border-radius: 12px; padding: 5px 12px; cursor: pointer; box-shadow: 0 3px 0 #1b2a6b; }
+  #published-message { min-height: 26px; max-width: 92vw; font-size: 19px; font-weight: 800; color: #ffe45c; margin: 10px 0; }
+  #published-message.err { color: #ff8a7a; }
+  #published-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
+  /* The publish box inside the Level Maker. */
+  #maker-author { box-sizing: border-box; width: 92%; font-family: inherit; font-size: 16px; font-weight: 800; color: #1b2a6b; border-radius: 8px; border: 3px solid #38549a; padding: 5px 8px; margin: 2px 0 8px; }
+  #maker-publish { width: 92%; }
   #shop-back { min-width: 180px; margin: 8px 0 12px; padding: 10px 30px; font-size: 23px; }
   /* The level maker: a full-screen editor for building your own courses. */
   #level-maker { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; background: linear-gradient(rgba(8, 25, 74, 0.94), rgba(24, 18, 72, 0.97)); pointer-events: auto; overflow: hidden; }
@@ -311,6 +350,7 @@
   <div id="hardcore-status" class="hidden">HARDCORE</div>
   <div id="slowmo-status" class="hidden">SLOW MOTION</div>
   <div id="wind-status" class="hidden">WIND CURRENT</div>
+  <div id="moon-status" class="hidden">🌙 MOON GRAVITY</div>
   <button id="potion-status" class="hidden" type="button" aria-label="Drink flight potion">FLIGHT POTION · F</button>
   <div id="timer">0.00</div>
   <div id="level-progress" class="hidden" role="progressbar" aria-label="Level progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0% complete">
@@ -360,7 +400,7 @@
     <p>Finish quickly to earn coins for skins, clothes and victory dances!</p>
     <div id="level-list"></div>
     <p id="level-select-message"></p>
-    <p id="menu-actions"><button id="shop-button" class="big-button">Shop</button><button id="maker-button" class="big-button" type="button">Level Maker</button><button id="save-button" class="big-button" type="button">Save</button><button id="credits-button" class="big-button" type="button">Credits</button><button id="hardcore-toggle" class="big-button" aria-pressed="false">Hardcore: OFF</button><span id="menu-coins"><span class="coin"></span><span id="menu-coins-number">0</span></span></p>
+    <p id="menu-actions"><button id="shop-button" class="big-button">Shop</button><button id="maker-button" class="big-button" type="button">Level Maker</button><button id="published-button" class="big-button" type="button">🌍 Published Levels</button><button id="save-button" class="big-button" type="button">Save</button><button id="credits-button" class="big-button" type="button">Credits</button><button id="hardcore-toggle" class="big-button" aria-pressed="false">Hardcore: OFF</button><span id="menu-coins"><span class="coin"></span><span id="menu-coins-number">0</span></span></p>
     <p id="hardcore-help">Want a bigger challenge? Outrun the lava for 50% more coins. Press H to toggle.</p>
     <p id="milestone-help"></p>
     <p id="level-select-keys"><span class="key">A</span> <span class="key">D</span> push left / right &nbsp;·&nbsp; <span class="key">↓</span> jump &nbsp;·&nbsp; <span class="key">F</span> flight potion &nbsp;·&nbsp; <span class="key">R</span> restart &nbsp;·&nbsp; <span class="key">L</span> levels &nbsp;·&nbsp; <span class="key">S</span> shop &nbsp;·&nbsp; <span class="key">H</span> hardcore &nbsp;·&nbsp; <span class="key">N</span> music &nbsp;·&nbsp; <span class="key">M</span> mute</p>
@@ -368,6 +408,21 @@
   <div id="shop" class="hidden">
     <h1>SHOP</h1>
     <p id="shop-coins"><span class="coin"></span><span id="shop-coins-number">0</span> coins</p>
+    <div id="shop-tools">
+      <input id="shop-search" type="text" maxlength="40" placeholder="🔎 Search clothes…" aria-label="Search shop items">
+      <button class="shop-filter-btn active" type="button" data-shop-filter="all">All</button>
+      <button class="shop-filter-btn" type="button" data-shop-filter="owned">Owned ✓</button>
+      <button class="shop-filter-btn" type="button" data-shop-filter="buy">Not owned</button>
+      <select id="shop-sort" aria-label="Sort shop items">
+        <option value="featured">Sort: Featured</option>
+        <option value="priceAsc">Price: low → high</option>
+        <option value="priceDesc">Price: high → low</option>
+        <option value="name">Name: A → Z</option>
+      </select>
+      <button id="shop-random" type="button">🎲 Surprise me!</button>
+    </div>
+    <p id="shop-collection"></p>
+    <div id="shop-collection-bar"><div id="shop-collection-fill"></div></div>
     <p>Build your legend! Bigger previews, animated gear, glowing accessories and particle trails.</p>
     <div id="secret-code">
       <h2>🔐 Secret code · win a FREE Mythic skin!</h2>
@@ -401,6 +456,21 @@
     <p id="shop-message"></p>
     <button id="shop-back" class="big-button">Back</button>
   </div>
+  <div id="published" class="hidden">
+    <h1>🌍 PUBLISHED LEVELS</h1>
+    <p>Levels other players made and published — everyone who opens the game through this server can play them!</p>
+    <p>Want your own level here? Open the <b>Level Maker</b>, build something great, then press <b>🚀 Publish to everyone</b>.</p>
+    <div id="published-controls">
+      <input id="published-search" type="text" maxlength="60" placeholder="🔎 Search by level or creator…" aria-label="Search published levels">
+      <button id="published-refresh" class="big-button" type="button">↻ Refresh</button>
+    </div>
+    <div id="published-list"></div>
+    <p id="published-message"></p>
+    <div id="published-actions">
+      <button id="published-make" class="big-button" type="button">🛠 Make my own level</button>
+      <button id="published-back" class="big-button" type="button">Back</button>
+    </div>
+  </div>
   <div id="level-maker" class="hidden">
     <div id="maker-header">
       <h1>LEVEL MAKER</h1>
@@ -421,6 +491,7 @@
           <button class="maker-btn" type="button" data-maker-tool="boost">◎ Boost ring</button>
           <button class="maker-btn" type="button" data-maker-tool="wind">🌬 Wind zone</button>
           <button class="maker-btn" type="button" data-maker-tool="slow">◷ Slow-mo zone</button>
+          <button class="maker-btn" type="button" data-maker-tool="moon">🌙 Moon gravity</button>
           <button class="maker-btn" type="button" data-maker-tool="cache">🧰 Coin cache</button>
           <button class="maker-btn" type="button" data-maker-tool="archer">➶ Archer</button>
           <button class="maker-btn" type="button" data-maker-tool="zipline">⌁ Zipline</button>
@@ -442,14 +513,22 @@
         <h2>Start a new level from…</h2>
         <div>
           <button class="maker-btn" type="button" data-maker-template="starter">Starter course</button>
+          <button class="maker-btn" type="button" data-maker-template="tower">⬆ Upward tower</button>
+          <button class="maker-btn" type="button" data-maker-template="drop">⬇ Downhill drop</button>
           <button class="maker-btn" type="button" data-maker-template="blank">Blank</button>
           <button class="maker-btn" type="button" data-maker-template="snow">Snowy wind ride</button>
           <button class="maker-btn" type="button" data-maker-template="castle">🏰 Castle portals</button>
         </div>
         <h2 id="maker-saved-heading">My saved levels (0/10)</h2>
         <div id="maker-saved-list"></div>
+        <h2>Publish to everyone 🌍</h2>
+        <p class="maker-prop-note">Shared with every player who opens the game through this server, in the <b>🌍 Published Levels</b> hub. Only your browser can unpublish it later — deleting your saved copy ✕ in the Maker does <b>not</b> remove the published one.</p>
+        <label class="maker-prop-note" for="maker-author">Your creator name</label>
+        <input id="maker-author" type="text" maxlength="24" placeholder="e.g. Alex" aria-label="Your creator name">
+        <button id="maker-publish" class="maker-btn big" type="button">🚀 Publish to everyone</button>
+        <p id="maker-publish-status" class="maker-prop-note"></p>
         <h2>How to build</h2>
-        <p class="maker-prop-note">1. Pick a tool, then click the grid to place things (ziplines and portal ring pairs need two clicks).<br>2. Drag empty space to pan. Scroll to zoom.<br>3. Gold ◆ anchors are what your hook grabs — make a trail of them from START to FINISH!<br>3b. 🔮 Portals come in pairs: click once for one ring, again for its twin — flying into a ring pops you out of the other. 🏰 Tick “castle level” for stone islands, towers and torches.<br>4. Press ▶ Playtest to try it, 💾 Save to keep it forever. Saved levels appear at the end of the level select.<br>5. Delete key removes the selected thing. Your work-in-progress saves itself as you go.<br>Custom levels are just for fun — they don't count toward milestone skins and give no shop coins.</p>
+        <p class="maker-prop-note">1. Pick a tool, then click the grid to place things (ziplines and portal ring pairs need two clicks).<br>2. Drag empty space to pan. Scroll to zoom.<br>3. Gold ◆ anchors are what your hook grabs — make a trail of them from START to FINISH! FINISH can also be <b>above</b> START (climb up!) or <b>below</b> it (drop down!) — it just needs to be at least 15 spaces away.<br>3b. 🔮 Portals come in pairs: click once for one ring, again for its twin — flying into a ring pops you out of the other. 🏰 Tick “castle level” for stone islands, towers and torches.<br>4. Press ▶ Playtest to try it, 💾 Save to keep it forever. Saved levels appear at the end of the level select.<br>5. Delete key removes the selected thing. Your work-in-progress saves itself as you go.<br>Custom levels are just for fun — they don't count toward milestone skins and give no shop coins.</p>
       </div>
     </div>
   </div>

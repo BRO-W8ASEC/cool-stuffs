@@ -18,6 +18,7 @@ import * as THREE from './vendor/three/three.module.js';
 // ============================================================
 const SETTINGS = {
   gravity: 38,          // how hard the stickman is pulled down
+  moonGravity: 0.32,     // gravity inside a 🌙 moon zone, as a share of normal (floaty!)
   hookRange: 13,        // how far away an anchor can be grabbed
   reelFraction: 0.68,   // a fresh rope reels in until it is this fraction of its length
   reelSpeed: 14,        // how fast the rope reels in (units per second)
@@ -2131,6 +2132,225 @@ function makeCastleLevels() {
 }
 LEVELS.push(...makeCastleLevels());
 
+// Two built-in courses break the left-to-right rule: one climbs UP
+// into the sky, the other starts on a high cloud and drops DOWN.
+function makeVerticalLevels() {
+  const climbAnchors = [];
+  // Gentle first anchors (like level 1's warm-up), then the steady climb.
+  for (let i = 0; i < 16; i++) climbAnchors.push({ x: i < 5 ? 5 + i * 10.5 : 47 + (i - 4) * 12, y: i < 4 ? 9 + i * 1.2 : 13.2 + (i - 3) * 2.8 });
+  const dropAnchors = [];
+  for (let i = 0; i < 16; i++) dropAnchors.push({ x: 5 + i * 12, y: 47 - i * 2.6 });
+  return [
+    {
+      name: 'Skyward Staircase',
+      tip: 'This course climbs UP! Swing from anchor to anchor, higher and higher, to the finish island in the sky!',
+      camMinY: 8,
+      start: { x: -2, y: 0 },
+      platforms: [{ x: -3, y: 0, w: 12 }, { x: 210, y: 44, w: 36 }],
+      anchors: climbAnchors,
+      pads: [{ x: 47, y: 6, w: 9 }, { x: 83, y: 17, w: 9 }, { x: 119, y: 28, w: 9 }, { x: 155, y: 38, w: 9 }],
+      finishX: 191.5, finishY: 44,
+      finishPoint: { x: 201, y: 45.5 },
+      coinTimes: { gold: 55, silver: 75 },
+    },
+    {
+      name: 'Cloudfall Drop',
+      tip: 'This course drops DOWN! You start on a cloud up high — swing, dive and swoop to the finish far below!',
+      camMinY: 8,
+      start: { x: -2, y: 38 },
+      platforms: [{ x: -3, y: 38, w: 12 }, { x: 210, y: 4, w: 36 }],
+      anchors: dropAnchors,
+      pads: [{ x: 59, y: 24, w: 9 }, { x: 119, y: 10, w: 9 }, { x: 179, y: -2, w: 9 }],
+      finishX: 191.5, finishY: 4,
+      finishPoint: { x: 201, y: 5.5 },
+      coinTimes: { gold: 50, silver: 70 },
+    },
+  ];
+}
+LEVELS.push(...makeVerticalLevels());
+
+// Levels 153–200 are a space expedition with a brand-new mechanic — 🌙 MOON
+// GRAVITY zones. Inside a glowing purple zone gravity drops to about a third
+// of normal: swings float wide and slow, jumps hang in the air, and letting
+// go at the right moment sends you drifting a long way. The anchor route is
+// always swingable in normal gravity too, so moon zones reward smooth
+// swinging instead of demanding pixel-perfect timing. Wormhole portals,
+// solar-wind currents and time-dilation slow zones join in deeper levels.
+const SPACE_LEVEL_NAMES = [
+  'Lunar Launch', 'Orbit Break', 'Moon Dust Drift', 'Crater Cruise', 'Rocket Ride',
+  'Starlight Sprint', 'Asteroid Alley', 'Zero-G Zone', 'Gravity Well', 'Nebula Nights',
+  'Comet Chase', 'Moonbase Mayhem', 'Solar Storm', 'Eclipse Escape', 'Meteor Maze',
+  'Tranquility Trail', 'Lunar Landing', 'Space Station Run', 'Wormhole Rush', 'Gravity Slingshot',
+  'Star Forge', 'Cosmic Cliffs', 'Void Voyage', 'Rocket Fuel Run', 'Moonlight Mile',
+  'Satellite Swing', 'Deep Space Dash', 'Galactic Gauntlet', 'Nova Nights', 'Orbital Odyssey',
+  'Lunar Eclipse Run', 'Starfield Sprint', 'Meteor Shower Mile', 'Zero Gravity Gauntlet', 'Nebula Drift',
+  'Comet Crown Chase', 'Moonbase Marathon', 'Solar Flare Sprint', 'Eclipse Expedition', 'Asteroid Armageddon',
+  'Gravity Gridlock', 'Wormhole Passage', 'Cosmic Crown', 'Void Runner', 'Rocket Rampage',
+  'Starlight Summit', 'Galactic Finale', 'Moonfall Marathon',
+];
+
+const SPACE_THEMES = [
+  { skyTop: 0x050510, skyMid: 0x1b1440, horizon: 0x4a2b7a, sea: 0x241a4d, cloud: 0x6b5b9e, mountainA: 0x2c2050, mountainB: 0x3d2c6e, snow: 0xd9e8ff },
+  { skyTop: 0x020814, skyMid: 0x0d2b52, horizon: 0x1f6f8a, sea: 0x0e2f4d, cloud: 0x5f8fc4, mountainA: 0x173a5e, mountainB: 0x24507d, snow: 0xe8f4ff },
+  { skyTop: 0x12041f, skyMid: 0x3d0f52, horizon: 0x8a2b6e, sea: 0x38104a, cloud: 0xa06bb0, mountainA: 0x4a1459, mountainB: 0x631d75, snow: 0xffd9f4 },
+  { skyTop: 0x04120e, skyMid: 0x0d3d2b, horizon: 0x2b7a5c, sea: 0x0f3d2e, cloud: 0x5fb08c, mountainA: 0x1d5240, mountainB: 0x2a6e55, snow: 0xd9ffe8 },
+  { skyTop: 0x140505, skyMid: 0x401016, horizon: 0x8a3b1f, sea: 0x3d1108, cloud: 0xb06a4a, mountainA: 0x571f12, mountainB: 0x76301c, snow: 0xffe0b8 },
+];
+for (const theme of SPACE_THEMES) theme.space = true;   // moon-rock islands, planets and stars (see makeIsland/buildScenery)
+
+function makeSpaceLevels() {
+  return SPACE_LEVEL_NAMES.map((name, index) => {
+    let seed = 55501 + index * 31337;
+    const rnd = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const difficulty = index / (SPACE_LEVEL_NAMES.length - 1);   // 0 = first orbit, 1 = Moonfall finale
+    const count = 34 + Math.floor(index * 0.5);                  // 34–57 anchors
+    const spacing = 13.4 + difficulty * 1.8;                     // gaps grow wider deeper into space
+    const finishY = 10 + Math.round(Math.sin(index * 0.9) * 4 + difficulty * 6);
+    const anchors = [];
+    const pattern = index % 5;
+    let ax = 5;
+    for (let i = 0; i < count; i++) {
+      if (i > 0) ax += spacing + (rnd() - 0.5) * 3;
+      const progress = i / (count - 1);
+      const amp = 1.2 + difficulty * 0.6;
+      const wave = pattern === 0 ? Math.sin(i * 0.7) * 3 * amp
+        : pattern === 1 ? Math.sin(i * 0.48) * 5 * amp
+          : pattern === 2 ? ((i % 6) - 2.5) * 1.35 * amp
+            : pattern === 3 ? Math.sin(i * 1.05) * 4 * amp
+              : Math.sin(i * 0.36) * 6 * amp;
+      const climb = pattern === 4 ? progress * 10 : Math.sin(progress * Math.PI) * difficulty * 8;
+      const finalBlend = Math.max(0, (progress - 0.82) / 0.18);
+      const normalY = 10 + wave + climb + (rnd() - 0.5) * 2;
+      const y = normalY * (1 - finalBlend) + (finishY + 8) * finalBlend;
+      const anchor = { x: Math.round(ax * 10) / 10, y: Math.max(8, Math.round(y * 2) / 2) };
+      const moveEvery = index < 12 ? 3 : 2;
+      if (index >= 1 && i > 3 && i < count - 2 && i % moveEvery === 0) {
+        anchor.move = index % 2
+          ? { dx: 1.9 + difficulty * 1.6, dy: 0, seconds: Math.max(2, 3.4 - difficulty * 1.3), start: i * 0.4 }
+          : { dx: 0, dy: 1.6 + difficulty * 1.3, seconds: Math.max(2.2, 3.6 - difficulty * 1.3), start: i * 0.35 };
+      }
+      anchors.push(anchor);
+    }
+    const finishLine = anchors[anchors.length - 1].x + 11.5;
+
+    // 🌙 MOON GRAVITY zones: glowing bubbles straddling stretches of the
+    // route. Deeper in, the gravity gets even weaker (floatier).
+    const moonZones = [];
+    const zoneEvery = index < 8 ? 14 : 11;
+    for (let startIdx = 3; startIdx < count - 4; startIdx += zoneEvery) {
+      const a = anchors[startIdx], b = anchors[Math.min(count - 1, startIdx + 3)];
+      moonZones.push({
+        x: Math.round(((a.x + b.x) / 2) * 10) / 10,
+        y: Math.round(((a.y + b.y) / 2 - 3) * 10) / 10,
+        w: Math.round((38 + difficulty * 8) * 10) / 10, h: 27,
+        scale: index < 16 ? 0.34 : 0.27,
+      });
+    }
+
+    // WORMHOLES (portal pairs) from level 9 on, placed at swing bottoms.
+    const portals = [];
+    if (index >= 8) {
+      const pairCount = 1 + Math.floor(difficulty * 2);
+      const spanBase = 3 + Math.floor(difficulty * 2);
+      const swingBottom = (a, b) => ({
+        x: Math.round(((a.x + b.x) / 2) * 10) / 10,
+        y: Math.max(4, Math.round(((a.y + b.y) / 2 - 6) * 10) / 10),
+      });
+      for (let k = 0; k < pairCount; k++) {
+        const enterIdx = Math.floor(3 + k * (count - 10) / pairCount);
+        const span = Math.min(spanBase + (k % 2), count - 3 - enterIdx);
+        if (span < 2 || enterIdx + span + 1 >= count) continue;
+        portals.push({
+          a: swingBottom(anchors[enterIdx], anchors[enterIdx + 1]),
+          b: swingBottom(anchors[enterIdx + span], anchors[enterIdx + span + 1]),
+          radius: 2.8,
+        });
+      }
+    }
+
+    // SKYHOOK ziplines on some levels, threaded clear of every wormhole.
+    const ziplines = [];
+    if (index >= 14 && index % 2 === 0) {
+      const distToSeg = (px, py, x1, y1, x2, y2) => {
+        const dx = x2 - x1, dy = y2 - y1;
+        const t = Math.min(1, Math.max(0, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+      };
+      const span = 12 + Math.floor(difficulty * 8);
+      for (let attempt = 0; attempt < 40 && !ziplines.length; attempt++) {
+        const startIdx = 2 + ((index * 5 + attempt * 3) % Math.max(1, count - 16));
+        const a = anchors[startIdx], b = anchors[startIdx + span];
+        if (!b) continue;
+        const start = { x: a.x, y: Math.round((a.y - 0.5) * 10) / 10 };
+        const end = { x: b.x, y: Math.round((b.y - 0.5) * 10) / 10 };
+        if (end.y >= start.y - 2) continue;
+        let clear = true;
+        for (const p of portals) for (const pt of [p.a, p.b]) {
+          if (distToSeg(pt.x, pt.y, start.x, start.y - 1, end.x, end.y - 1) < 4.2) clear = false;
+        }
+        if (!clear) continue;
+        ziplines.push({
+          start, end,
+          startBaseY: Math.max(-2, Math.round((start.y - 14) * 10) / 10),
+          endBaseY: Math.max(-2, Math.round((end.y - 12) * 10) / 10),
+          radius: Math.round((5.6 - difficulty * 0.8) * 10) / 10,
+        });
+      }
+    }
+
+    const windZones = [];   // solar wind, deep in the expedition
+    if (index >= 20) {
+      for (let x = 48, n = 0; x < finishLine - 30; x += 96, n++) {
+        const near = anchors[Math.min(anchors.length - 1, Math.round((x - anchors[0].x) / spacing))];
+        windZones.push({ x, y: Math.max(12, near.y - 1), w: n % 2 ? 17 : 20, h: 30, forceX: 6 + difficulty * 6, forceY: 42 + (n % 3) * 3 });
+      }
+    }
+    const slowZones = [];   // time-dilation pockets near some moon zones
+    if (index >= 28 && index % 3 === 0) {
+      for (let i = 0; i < moonZones.length; i += 2) {
+        moonZones[i] && slowZones.push({ x: moonZones[i].x, y: moonZones[i].y, w: 26, h: 31, scale: 0.5 });
+      }
+    }
+    const pads = [];
+    for (let i = 7; i < anchors.length - 2; i += 8 + Math.floor(difficulty * 3)) {
+      pads.push({ x: anchors[i].x + 5, y: Math.max(-2, anchors[i].y - 15), w: 8 });
+    }
+    const boosts = [];
+    if (index >= 4) {
+      for (let i = 6; i < anchors.length - 3; i += 9) {
+        boosts.push({ x: anchors[i].x + 6, y: (anchors[i].y + anchors[i + 1].y) / 2 - 3, vx: 28 + difficulty * 5, vy: 13 + difficulty * 3, radius: 2.3 });
+      }
+    }
+    const coinCaches = [];
+    const cacheCount = 3 + Math.floor(index / 12);
+    for (let i = 0; i < cacheCount; i++) {
+      const a = anchors[Math.floor((i + 1) * (anchors.length - 2) / (cacheCount + 1))];
+      coinCaches.push({ x: a.x + 3, y: a.y - 7, value: 30 + Math.floor(index / 8) * 5 });
+    }
+    const gold = Math.round(26 + finishLine / 6.2);
+    return {
+      name,
+      tip: index === 0 ? 'NEW: 🌙 MOON GRAVITY! Inside the glowing purple zones gravity is weak — you float and drift. Swing gently, let go at the top, and fly far!'
+        : index === SPACE_LEVEL_NAMES.length - 1 ? 'MOONFALL MARATHON! Every moon zone, wormhole, skyhook and solar wind at once. Bring extra courage!'
+          : index % 10 === 5 ? 'Wormholes come in pairs: fly into a ring, pop out of its twin. Inside a moon zone you drift slowly — aim carefully!'
+            : index % 10 === 0 ? 'Floaty tip: in moon gravity, release higher and let momentum carry you — you barely fall.' : undefined,
+      space: true,
+      theme: SPACE_THEMES[index % SPACE_THEMES.length],
+      camMinY: 8,
+      start: { x: -2, y: 0 },
+      platforms: [{ x: -3, y: 0, w: 12 }, { x: finishLine + 18, y: finishY, w: 36 }],
+      anchors, moonZones, portals, ziplines, windZones, slowZones, pads, boosts, coinCaches,
+      finishX: finishLine - 0.5,
+      finishY,
+      coinTimes: { gold, silver: Math.round(gold * 1.35) },
+    };
+  });
+}
+LEVELS.push(...makeSpaceLevels());
+
 // ============================================================
 // 3. PHYSICS
 // ============================================================
@@ -2172,6 +2392,8 @@ function createSim(level) {
     timeScale: 1,      // 1 = normal physics speed, lower = slow motion
     windZone: -1,      // which wind current contains the player (-1 = calm air)
     windGust: 1,       // how strong the current is right now (it breathes in and out)
+    moonZone: -1,      // which moon-gravity zone contains the player (-1 = normal gravity)
+    gravityScale: 1,   // normal gravity × this (set by moon zones in stepPhysics)
     zip: -1,           // index of the zipline being ridden (-1 = not riding)
     zipDistance: 0,    // distance travelled along the cable
     zipSpeed: 0,       // current speed along the cable
@@ -2389,6 +2611,14 @@ function stepPhysics(sim, level, input, dt) {
     sim.windZone = windIndex;
     sim.events.push(windIndex >= 0 ? 'wind-enter' : 'wind-exit');
   }
+  // 🌙 Moon gravity: inside a moon zone gravity is only a fraction of normal,
+  // so swings float wide and slow and jumps hang in the air.
+  const moonIndex = moonZoneAt(level, sim.x, sim.y);
+  if (moonIndex !== sim.moonZone) {
+    sim.moonZone = moonIndex;
+    sim.events.push(moonIndex >= 0 ? 'moon-enter' : 'moon-exit');
+  }
+  sim.gravityScale = moonIndex >= 0 ? (level.moonZones[moonIndex].scale ?? S.moonGravity) : 1;
   const windZone = windIndex >= 0 ? (level.windZones || [])[windIndex] : null;
   sim.windGust = windZone ? 0.75 + 0.35 * Math.sin(sim.t * 1.7 + windZone.x) : 1;
 
@@ -2509,7 +2739,7 @@ function stepPhysics(sim, level, input, dt) {
 
   // --- Forces ---
   const wasGrounded = sim.grounded;
-  if (!sim.grounded) sim.vy -= S.gravity * dt;
+  if (!sim.grounded) sim.vy -= S.gravity * (sim.gravityScale || 1) * dt;   // moon zones scale this down
   if (windZone && !sim.grounded) {                   // the current lifts and pushes airborne players
     sim.vx += windZone.forceX * sim.windGust * dt;
     sim.vy += windZone.forceY * sim.windGust * dt;
@@ -2641,6 +2871,15 @@ function slowZoneAt(level, x, y) {
 
 // A wind current is a rectangle too: x/y is its middle, w/h its size, and
 // forceX/forceY say how hard it pushes rightwards and upwards.
+function moonZoneAt(level, x, y) {
+  const zones = level.moonZones || [];
+  for (let i = 0; i < zones.length; i++) {
+    const z = zones[i];
+    if (Math.abs(x - z.x) <= z.w / 2 && Math.abs(y - z.y) <= z.h / 2) return i;
+  }
+  return -1;
+}
+
 function windZoneAt(level, x, y) {
   const zones = level.windZones || [];
   for (let i = 0; i < zones.length; i++) {
@@ -2836,7 +3075,7 @@ function buildScenery(xFrom, xTo, seaY, theme = {}) {
   // Floating islands in the background (they slide past slowly because they are far away).
   for (let i = 0; i < 9; i++) {
     const w = range(rnd, 7, 16);
-    const island = makeIsland(w, 6, 100 + i, theme.snowy, theme.castle);
+    const island = makeIsland(w, 6, 100 + i, theme.snowy, theme.castle, theme.space);
     island.position.set(range(rnd, xFrom - 40, xTo + 40), range(rnd, seaY + 6, 46), range(rnd, -120, -40));
     island.scale.setScalar(range(rnd, 0.7, 1.3));
     sceneryGroup.add(island);
@@ -2849,6 +3088,33 @@ function buildScenery(xFrom, xTo, seaY, theme = {}) {
     cloud.scale.setScalar(range(rnd, 2.2, 5));
     sceneryGroup.add(cloud);
     driftingClouds.push({ cloud, speed: range(rnd, 0.3, 0.9), xFrom: xFrom - 100, xTo: xTo + 100 });
+  }
+
+  // Space scenery: a starfield and low-poly planets hanging in the dark.
+  if (theme.space) {
+    const starCount = 150;
+    const stars = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.35, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), starCount);
+    const sm4 = new THREE.Matrix4(), sq = new THREE.Quaternion(), ss = new THREE.Vector3(), sp = new THREE.Vector3();
+    for (let i = 0; i < starCount; i++) {
+      sp.set(range(rnd, xFrom - 120, xTo + 120), seaY + range(rnd, 25, 130), range(rnd, -320, -90));
+      ss.setScalar(range(rnd, 0.6, 1.8));
+      stars.setMatrixAt(i, sm4.compose(sp, sq, ss));
+    }
+    sceneryGroup.add(stars);
+    const planetColors = [0xb08ce8, 0x5cc8d8, 0xe89ab0];
+    for (let i = 0; i < 3; i++) {
+      const planet = new THREE.Group();
+      const r = range(rnd, 7, 14);
+      planet.add(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(planetColors[i % planetColors.length])));
+      if (i === 0) {   // one ringed planet, Saturn-style
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.7, r * 0.16, 5, 18), mat(0xd9c8ff));
+        ring.rotation.x = Math.PI / 2.4;
+        planet.add(ring);
+      }
+      planet.position.set(range(rnd, xFrom, xTo), seaY + range(rnd, 45, 95), range(rnd, -280, -200));
+      planet.rotation.y = range(rnd, 0, 3);
+      sceneryGroup.add(planet);
+    }
   }
 }
 
@@ -2936,12 +3202,14 @@ function makeTree(kind, snowy = false) {
 // Snowy islands (levels 51-100) swap the green for white snow and ice-blue rock.
 // Castle islands (levels 101-150) are grey stone with battlements, torches and
 // corner towers instead of trees and flowers.
-function makeIsland(width, depth = 8, seed = 1, snowy = false, castle = false) {
+function makeIsland(width, depth = 8, seed = 1, snowy = false, castle = false, space = false) {
   const rnd = makeRandom(seed);
   const g = new THREE.Group();
 
-  const side = mat(castle ? 0x8b93a8 : snowy ? 0xa8dcf2 : 0x4cc733);
-  const top = texturedMat(castle
+  const side = mat(space ? 0x8f8fb5 : castle ? 0x8b93a8 : snowy ? 0xa8dcf2 : 0x4cc733);
+  const top = texturedMat(space
+    ? checkerTexture('#d5d5ec', '#a5a5c9', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
+    : castle
     ? checkerTexture('#a39cb5', '#7d7690', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
     : snowy
       ? checkerTexture('#ffffff', '#d9f2ff', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
@@ -2950,19 +3218,19 @@ function makeIsland(width, depth = 8, seed = 1, snowy = false, castle = false) {
   grass.position.y = -0.35;                                   // the top surface sits exactly at y = 0
   g.add(grass);
 
-  const dirt = new THREE.Mesh(new THREE.BoxGeometry(width * 0.97, 1.0, depth * 0.97), mat(castle ? 0x6e6878 : snowy ? 0x9db8c8 : 0xc98b4a));
+  const dirt = new THREE.Mesh(new THREE.BoxGeometry(width * 0.97, 1.0, depth * 0.97), mat(space ? 0x55517a : castle ? 0x6e6878 : snowy ? 0x9db8c8 : 0xc98b4a));
   dirt.position.y = -1.2;
   g.add(dirt);
 
   const rockHeight = Math.min(width, 16) * 0.5;
-  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(castle ? 0x5c5666 : snowy ? 0x8fa8bc : 0x9b5d34));
+  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(space ? 0x6b6794 : castle ? 0x5c5666 : snowy ? 0x8fa8bc : 0x9b5d34));
   rock.scale.set(width * 0.9, rockHeight, depth * 0.9);
   rock.position.y = -1.7 - rockHeight / 2;
   rock.rotation.y = Math.PI / 7;
   g.add(rock);
 
   // Scenery: trees at the back, flowers at the front (the stickman runs down the middle).
-  if (!castle) for (let i = 0; i < Math.max(1, Math.round(width / 5)); i++) {
+  if (!castle && !space) for (let i = 0; i < Math.max(1, Math.round(width / 5)); i++) {
     const tree = makeTree(snowy ? 'pine' : (rnd() < 0.4 ? 'pine' : 'round'), snowy);   // snowy islands grow snow-capped pines
     tree.position.set(range(rnd, -width / 2 + 1.2, width / 2 - 1.2), 0, range(rnd, -depth / 2 + 0.8, -depth / 2 + 2.2));
     tree.scale.setScalar(range(rnd, 0.85, 1.25));
@@ -3015,6 +3283,25 @@ function makeIsland(width, depth = 8, seed = 1, snowy = false, castle = false) {
       icicle.position.set(-width / 3 + i * (width / 3) + range(rnd, -0.7, 0.7), -1.8 - height / 2, depth / 2 - 0.5);
       icicle.rotation.z = Math.PI;                     // point downwards
       g.add(icicle);
+    }
+  } else if (space) {
+    // Moon-rock dressing: little craters on top and glowing crystals at the back.
+    const craterCount = Math.max(1, Math.round(width / 4));
+    for (let i = 0; i < craterCount; i++) {
+      const crater = new THREE.Mesh(new THREE.CylinderGeometry(range(rnd, 0.5, 1.1), 0.35, 0.18, 7), mat(0x7d78a8));
+      crater.position.set(range(rnd, -width / 2 + 1.2, width / 2 - 1.2), 0.09, range(rnd, -depth / 2 + 1.2, depth / 2 - 1.2));
+      crater.scale.z = 0.7;
+      g.add(crater);
+    }
+    const crystalColors = [0x36ffe1, 0xff8ad8, 0x9ffff3];
+    for (let i = 0; i < Math.max(1, Math.round(width / 9)); i++) {
+      const crystal = new THREE.Mesh(
+        new THREE.ConeGeometry(0.24, range(rnd, 0.9, 1.6), 5),
+        new THREE.MeshBasicMaterial({ color: crystalColors[i % crystalColors.length], fog: false }),
+      );
+      crystal.position.set(range(rnd, -width / 2 + 1.2, width / 2 - 1.2), 0.7, -depth / 2 + 1.1);
+      crystal.rotation.z = range(rnd, -0.35, 0.35);
+      g.add(crystal);
     }
   } else {
     const flowerColors = [0xff5a5a, 0xffe14d, 0xffffff, 0xff8ad8, 0xffa53a];
@@ -3305,6 +3592,47 @@ function makeSlowZone(zone) {
   return { group, panel, edges, clocks };
 }
 
+// A moon-gravity zone is a glowing purple bubble over the course. Little
+// crescent moons drift inside it and tiny stars twinkle. It brightens
+// while you float inside — and gravity there is only a fraction of normal.
+function makeMoonZone(zone) {
+  const group = new THREE.Group();
+  group.position.set(zone.x, zone.y, -0.3);
+  const panel = new THREE.Mesh(
+    new THREE.BoxGeometry(zone.w, zone.h, 1.8),
+    new THREE.MeshBasicMaterial({ color: 0xb79aff, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  group.add(panel);
+  const edgeMaterial = new THREE.LineBasicMaterial({ color: 0xd9c8ff, transparent: true, opacity: 0.6 });
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(zone.w, zone.h, 1.8)), edgeMaterial);
+  group.add(edges);
+
+  let moonSeed = Math.round(Math.abs(zone.x * 31 + zone.y * 17)) + 7;
+  const moonRnd = () => { moonSeed = (Math.imul(moonSeed, 1664525) + 1013904223) >>> 0; return moonSeed / 4294967296; };
+  const moons = [];
+  const moonCount = Math.max(2, Math.min(4, Math.floor(zone.w / 14)));
+  for (let i = 0; i < moonCount; i++) {
+    const moon = new THREE.Mesh(
+      new THREE.TorusGeometry(0.55, 0.17, 5, 10, Math.PI * 1.35),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a8, fog: false }),
+    );
+    moon.position.set((moonRnd() - 0.5) * (zone.w - 6), (moonRnd() - 0.5) * (zone.h - 6), 1.05);
+    moon.rotation.z = moonRnd() * Math.PI * 2;
+    group.add(moon);
+    moons.push(moon);
+  }
+  const stars = [];
+  const starCount = Math.max(6, Math.min(14, Math.round(zone.w * zone.h / 45)));
+  const starMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+  for (let i = 0; i < starCount; i++) {
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), starMaterial);
+    star.position.set((moonRnd() - 0.5) * zone.w, (moonRnd() - 0.5) * zone.h, 1.05);
+    group.add(star);
+    stars.push(star);
+  }
+  return { group, panel, edges, moons, stars };
+}
+
 // A wind current is a glowing rectangle of rushing air. White streaks stream
 // along the push direction (up and forwards) so you can SEE where it will
 // carry you, and arrowheads point the way. It brightens while you ride it.
@@ -3460,6 +3788,7 @@ let archerViews = [];
 let arrowViews = [];
 let slowZoneViews = [];
 let windZoneViews = [];
+let moonZoneViews = [];
 let portalViews = [];
 let cacheViews = [];
 let starView = null;
@@ -3477,11 +3806,12 @@ function buildLevel(level) {
   arrowViews = [];
   slowZoneViews = [];
   windZoneViews = [];
+  moonZoneViews = [];
   portalViews = [];
   cacheViews = [];
 
   for (const p of level.platforms) {
-    const island = makeIsland(p.w, 8, Math.round(p.x) + 50, level.snowy, level.castle);
+    const island = makeIsland(p.w, 8, Math.round(p.x) + 50, level.snowy, level.castle, level.space);
     island.position.set(p.x, p.y, 0);
     levelGroup.add(island);
   }
@@ -3527,6 +3857,11 @@ function buildLevel(level) {
     const view = makeWindZone(zone);
     levelGroup.add(view.group);
     windZoneViews.push(view);
+  }
+  for (const zone of level.moonZones || []) {
+    const view = makeMoonZone(zone);
+    levelGroup.add(view.group);
+    moonZoneViews.push(view);
   }
   (level.portals || []).forEach((pair, i) => {
     const view = makePortal(pair, i);
@@ -3586,8 +3921,8 @@ function buildStickman() {
     return group;
   }
   const visor = makeAccessory('visor');
-  const visorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.13, 0.1), mat(0x36ffe1));
-  visorMesh.position.set(0, 0.98, 0.27);
+  const visorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.13, 0.5), mat(0x36ffe1));
+  visorMesh.position.set(0.27, 0.98, 0);   // fronts face +X (right, the way you travel), not the camera
   visor.add(visorMesh);
   const horns = makeAccessory('horns');
   for (const side of [-1, 1]) {
@@ -3667,7 +4002,7 @@ function buildStickman() {
   }
   const cap = hatGroups.cap;
   part(cap, new THREE.SphereGeometry(0.32, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xef4756, 0, 1.15);
-  part(cap, new THREE.BoxGeometry(0.42, 0.06, 0.3), 0xc62d3c, 0, 1.16, 0.25);
+  part(cap, new THREE.BoxGeometry(0.3, 0.06, 0.42), 0xc62d3c, 0.25, 1.16, 0);   // brim faces right
   part(cap, new THREE.SphereGeometry(0.055, 6, 4), 0xffd21f, 0, 1.47);
 
   const beanie = hatGroups.beanie;
@@ -3695,7 +4030,7 @@ function buildStickman() {
 
   const propeller = hatGroups.propeller;
   part(propeller, new THREE.SphereGeometry(0.32, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0x36a8e0, 0, 1.15);
-  part(propeller, new THREE.BoxGeometry(0.4, 0.06, 0.26), 0xffe14d, 0, 1.16, 0.23);
+  part(propeller, new THREE.BoxGeometry(0.26, 0.06, 0.4), 0xffe14d, 0.23, 1.16, 0);
   part(propeller, new THREE.BoxGeometry(0.05, 0.22, 0.05), 0x666666, 0, 1.55);
   const propellerBlades = new THREE.Group();
   propellerBlades.position.y = 1.67;
@@ -3708,14 +4043,14 @@ function buildStickman() {
   const wizardBrim = part(wizard, new THREE.TorusGeometry(0.4, 0.065, 5, 12), 0x8f7bff);
   wizardBrim.position.y = 1.22;
   wizardBrim.rotation.x = Math.PI / 2;
-  for (const [x, y, size] of [[-0.12, 1.48, 0.08], [0.13, 1.7, 0.07], [-0.03, 1.94, 0.06]]) {
-    part(wizard, new THREE.OctahedronGeometry(size, 0), 0xffe14d, x, y, 0.24);
+  for (const [z, y, size] of [[-0.12, 1.48, 0.08], [0.13, 1.7, 0.07], [-0.03, 1.94, 0.06]]) {
+    part(wizard, new THREE.OctahedronGeometry(size, 0), 0xffe14d, 0.24, y, z);
   }
 
   const viking = hatGroups.viking;
   part(viking, new THREE.SphereGeometry(0.35, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0x8b9bb3, 0, 1.16);
   part(viking, new THREE.CylinderGeometry(0.36, 0.36, 0.13, 8), 0x52647d, 0, 1.17);
-  part(viking, new THREE.BoxGeometry(0.09, 0.36, 0.08), 0xffd21f, 0, 1.04, 0.31);
+  part(viking, new THREE.BoxGeometry(0.08, 0.36, 0.09), 0xffd21f, 0.31, 1.04, 0);
   for (const side of [-1, 1]) {
     const horn = part(viking, new THREE.ConeGeometry(0.13, 0.55, 6), 0xffe3a1, side * 0.4, 1.43);
     horn.rotation.z = -side * 0.9;
@@ -3731,7 +4066,7 @@ function buildStickman() {
   const helmetRim = part(spacehat, new THREE.TorusGeometry(0.34, 0.07, 6, 12), 0xf4f7ff);
   helmetRim.position.y = 0.78;
   helmetRim.rotation.x = Math.PI / 2;
-  part(spacehat, new THREE.BoxGeometry(0.13, 0.09, 0.08), 0x36ffe1, 0.25, 1.35, 0.15);
+  part(spacehat, new THREE.BoxGeometry(0.08, 0.09, 0.13), 0x36ffe1, 0.15, 1.35, 0.25);
 
   // Arms and legs hang down from a "pivot", so they can swing from the shoulder or hip.
   function limb(length, radius, y, z) {
@@ -3770,10 +4105,11 @@ function buildStickman() {
   makeShirt('tee', 0xef4756);
 
   const hoodie = makeShirt('hoodie', 0x3284e6);
-  part(hoodie, new THREE.TorusGeometry(0.32, 0.075, 5, 12), 0x2464b8, 0, 0.94, -0.13);
-  part(hoodie, new THREE.BoxGeometry(0.23, 0.12, 0.055), 0x75b7ff, 0, 0.18, 0.18);
-  part(hoodie, new THREE.BoxGeometry(0.025, 0.19, 0.025), 0xffffff, -0.07, 0.51, 0.19);
-  part(hoodie, new THREE.BoxGeometry(0.025, 0.19, 0.025), 0xffffff, 0.07, 0.51, 0.19);
+  const hood = part(hoodie, new THREE.TorusGeometry(0.32, 0.075, 5, 12), 0x2464b8, -0.16, 0.92, 0);
+  hood.rotation.y = Math.PI / 2;       // the hood rests on the BACK (-X), facing the way you came from
+  part(hoodie, new THREE.BoxGeometry(0.055, 0.12, 0.23), 0x75b7ff, 0.18, 0.18, 0);   // pocket on the chest side (+X)
+  part(hoodie, new THREE.BoxGeometry(0.025, 0.19, 0.025), 0xffffff, 0.19, 0.51, -0.07);
+  part(hoodie, new THREE.BoxGeometry(0.025, 0.19, 0.025), 0xffffff, 0.19, 0.51, 0.07);
 
   const stripes = makeShirt('stripes', 0x2674d9);
   for (const y of [0.18, 0.37, 0.53]) {
@@ -3783,32 +4119,39 @@ function buildStickman() {
   const star = makeShirt('star', 0x7542b8);
   const shirtStar = makeStar();
   shirtStar.scale.setScalar(0.12);
-  shirtStar.position.set(0, 0.36, 0.21);
+  shirtStar.position.set(0.21, 0.36, 0);
+  shirtStar.rotation.y = Math.PI / 2;    // star faces right, like the chest it sits on
   star.add(shirtStar);
 
   const tux = makeShirt('tux', 0x20243a);
-  part(tux, new THREE.BoxGeometry(0.17, 0.43, 0.055), 0xffffff, 0, 0.34, 0.18);
+  part(tux, new THREE.BoxGeometry(0.055, 0.43, 0.17), 0xffffff, 0.18, 0.34, 0);
   for (const side of [-1, 1]) {
-    const bow = part(tux, new THREE.OctahedronGeometry(0.09, 0), 0xef4756, side * 0.07, 0.54, 0.23);
-    bow.scale.set(1, 0.65, 0.4);
+    const bow = part(tux, new THREE.OctahedronGeometry(0.09, 0), 0xef4756, 0.23, 0.54, side * 0.07);
+    bow.scale.set(0.4, 0.65, 1);
   }
-  part(tux, new THREE.SphereGeometry(0.025, 5, 4), 0x20243a, 0, 0.35, 0.22);
-  part(tux, new THREE.SphereGeometry(0.025, 5, 4), 0x20243a, 0, 0.25, 0.22);
+  part(tux, new THREE.SphereGeometry(0.025, 5, 4), 0x20243a, 0.22, 0.35, 0);
+  part(tux, new THREE.SphereGeometry(0.025, 5, 4), 0x20243a, 0.22, 0.25, 0);
 
   const hero = makeShirt('hero', 0x168de2);
-  const heroBadge = part(hero, new THREE.OctahedronGeometry(0.15, 0), 0xffd21f, 0, 0.4, 0.21);
-  heroBadge.scale.set(1, 0.85, 0.35);
+  const heroBadge = part(hero, new THREE.OctahedronGeometry(0.15, 0), 0xffd21f, 0.21, 0.4, 0);
+  heroBadge.scale.set(0.35, 0.85, 1);
   part(hero, new THREE.CylinderGeometry(0.17, 0.17, 0.1, 6), 0xef4756, 0, 0.07);
 
   const cape = makeShirt('cape', 0x7542b8);
-  const capeCloth = part(cape, new THREE.BoxGeometry(0.68, 0.92, 0.075), 0xc62d5c, 0, 0.22, -0.24);
-  part(cape, new THREE.BoxGeometry(0.48, 0.08, 0.08), 0xffd21f, 0, 0.59, 0.17);
-  part(cape, new THREE.OctahedronGeometry(0.1, 0), 0xffe14d, 0, 0.56, 0.23);
+  // The cape hangs from a shoulder pivot BEHIND the stickman (-X, opposite to
+  // the way he travels right), so swinging it on rotation.z streams it
+  // backwards in the air instead of flapping towards the camera.
+  const capeCloth = new THREE.Group();
+  capeCloth.position.set(-0.17, 0.62, 0);
+  cape.add(capeCloth);
+  part(capeCloth, new THREE.BoxGeometry(0.075, 0.92, 0.68), 0xc62d5c, -0.07, -0.46, 0);
+  part(cape, new THREE.BoxGeometry(0.08, 0.08, 0.48), 0xffd21f, 0.17, 0.59, 0);   // golden clasp band across the chest (+X)
+  part(cape, new THREE.OctahedronGeometry(0.1, 0), 0xffe14d, 0.23, 0.56, 0);
 
   const armor = makeShirt('armor', 0x35687d);
-  part(armor, new THREE.BoxGeometry(0.3, 0.4, 0.09), 0x8b9bb3, 0, 0.34, 0.18);
-  const dragonBadge = part(armor, new THREE.OctahedronGeometry(0.13, 0), 0xff8a36, 0, 0.38, 0.25);
-  dragonBadge.scale.set(0.75, 1.25, 0.4);
+  part(armor, new THREE.BoxGeometry(0.09, 0.4, 0.3), 0x8b9bb3, 0.18, 0.34, 0);
+  const dragonBadge = part(armor, new THREE.OctahedronGeometry(0.13, 0), 0xff8a36, 0.25, 0.38, 0);
+  dragonBadge.scale.set(0.4, 1.25, 0.75);
   for (const arm of [armL, armR]) {
     const shoulder = part(arm, new THREE.IcosahedronGeometry(0.17, 0), 0x8b9bb3, 0, -0.02);
     const spike = part(arm, new THREE.ConeGeometry(0.075, 0.3, 5), 0xffd21f, 0, 0.18);
@@ -3816,9 +4159,9 @@ function buildStickman() {
   }
 
   const space = makeShirt('space', 0xf4f7ff);
-  part(space, new THREE.BoxGeometry(0.28, 0.22, 0.08), 0x286cb5, 0, 0.37, 0.2);
-  for (const x of [-0.08, 0, 0.08]) part(space, new THREE.BoxGeometry(0.04, 0.04, 0.03), x === 0 ? 0xff5a5a : 0x36ffe1, x, 0.39, 0.25);
-  part(space, new THREE.BoxGeometry(0.4, 0.5, 0.2), 0x9aa8be, 0, 0.32, -0.23);
+  part(space, new THREE.BoxGeometry(0.08, 0.22, 0.28), 0x286cb5, 0.2, 0.37, 0);
+  for (const z of [-0.08, 0, 0.08]) part(space, new THREE.BoxGeometry(0.03, 0.04, 0.04), z === 0 ? 0xff5a5a : 0x36ffe1, 0.25, 0.39, z);
+  part(space, new THREE.BoxGeometry(0.2, 0.5, 0.4), 0x9aa8be, -0.23, 0.32, 0);   // backpack on the back (-X)
   part(space, new THREE.CylinderGeometry(0.18, 0.18, 0.09, 6), 0xff8a36, 0, 0.07);
 
   // Scarf: a chain of little boxes trailing from the neck.
@@ -4284,6 +4627,10 @@ const hud = {
   shopShirts: document.getElementById('shop-shirts'),
   shopDances: document.getElementById('shop-dances'),
   shopMessage: document.getElementById('shop-message'),
+  shopSearch: document.getElementById('shop-search'),
+  shopSort: document.getElementById('shop-sort'),
+  shopCollection: document.getElementById('shop-collection'),
+  shopCollectionFill: document.getElementById('shop-collection-fill'),
   secretCodeInput: document.getElementById('secret-code-input'),
   secretCodeButton: document.getElementById('secret-code-button'),
   secretCodeStatus: document.getElementById('secret-code-status'),
@@ -4293,10 +4640,15 @@ const hud = {
   hardcoreStatus: document.getElementById('hardcore-status'),
   slowmoStatus: document.getElementById('slowmo-status'),
   windStatus: document.getElementById('wind-status'),
+  moonStatus: document.getElementById('moon-status'),
   potionStatus: document.getElementById('potion-status'),
   levelSelect: document.getElementById('level-select'),
   levelList: document.getElementById('level-list'),
   levelSelectMessage: document.getElementById('level-select-message'),
+  published: document.getElementById('published'),
+  publishedList: document.getElementById('published-list'),
+  publishedSearch: document.getElementById('published-search'),
+  publishedMessage: document.getElementById('published-message'),
 };
 const KEY = (label) => `<span class="key">${label}</span>`;
 
@@ -4623,6 +4975,10 @@ function toggleHardcore() {
   hud.levelSelectMessage.textContent = hardcoreMode ? 'Hardcore activated: faster lava, 50% more coins!' : 'Hardcore mode off. Normal rules and rewards restored.';
 }
 
+function escHtml(text) {   // names published by other players are plain text, never markup
+  return String(text == null ? '' : text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
 function renderLevelCards() {
   const unlocked = unlockedCount();
   hud.levelList.innerHTML = '';
@@ -4632,21 +4988,27 @@ function renderLevelCards() {
     const beatenHardcore = hasBeatenHardcore(lv);
     const card = document.createElement('button');
     card.className = 'level-card' + (open ? '' : ' locked') + (beatenHardcore ? ' hardcore-beaten' : '');
-    card.innerHTML = `<span class="num">${i + 1}</span><span class="name">${lv.name}</span>`
+    card.innerHTML = `<span class="num">${i + 1}</span><span class="name">${escHtml(lv.name)}</span>`
       + `<span class="best">${open ? (best ? 'Best ' + best.toFixed(2) + ' s' : 'Not finished yet') : LOCK_ICON + 'Finish level ' + i + ' to unlock'}</span>`
       + (beatenHardcore ? '<span class="hardcore-complete">★ HARDCORE BEATEN</span>' : '')
-      + (lv.custom ? '<span class="mechanic">★ MY LEVEL</span>' : '')
+      + (lv.publishedId ? `<span class="mechanic">🌍 PUBLISHED · by ${escHtml(lv.author || 'Anonymous')}</span>` : '')
+      + (lv.custom && !lv.publishedId ? '<span class="mechanic">★ MY LEVEL</span>' : '')
       + (lv.snowy ? '<span class="mechanic">SNOWY</span>' : '')
       + (lv.castle ? '<span class="mechanic">CASTLE</span>' : '')
+      + (lv.finishPoint && lv.finishY > lv.start.y + 10 ? '<span class="mechanic">⬆ CLIMBS UP</span>' : '')
+      + (lv.finishPoint && lv.finishY < lv.start.y - 10 ? '<span class="mechanic">⬇ DROPS DOWN</span>' : '')
       + (lv.portals?.length ? '<span class="mechanic">MAGIC PORTALS</span>' : '')
       + (lv.boosts?.length ? '<span class="mechanic">BOOST RINGS</span>' : '')
       + (lv.ziplines?.length ? '<span class="mechanic">MASSIVE ZIPLINE</span>' : '')
       + (lv.archers?.length ? `<span class="mechanic">${lv.archers.length} ARCHER${lv.archers.length === 1 ? '' : 'S'}</span>` : '')
+      + (lv.moonZones?.length ? `<span class="mechanic">🌙 MOON GRAVITY</span>` : '')
       + (lv.slowZones?.length ? `<span class="mechanic">${lv.slowZones.length} SLOW ZONE${lv.slowZones.length === 1 ? '' : 'S'}</span>` : '')
       + (lv.windZones?.length ? `<span class="mechanic">WIND CURRENTS</span>` : '')
       + (lv.coinCaches?.length ? `<span class="mechanic">${lv.coinCaches.length} COIN CACHE${lv.coinCaches.length === 1 ? '' : 'S'}</span>` : '')
-      + (lv.custom
-        ? '<span class="best">Maker level · no shop coins</span>'
+      + (lv.publishedId
+        ? '<span class="best">Published level · just for fun, no shop coins</span>'
+        : lv.custom
+          ? '<span class="best">Maker level · no shop coins</span>'
         : `<span class="best">≤${lv.coinTimes.gold}s: ${hardcoreCoins(COIN_REWARDS.gold)} coins · ≤${lv.coinTimes.silver}s: ${hardcoreCoins(COIN_REWARDS.silver)}</span>`);
     card.addEventListener('click', () => chooseLevel(i));
     hud.levelList.appendChild(card);
@@ -4667,6 +5029,7 @@ function showLevelSelect() {
   hideOverlay();
   hideShop();
   hideMakerOverlay();
+  hidePublishedOverlay();
   updateCoinLabels();
   updateHardcoreUI();
   renderLevelCards();
@@ -4701,6 +5064,7 @@ function updateBestLabel() {
 function startLevel(index) {
   levelIndex = index;
   level = LEVELS[levelIndex];
+  if (level.publishedId) recordPublishedPlay(level.publishedId);   // tell the server someone is playing it
   buildSky(level.theme);
   buildLevel(level);
   const last = level.platforms[level.platforms.length - 1];
@@ -4737,6 +5101,7 @@ function restart() {
   hideOverlay();
   hideLevelSelect();
   hideShop();
+  hidePublishedOverlay();
   hud.timer.textContent = '0.00';
   if (level.tip) showNotice(level.tip, 4.5);
 }
@@ -4877,6 +5242,10 @@ function handleEvents() {
     } else if (e === 'slow-enter') {
       showNotice('SLOW MOTION! Exit the glowing zone to return to normal speed.', 1.8);
       sounds.slow();
+    } else if (e === 'moon-enter') {
+      burst(sim.x, sim.y + 0.8, 0xd9c8ff, 12, 8, 0.6);
+      showNotice('🌙 MOON GRAVITY! Gravity is weak in here — you float! Swing gently and fly far.', 2.2);
+      sounds.jump();
     } else if (e === 'wind-enter') {
       burst(sim.x, sim.y + 0.8, 0xffffff, 14, 9, 0.7);
       burst(sim.x, sim.y + 0.8, 0xa8f4ff, 10, 8, 0.6);
@@ -4918,6 +5287,14 @@ function handleEvents() {
   sim.events.length = 0;
 }
 
+// Normal courses are won by crossing the finish line. Courses that climb UP
+// or drop DOWN (and maker/published levels) also win by reaching the finish
+// gate itself, wherever in the sky or depths it hangs.
+function reachedFinish() {
+  if (level.finishPoint && Math.hypot(sim.x - level.finishPoint.x, sim.y - level.finishPoint.y) <= (level.finishRadius || 4)) return true;
+  return sim.x >= level.finishX && sim.y >= level.finishY - 0.5;
+}
+
 // One small step of game time.
 function stepGame(dt) {
   if (state === 'playing') {
@@ -4931,7 +5308,7 @@ function stepGame(dt) {
       // advantage while the player is in slow motion. The run timer stays real-time.
       if (hardcoreMode) lavaX += HARDCORE.lavaSpeed * dt * sim.timeScale;
     }
-    if (sim.x >= level.finishX && sim.y >= level.finishY - 0.5) win();
+    if (reachedFinish()) win();
     else if (hardcoreMode && sim.x - HARDCORE.touchRadius <= lavaX) die('lava');
     else if (sim.arrowHit) die('arrow');
     else if (sim.y < killLine()) die();
@@ -5090,8 +5467,8 @@ function updateStickman(dt) {
   stickman.body.rotation.y = state === 'won' && profile.selectedDance === 'tornado'
     ? winTime * 9
     : state === 'won' && profile.selectedDance === 'prismparty' ? winTime * 6 : 0;
-  stickman.capeCloth.rotation.x = -0.12 - clamp(speed / SETTINGS.maxSpeed, 0, 1) * 0.55;
-  stickman.capeCloth.rotation.z = Math.sin(clock * 8) * 0.05;
+  stickman.capeCloth.rotation.z = -0.12 - clamp(speed / SETTINGS.maxSpeed, 0, 1) * 0.55 + Math.sin(clock * 8) * 0.03;  // streams backwards (-X) as you speed up
+  stickman.capeCloth.rotation.x = Math.sin(clock * 8 + 1) * 0.06;
   stickman.haloMesh.rotation.z += dt * 1.8;
   stickman.gemMesh.rotation.y += dt * 3;
   stickman.propellerBlades.rotation.y += dt * 10;
@@ -5201,6 +5578,18 @@ function updateWorld(dt) {
       clockView.rotation.z += dt * (active ? 0.45 : 1.4) * (j % 2 ? -1 : 1);
       clockView.scale.setScalar(1 + Math.sin(clock * 3 + j) * 0.06);
     }
+  }
+  for (let i = 0; i < moonZoneViews.length; i++) {
+    const v = moonZoneViews[i];
+    const active = sim.moonZone === i;
+    const targetOpacity = active ? 0.24 : 0.1;
+    v.panel.material.opacity += (targetOpacity - v.panel.material.opacity) * (1 - Math.exp(-8 * dt));
+    v.edges.material.opacity = active ? 1 : 0.6;
+    for (let j = 0; j < v.moons.length; j++) {
+      v.moons[j].rotation.z += dt * (active ? 0.7 : 0.25) * (j % 2 ? -1 : 1);
+      v.moons[j].scale.setScalar(1 + Math.sin(clock * 2.4 + j * 1.7) * 0.08);
+    }
+    for (let j = 0; j < v.stars.length; j++) v.stars[j].scale.setScalar(0.8 + Math.sin(clock * 3 + j * 2.1) * 0.35);
   }
   for (let i = 0; i < windZoneViews.length; i++) {
     const v = windZoneViews[i], zone = level.windZones[i];
@@ -5374,13 +5763,20 @@ function frame(now) {
   const windActive = state === 'playing' && sim.windZone >= 0;
   hud.windStatus.classList.toggle('hidden', !windActive);
   if (windActive) hud.windStatus.textContent = `WIND CURRENT · LIFT ${Math.round(sim.windGust * 100)}%`;
+  const moonActive = state === 'playing' && sim.moonZone >= 0;
+  hud.moonStatus.classList.toggle('hidden', !moonActive);
+  if (moonActive) hud.moonStatus.textContent = `🌙 MOON GRAVITY · ${Math.round((sim.gravityScale || 1) * 100)}% GRAVITY`;
   const showPotion = state === 'playing' && (profile.flightPotion > 0 || sim.flightTime > 0);
   hud.potionStatus.classList.toggle('hidden', !showPotion);
   hud.potionStatus.classList.toggle('active', sim.flightTime > 0);
   hud.potionStatus.textContent = sim.flightTime > 0 ? `FLIGHT ${sim.flightTime.toFixed(1)}s` : 'FLIGHT POTION · F';
 
   // Progress is based on distance from the start to the finish, not time.
-  const percent = Math.round(clamp((sim.x - level.start.x) / (level.finishX - level.start.x), 0, 1) * 100);
+  // Projecting onto the start→finish direction works for courses that go
+  // right, climb up, drop down, or any mix of those.
+  const progX = level.finishX - level.start.x, progY = level.finishY - level.start.y;
+  const progLen2 = progX * progX + progY * progY;
+  const percent = Math.round(clamp(progLen2 ? ((sim.x - level.start.x) * progX + (sim.y - level.start.y) * progY) / progLen2 : 0, 0, 1) * 100);
   if (percent !== progressPercent) {
     progressPercent = percent;
     hud.levelProgressFill.style.width = percent + '%';
@@ -5420,11 +5816,42 @@ function miniStick(skin, danceId = '', hatId = 'none', shirtId = 'none') {
     + `<i class="hat hat-${hatId}"></i></span>`;
 }
 
+let shopFilterMode = 'all';   // All / Owned / Not owned, chosen by the filter buttons
+
+function randomOutfit() {
+  wakeAudio();
+  const picks = [];
+  for (const [kind, type] of Object.entries(SHOP_TYPES)) {
+    const ownedItems = type.items.filter((item) => profile[type.owned].includes(item.id));
+    if (!ownedItems.length) continue;
+    const pick = ownedItems[Math.floor(Math.random() * ownedItems.length)];
+    profile[type.selected] = pick.id;
+    picks.push(pick.name);
+  }
+  applySkin();
+  saveProfile();
+  hud.shopMessage.textContent = `🎲 Random outfit: ${picks.join(' · ')}!`;
+  sounds.buy();
+  renderShop();
+}
+
 function renderShop() {
   grantMilestoneSkins();      // sync earned milestone skins before showing who owns what
   updateCoinLabels();
   const finishedLevels = completedLevelCount();
   const selectedSkin = SKINS.find((item) => item.id === profile.selectedSkin) || SKINS[0];
+  // Collection progress across every buyable/earnable item.
+  let collectionTotal = 0, collectionOwned = 0;
+  for (const type of Object.values(SHOP_TYPES)) for (const item of type.items) {
+    if (!item.price && !item.requiredLevels) continue;
+    collectionTotal++;
+    if (profile[type.owned].includes(item.id)) collectionOwned++;
+  }
+  const collectionPct = collectionTotal ? Math.round(collectionOwned / collectionTotal * 100) : 0;
+  if (hud.shopCollection) hud.shopCollection.textContent = `🏆 Collection: ${collectionOwned}/${collectionTotal} items owned (${collectionPct}%)`;
+  if (hud.shopCollectionFill) hud.shopCollectionFill.style.width = collectionPct + '%';
+  const shopQuery = (hud.shopSearch?.value || '').trim().toLowerCase();
+  const shopSort = hud.shopSort?.value || 'featured';
   const groups = [
     { ...SHOP_TYPES.Skins, kind: 'Skins', parent: hud.shopSkins },
     { ...SHOP_TYPES.Hats, kind: 'Hats', parent: hud.shopHats },
@@ -5433,11 +5860,20 @@ function renderShop() {
   ];
   for (const group of groups) {
     group.parent.innerHTML = '';
-    for (const item of group.items) {
+    const items = [...group.items];
+    if (shopSort === 'priceAsc') items.sort((a, b) => a.price - b.price);
+    else if (shopSort === 'priceDesc') items.sort((a, b) => b.price - a.price);
+    else if (shopSort === 'name') items.sort((a, b) => a.name.localeCompare(b.name));
+    let shownInGroup = 0;
+    for (const item of items) {
       const owned = profile[group.owned].includes(item.id);
       const equipped = profile[group.selected] === item.id;
       // Milestone skins are locked until enough different levels are finished.
       const locked = Boolean(item.requiredLevels) && finishedLevels < item.requiredLevels;
+      if (shopFilterMode === 'owned' && !owned) continue;
+      if (shopFilterMode === 'buy' && owned) continue;
+      if (shopQuery && !`${item.name} ${item.desc} ${item.rarity || 'common'}`.toLowerCase().includes(shopQuery)) continue;
+      shownInGroup++;
       const card = document.createElement('div');
       const rarity = item.rarity || 'common';
       card.className = `shop-item rarity-${rarity}` + (equipped ? ' equipped' : '') + (locked ? ' locked' : '');
@@ -5446,21 +5882,28 @@ function renderShop() {
       else if (group.kind === 'Hats') preview = miniStick(selectedSkin, '', item.id, profile.selectedShirt);
       else if (group.kind === 'Shirts') preview = miniStick(selectedSkin, '', profile.selectedHat, item.id);
       else preview = miniStick(selectedSkin, item.id, profile.selectedHat, profile.selectedShirt);
+      const affordNote = !owned && !locked && item.price && profile.coins < item.price ? ` · need ${(item.price - profile.coins).toLocaleString()} more` : '';
       card.innerHTML = preview + (item.isNew ? '<span class="new">NEW</span>' : '')
         + `<span class="rarity">${item.requiredLevels ? `${item.requiredLevels}-LEVEL MILESTONE` : rarity}</span>`
         + `<span class="name">${item.name}</span>`
         + `<span class="desc">${item.desc}</span>`
         + `<span class="price">${item.requiredLevels
           ? (locked ? `Locked · ${finishedLevels}/${item.requiredLevels} levels finished` : `★ Earned at ${item.requiredLevels} levels`)
-          : (item.price ? `<span class="coin"></span>${item.price.toLocaleString()}` : 'Free')}</span>`;
+          : (item.price ? `<span class="coin"></span>${item.price.toLocaleString()}${affordNote}` : 'Free')}</span>`;
       const button = document.createElement('button');
       button.textContent = equipped ? 'Equipped' : locked ? `Locked · ${finishedLevels}/${item.requiredLevels}` : owned ? 'Equip' : 'Buy';
       button.disabled = equipped || locked;
-      button.className = owned || locked ? '' : 'buy';
+      button.className = owned || locked ? '' : 'buy' + (affordNote ? ' cant-afford' : '');
       button.setAttribute('aria-pressed', String(equipped));
       button.addEventListener('click', () => buyOrEquip(group.kind, item.id));
       card.appendChild(button);
       group.parent.appendChild(card);
+    }
+    if (!shownInGroup) {
+      const empty = document.createElement('p');
+      empty.className = 'shop-empty';
+      empty.textContent = 'Nothing matches — try a different search or filter.';
+      group.parent.appendChild(empty);
     }
   }
   renderPotionShop();
@@ -5556,6 +5999,7 @@ function showShop() {
   state = 'shop';
   hideLevelSelect();
   hideOverlay();
+  hidePublishedOverlay();
   hud.shopMessage.textContent = 'Equip permanent gear, or buy a one-use Flight Potion. Carry only one potion!';
   renderShop();
   hud.shop.classList.remove('hidden');
@@ -5565,6 +6009,14 @@ function hideShop() { hud.shop.classList.add('hidden'); }
 function closeShop() { showLevelSelect(); }
 
 document.getElementById('shop-button').addEventListener('click', () => { wakeAudio(); showShop(); });
+document.getElementById('shop-search').addEventListener('input', renderShop);
+document.getElementById('shop-sort').addEventListener('change', renderShop);
+document.getElementById('shop-random').addEventListener('click', randomOutfit);
+document.querySelectorAll('[data-shop-filter]').forEach((btn) => btn.addEventListener('click', () => {
+  shopFilterMode = btn.dataset.shopFilter;
+  document.querySelectorAll('[data-shop-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+  renderShop();
+}));
 document.getElementById('save-button').addEventListener('click', () => {
   const saved = saveGame();
   hud.levelSelectMessage.textContent = saved
@@ -5605,13 +6057,15 @@ const makerCastleInput = document.getElementById('maker-castle');
 const makerPropsEl = document.getElementById('maker-props');
 const makerSavedListEl = document.getElementById('maker-saved-list');
 const makerMessageEl = document.getElementById('maker-message');
+const makerAuthorInput = document.getElementById('maker-author');
+const makerPublishStatusEl = document.getElementById('maker-publish-status');
 
 function makerNewId() { return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function makerNum(value, fallback) { const n = Number(value); return Number.isFinite(n) ? n : fallback; }
 function makerPoint(p, fallback) { return { x: makerNum(p && p.x, fallback.x), y: makerNum(p && p.y, fallback.y) }; }
 const MAKER_LISTS = {
   anchor: 'anchors', platform: 'platforms', pad: 'pads', boost: 'boosts',
-  wind: 'windZones', slow: 'slowZones', cache: 'coinCaches', archer: 'archers', zipline: 'ziplines', portal: 'portals',
+  wind: 'windZones', slow: 'slowZones', moon: 'moonZones', cache: 'coinCaches', archer: 'archers', zipline: 'ziplines', portal: 'portals',
 };
 
 // Clean up any draft (from a save file or a template) so every field exists
@@ -5637,6 +6091,7 @@ function normalizeDraft(input) {
     boosts: list('boosts', (b) => ({ x: makerNum(b.x, 0), y: makerNum(b.y, 10), vx: makerNum(b.vx, 30), vy: makerNum(b.vy, 12), radius: 2.4 })),
     windZones: list('windZones', (z) => ({ x: makerNum(z.x, 0), y: makerNum(z.y, 12), w: clamp(makerNum(z.w, 20), 4, 60), h: clamp(makerNum(z.h, 30), 4, 60), forceX: makerNum(z.forceX, 8), forceY: makerNum(z.forceY, 52) })),
     slowZones: list('slowZones', (z) => ({ x: makerNum(z.x, 0), y: makerNum(z.y, 12), w: clamp(makerNum(z.w, 26), 4, 60), h: clamp(makerNum(z.h, 32), 4, 60), scale: clamp(makerNum(z.scale, 0.45), 0.1, 1) })),
+    moonZones: list('moonZones', (z) => ({ x: makerNum(z.x, 0), y: makerNum(z.y, 12), w: clamp(makerNum(z.w, 30), 4, 60), h: clamp(makerNum(z.h, 26), 4, 60), scale: clamp(makerNum(z.scale, 0.32), 0.08, 1) })),
     coinCaches: list('coinCaches', (c) => ({ x: makerNum(c.x, 0), y: makerNum(c.y, 0), value: clamp(Math.round(makerNum(c.value, 25)), 0, 999) })),
     archers: list('archers', (a) => ({
       x: makerNum(a.x, 0), y: makerNum(a.y, 0), direction: a.direction === 1 ? 1 : -1,
@@ -5679,6 +6134,36 @@ function starterDraft(kind = 'starter') {
       coinCaches: [{ x: 98, y: 11, value: 25 }],
     });
   }
+  if (kind === 'tower') {
+    // A course that goes UP: zigzag anchors climb a wind column to a finish
+    // island high above the start, with trampoline platforms to rescue falls.
+    return normalizeDraft({
+      ...base, name: 'Upward Tower', finish: { x: 10, y: 78 },
+      platforms: [{ x: -14, y: 20, w: 10 }, { x: 22, y: 38, w: 10 }, { x: -14, y: 56, w: 10 }],
+      anchors: [
+        { x: 6, y: 12 }, { x: -4, y: 24 }, { x: 8, y: 36 }, { x: -4, y: 48 },
+        { x: 8, y: 60 }, { x: 0, y: 74 }, { x: 6, y: 84 },
+      ],
+      // A trampoline on the start island bounces you into the wind column,
+      // which lifts you all the way up (hook the anchors to steer).
+      pads: [{ x: 0, y: 0, w: 8 }, { x: -14, y: 20, w: 8 }, { x: 22, y: 38, w: 8 }, { x: -14, y: 56, w: 8 }],
+      windZones: [{ x: 4, y: 34, w: 26, h: 68, forceX: 1, forceY: 48 }],
+      boosts: [{ x: 10, y: 58, vx: 6, vy: 26 }],
+    });
+  }
+  if (kind === 'drop') {
+    // A course that goes DOWN: start on a high cloud, dive anchor to anchor.
+    return normalizeDraft({
+      ...base, name: 'Downhill Drop', start: { x: 0, y: 70 }, finish: { x: 96, y: 6 },
+      platforms: [{ x: 30, y: 44, w: 12 }, { x: 62, y: 26, w: 12 }],
+      anchors: [
+        { x: 12, y: 62 }, { x: 26, y: 54 }, { x: 40, y: 46 }, { x: 54, y: 38 },
+        { x: 68, y: 30 }, { x: 82, y: 22 }, { x: 92, y: 16 },
+      ],
+      pads: [{ x: 30, y: 44, w: 9 }, { x: 62, y: 26, w: 9 }],
+      boosts: [{ x: 48, y: 40, vx: 26, vy: 4 }],
+    });
+  }
   if (kind === 'snow') {
     return normalizeDraft({
       ...base, name: 'Snowy Wind Ride', snowy: true, finish: { x: 98, y: 10 },
@@ -5711,9 +6196,11 @@ function persistMakerWork() { try { localStorage.setItem(MAKER_DRAFT_KEY, JSON.s
 
 // Turn a maker draft into a playable level. The START and FINISH markers grow
 // their own islands (the finish island goes last, where the finish gate is drawn).
-function draftToLevel(draftRaw) {
+function draftToLevel(draftRaw, publishedInfo = null) {
   const d = normalizeDraft(draftRaw);
-  const length = Math.max(10, d.finish.x - d.start.x);
+  const length = Math.max(10, Math.hypot(d.finish.x - d.start.x, d.finish.y - d.start.y));
+  const rises = d.finish.y > d.start.y + 10;   // uphill courses finish high above the start
+  const drops = d.finish.y < d.start.y - 10;   // downhill courses finish far below it
   const gold = Math.max(10, Math.round(15 + length / 5));
   let theme = {};
   if (d.castle) {
@@ -5726,11 +6213,17 @@ function draftToLevel(draftRaw) {
     theme = { ...SNOW_THEMES[hash % SNOW_THEMES.length] };
   }
   return {
-    name: d.name, custom: true, customId: d.id, bestKey: 'custom:' + d.id,
+    name: d.name, custom: true, customId: d.id,
+    bestKey: publishedInfo ? 'published:' + publishedInfo.id : 'custom:' + d.id,
+    publishedId: publishedInfo ? publishedInfo.id : null,
+    author: publishedInfo ? publishedInfo.author || 'Anonymous' : null,
     tip: d.castle ? 'My castle level! Fly through the MAGIC PORTALS and mind the archers!'
       : d.snowy ? 'My snowy level! Ride the WIND CURRENTS up and forwards!'
-        : d.portals.length ? 'My level has MAGIC PORTALS! Fly into a ring, pop out of its twin!'
-          : 'My own level! Swing from the gold anchors to FINISH!',
+        : rises ? 'This level climbs UP! Swing anchor to anchor into the sky and reach the FINISH high above!'
+          : drops ? 'This level drops DOWN! Dive from anchor to anchor and swoop into the FINISH far below!'
+            : d.moonZones.length ? 'My level has 🌙 MOON GRAVITY zones! Inside them gravity is weak — you float!'
+            : d.portals.length ? 'My level has MAGIC PORTALS! Fly into a ring, pop out of its twin!'
+              : 'My own level! Swing from the gold anchors to FINISH!',
     castle: d.castle, snowy: d.snowy, snowDensity: d.snowy ? 0.75 : 0, theme,
     camMinY: Math.min(8, Math.floor(d.start.y)),
     start: { ...d.start },
@@ -5740,17 +6233,25 @@ function draftToLevel(draftRaw) {
       { x: d.finish.x, y: d.finish.y, w: 36 },
     ],
     anchors: d.anchors, pads: d.pads, boosts: d.boosts,
-    windZones: d.windZones, slowZones: d.slowZones, coinCaches: d.coinCaches, archers: d.archers,
+    windZones: d.windZones, slowZones: d.slowZones, moonZones: d.moonZones, coinCaches: d.coinCaches, archers: d.archers,
     ziplines: d.ziplines.map((z) => ({ start: { ...z.start }, end: { ...z.end }, startBaseY: z.start.y - 10, endBaseY: z.end.y - 10, radius: 5 })),
     portals: d.portals.map((p) => ({ a: { ...p.a }, b: { ...p.b }, radius: p.radius })),
     finishX: d.finish.x, finishY: d.finish.y,
+    // The gate is drawn on the left part of the finish island; reaching it
+    // wins from any direction (across, up or down).
+    finishPoint: { x: d.finish.x - 9, y: d.finish.y + 1.5 }, finishRadius: 5,
     coinTimes: { gold, silver: Math.round(gold * 1.35) },
   };
 }
 
+// Levels published by players through the server (filled in by fetchPublishedLevels).
+let publishedLevels = [];   // [{ id, name, author, createdAt, plays, draft }]
+let publishedLoadError = '';
+
 function syncCustomLevels() {
   for (let i = LEVELS.length - 1; i >= 0; i--) if (LEVELS[i].custom) LEVELS.splice(i, 1);
   for (const d of customDrafts) LEVELS.push(draftToLevel(d));
+  for (const entry of publishedLevels) LEVELS.push(draftToLevel(entry.draft, entry));
 }
 syncCustomLevels();
 
@@ -5796,7 +6297,7 @@ function makerFitView() {
   for (const a of makerDraft.anchors) add(a.x, a.y);
   for (const z of makerDraft.ziplines) { add(z.start.x, z.start.y); add(z.end.x, z.end.y); }
   for (const p of makerDraft.portals) { add(p.a.x, p.a.y); add(p.b.x, p.b.y); }
-  for (const key of ['windZones', 'slowZones']) for (const z of makerDraft[key]) { add(z.x - z.w / 2, z.y - z.h / 2); add(z.x + z.w / 2, z.y + z.h / 2); }
+  for (const key of ['windZones', 'slowZones', 'moonZones']) for (const z of makerDraft[key]) { add(z.x - z.w / 2, z.y - z.h / 2); add(z.x + z.w / 2, z.y + z.h / 2); }
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
   minX -= 14; maxX += 14; minY -= 10; maxY += 12;
@@ -5834,7 +6335,7 @@ function makerBBox(type, obj) {
     case 'platform': return { cx: obj.x, cy: obj.y - 0.85, w: Math.max(obj.w, 2), h: 1.9 };
     case 'pad': return { cx: obj.x, cy: obj.y - 0.4, w: obj.w, h: 1.4 };
     case 'boost': return { cx: obj.x, cy: obj.y, w: 4.6, h: 4.6 };
-    case 'wind': case 'slow': return { cx: obj.x, cy: obj.y, w: obj.w, h: obj.h };
+    case 'wind': case 'slow': case 'moon': return { cx: obj.x, cy: obj.y, w: obj.w, h: obj.h };
     case 'cache': return { cx: obj.x, cy: obj.y + 0.5, w: 3.2, h: 2.8 };
     case 'archer': return { cx: obj.x, cy: obj.y + 1.1, w: 3.6, h: 4.6 };
     case 'zipline': return { cx: (obj.start.x + obj.end.x) / 2, cy: (obj.start.y + obj.end.y) / 2, w: Math.abs(obj.end.x - obj.start.x) + 2, h: Math.abs(obj.end.y - obj.start.y) + 2 };
@@ -5888,6 +6389,13 @@ function drawMaker() {
     ctx.strokeStyle = '#9ffff3'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x, r.y, r.w, r.h);
     const c = makerWorldToScreen(z.x, z.y);
     ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(5, 0.9 * s), 0, Math.PI * 2); ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  }
+  for (const z of makerDraft.moonZones) {
+    const r = makerRect(z.x, z.y, z.w, z.h);
+    ctx.fillStyle = 'rgba(183,154,255,0.20)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = '#d9c8ff'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x, r.y, r.w, r.h);
+    const c = makerWorldToScreen(z.x, z.y);
+    ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(5, 0.9 * s), 0.6, Math.PI * 1.7); ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = Math.max(2, 0.22 * s); ctx.stroke();
   }
   for (const z of makerDraft.windZones) {
     const r = makerRect(z.x, z.y, z.w, z.h);
@@ -6064,6 +6572,7 @@ function makerHitTest(w) {
     || tryList('zipline', (z) => makerSegmentPx(z, w.x, w.y) < near)
     || tryList('wind', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
     || tryList('slow', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
+    || tryList('moon', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
     || tryList('platform', (p) => Math.abs(w.x - p.x) <= p.w / 2 && w.y >= p.y - 1.9 && w.y <= p.y + 0.4);
 }
 function makerCreateAt(tool, p) {
@@ -6074,6 +6583,7 @@ function makerCreateAt(tool, p) {
     boost: () => ({ x: p.x, y: p.y, vx: 30, vy: 12, radius: 2.4 }),
     wind: () => ({ x: p.x, y: p.y, w: 20, h: 30, forceX: 8, forceY: 52 }),
     slow: () => ({ x: p.x, y: p.y, w: 26, h: 32, scale: 0.45 }),
+    moon: () => ({ x: p.x, y: p.y, w: 30, h: 26, scale: 0.32 }),
     cache: () => ({ x: p.x, y: p.y, value: 25 }),
     archer: () => ({ x: p.x, y: p.y, direction: -1, range: 29, delay: 1.5, interval: 3.4, speed: 22, aimLead: 0.85 }),
   };
@@ -6240,6 +6750,7 @@ function refreshMakerProps() {
   }
   if (makerSel.type === 'wind') html += makerRangeRow('Width', 'w', 4, 50, 1, obj.w) + makerRangeRow('Height', 'h', 6, 50, 1, obj.h) + makerRangeRow('Push rightwards', 'forceX', -20, 25, 1, obj.forceX) + makerRangeRow('Lift upwards', 'forceY', -10, 70, 1, obj.forceY);
   if (makerSel.type === 'slow') html += makerRangeRow('How slow? (smaller = slower)', 'scale', 0.15, 0.9, 0.05, obj.scale) + makerRangeRow('Width', 'w', 6, 50, 1, obj.w) + makerRangeRow('Height', 'h', 8, 50, 1, obj.h);
+  if (makerSel.type === 'moon') html += makerRangeRow('Gravity here? (smaller = floatier)', 'scale', 0.12, 0.8, 0.02, obj.scale) + makerRangeRow('Width', 'w', 6, 55, 1, obj.w) + makerRangeRow('Height', 'h', 8, 50, 1, obj.h);
   if (makerSel.type === 'cache') html += makerRangeRow('Coins inside', 'value', 5, 200, 5, obj.value);
   if (makerSel.type === 'archer') {
     html += `<label>Shoots…</label><select data-field="direction">`
@@ -6336,17 +6847,23 @@ function renderMakerSavedList() {
     row.className = 'maker-saved-row';
     const name = document.createElement('span');
     name.className = 'maker-saved-name';
-    name.textContent = d.name;
+    const linkedId = savedPublishedLinks()[d.id];
+    const isPublished = Boolean(linkedId && publishedLevels.some((e) => e.id === linkedId));
+    name.textContent = d.name + (isPublished ? ' 🌍' : '');
     const loadBtn = document.createElement('button');
     loadBtn.className = 'maker-btn'; loadBtn.type = 'button'; loadBtn.textContent = 'Load';
     loadBtn.addEventListener('click', () => loadMakerDraft(d));
     const delBtn = document.createElement('button');
     delBtn.className = 'maker-btn danger'; delBtn.type = 'button'; delBtn.textContent = '✕';
-    delBtn.title = 'Delete this saved level forever';
+    delBtn.title = 'Delete this saved copy from THIS browser only — a published copy stays online for everyone';
     delBtn.addEventListener('click', () => {
+      const wasPublished = isPublished;   // deleting only removes YOUR saved copy in this browser...
       customDrafts = customDrafts.filter((item) => item.id !== d.id);
       persistCustomDrafts(); syncCustomLevels(); renderMakerSavedList();
-      makerMessage(`Deleted “${d.name}”.`, 'ok');
+      fetchPublishedLevels();           // ...the published copy lives on the server and stays published for everyone
+      makerMessage(wasPublished
+        ? `Deleted “${d.name}” from this browser. Its 🌍 published copy stays online for everyone — press Unpublish in the hub to remove it for good.`
+        : `Deleted “${d.name}”.`, 'ok');
     });
     row.append(name, loadBtn, delBtn);
     makerSavedListEl.appendChild(row);
@@ -6356,7 +6873,7 @@ function makerValidate() {
   const errs = [];
   if (!makerDraft.name.trim()) errs.push('Give your level a name in the top box first.');
   if (!makerDraft.anchors.length) errs.push('Add at least one gold ◆ anchor for your hook to grab!');
-  if (makerDraft.finish.x < makerDraft.start.x + 15) errs.push('Move the FINISH gate further right of START (at least 15 spaces).');
+  if (Math.hypot(makerDraft.finish.x - makerDraft.start.x, makerDraft.finish.y - makerDraft.start.y) < 15) errs.push('Move the FINISH gate further from START (at least 15 spaces — up, down or across!).');
   if (makerDraft.portals.some((p) => Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) <= 4)) errs.push('Portal rings need to be more than 4 spaces apart. Drag a portal pair further apart!');
   return errs;
 }
@@ -6404,10 +6921,11 @@ function hideMakerOverlay() { if (makerEl) makerEl.classList.add('hidden'); }
 function openMaker() {
   wakeAudio();
   state = 'maker';
-  hideLevelSelect(); hideShop(); hideOverlay();
+  hideLevelSelect(); hideShop(); hideOverlay(); hidePublishedOverlay();
   lavaView.group.visible = false;
   makerEl.classList.remove('hidden');
   makerSyncInputs();
+  if (makerAuthorInput) makerAuthorInput.value = savedAuthorName();
   setMakerTool(makerTool);
   renderMakerSavedList(); refreshMakerProps();
   makerMessage(customDrafts.length
@@ -6446,6 +6964,261 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyF') makerFitView();
 });
 
+// ============================================================
+// 8c. PUBLISHED LEVELS — share your maker levels with everyone
+// ============================================================
+// Publishing sends the level to the game server (server.js), which saves it
+// in published-levels.json. Every player opening the game through that
+// server downloads the list and can play them from the 🌍 hub (and they
+// also appear at the end of the normal level select).
+const AUTHOR_KEY = 'stickman-swing-author-name';
+const PUBLISHED_CODES_KEY = 'stickman-swing-my-published-codes-v1';
+
+function savedAuthorName() {
+  try { return localStorage.getItem(AUTHOR_KEY) || ''; } catch { return ''; }
+}
+function myDeleteCodes() {
+  try { return JSON.parse(localStorage.getItem(PUBLISHED_CODES_KEY) || '{}'); } catch { return {}; }
+}
+function rememberDeleteCode(id, code) {
+  if (!id || !code) return;
+  try { const codes = myDeleteCodes(); codes[id] = code; localStorage.setItem(PUBLISHED_CODES_KEY, JSON.stringify(codes)); } catch { /* keeping it just for this visit is fine */ }
+}
+function forgetDeleteCode(id) {
+  try { const codes = myDeleteCodes(); delete codes[id]; localStorage.setItem(PUBLISHED_CODES_KEY, JSON.stringify(codes)); } catch { /* ignore */ }
+}
+// Which of my Maker levels have been published (maker draft id → published id)?
+// This only decides the 🌍 badge and the delete message — the server copy
+// itself never depends on it, so deleting a saved copy above can never
+// unpublish the level everyone else plays.
+const PUBLISHED_LINKS_KEY = 'stickman-swing-my-published-links-v1';
+function savedPublishedLinks() {
+  try { return JSON.parse(localStorage.getItem(PUBLISHED_LINKS_KEY) || '{}'); } catch { return {}; }
+}
+function rememberPublishedLink(makerId, publishedId) {
+  if (!makerId || !publishedId) return;
+  try { const links = savedPublishedLinks(); links[makerId] = publishedId; localStorage.setItem(PUBLISHED_LINKS_KEY, JSON.stringify(links)); } catch { /* ignore */ }
+}
+function forgetPublishedLinks(publishedId) {
+  try {
+    const links = savedPublishedLinks();
+    for (const key of Object.keys(links)) if (links[key] === publishedId) delete links[key];
+    localStorage.setItem(PUBLISHED_LINKS_KEY, JSON.stringify(links));
+  } catch { /* ignore */ }
+}
+
+function hidePublishedOverlay() { if (hud.published) hud.published.classList.add('hidden'); }
+function closePublishedHub() { showLevelSelect(); }
+
+function showPublishedHub() {
+  wakeAudio();
+  if (state !== 'menu' && state !== 'published') showLevelSelect();
+  state = 'published';
+  hideLevelSelect(); hideShop(); hideMakerOverlay(); hideOverlay();
+  lavaView.group.visible = false;
+  hud.published.classList.remove('hidden');
+  renderPublishedHub();
+  fetchPublishedLevels();   // refresh the list in the background
+}
+
+function publishedBadges(draft) {
+  const badges = [];
+  if (draft.finish && draft.start && draft.finish.y > draft.start.y + 10) badges.push('⬆ CLIMBS UP');
+  if (draft.finish && draft.start && draft.finish.y < draft.start.y - 10) badges.push('⬇ DROPS DOWN');
+  if (draft.snowy) badges.push('SNOWY');
+  if (draft.castle) badges.push('🏰 CASTLE');
+  if (draft.portals?.length) badges.push('MAGIC PORTALS');
+  if (draft.boosts?.length) badges.push('BOOST RINGS');
+  if (draft.ziplines?.length) badges.push('ZIPLINE');
+  if (draft.windZones?.length) badges.push('WIND CURRENTS');
+  if (draft.slowZones?.length) badges.push(`${draft.slowZones.length} SLOW ZONE${draft.slowZones.length === 1 ? '' : 'S'}`);
+  if (draft.moonZones?.length) badges.push('🌙 MOON GRAVITY');
+  if (draft.archers?.length) badges.push(`${draft.archers.length} ARCHER${draft.archers.length === 1 ? '' : 'S'}`);
+  if (draft.coinCaches?.length) badges.push(`${draft.coinCaches.length} COIN CACHE${draft.coinCaches.length === 1 ? '' : 'S'}`);
+  badges.push(`◆ ${draft.anchors?.length || 0} anchors`);
+  return badges;
+}
+
+function renderPublishedHub() {
+  const list = hud.publishedList;
+  if (!list) return;
+  list.innerHTML = '';
+  hud.publishedMessage.textContent = publishedLoadError;
+  hud.publishedMessage.className = publishedLoadError ? 'err' : '';
+  if (publishedLoadError) {
+    const p = document.createElement('p');
+    p.textContent = 'Published levels live on the game server — start it with “npm start” and open http://localhost:3000 to share and play them.';
+    list.appendChild(p);
+    return;
+  }
+  const query = (hud.publishedSearch.value || '').trim().toLowerCase();
+  const shown = publishedLevels.filter((e) => !query
+    || String(e.name || '').toLowerCase().includes(query)
+    || String(e.author || '').toLowerCase().includes(query));
+  if (!shown.length) {
+    const p = document.createElement('p');
+    p.textContent = publishedLevels.length
+      ? 'No published levels match your search.'
+      : 'No levels published yet — be the first! Open the Level Maker and press 🚀 Publish to everyone.';
+    list.appendChild(p);
+    return;
+  }
+  const myCodes = myDeleteCodes();
+  for (const entry of shown) {
+    const card = document.createElement('div');
+    card.className = 'published-card';
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = entry.name;                    // textContent, never HTML: other players' names stay harmless text
+    const byline = document.createElement('span');
+    byline.className = 'byline';
+    byline.textContent = 'by ' + (entry.author || 'Anonymous');
+    const when = entry.createdAt && !Number.isNaN(Date.parse(entry.createdAt))
+      ? new Date(entry.createdAt).toLocaleDateString() : '';
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = [when, `▶ ${entry.plays || 0} play${entry.plays === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+    card.append(name, byline, meta);
+    const levelObj = LEVELS.find((lv) => lv.publishedId === entry.id);
+    const best = levelObj ? bestTime(levelObj) : 0;
+    if (best) {
+      const bestEl = document.createElement('span');
+      bestEl.className = 'best';
+      bestEl.textContent = 'Your best: ' + best.toFixed(2) + ' s';
+      card.appendChild(bestEl);
+    }
+    const badges = document.createElement('span');
+    badges.className = 'badges';
+    for (const label of publishedBadges(entry.draft)) {
+      const badge = document.createElement('span');
+      badge.className = 'mechanic';
+      badge.textContent = label;
+      badges.appendChild(badge);
+    }
+    card.appendChild(badges);
+    const playBtn = document.createElement('button');
+    playBtn.className = 'play';
+    playBtn.type = 'button';
+    playBtn.textContent = '▶ Play this level';
+    playBtn.addEventListener('click', () => { wakeAudio(); playPublishedLevel(entry.id); });
+    card.appendChild(playBtn);
+    if (myCodes[entry.id]) {                          // only the publisher's own browser holds the key to remove it
+      const delBtn = document.createElement('button');
+      delBtn.className = 'unpublish';
+      delBtn.type = 'button';
+      delBtn.textContent = 'Unpublish my level';
+      delBtn.addEventListener('click', () => unpublishLevel(entry));
+      card.appendChild(delBtn);
+    }
+    list.appendChild(card);
+  }
+}
+
+async function fetchPublishedLevels() {
+  try {
+    const res = await fetch('/api/levels');
+    if (!res.ok) throw new Error('no levels');
+    const data = await res.json();
+    publishedLevels = (Array.isArray(data.levels) ? data.levels : [])
+      .filter((e) => e && e.id && e.draft)
+      .map((e) => ({ ...e, draft: normalizeDraft(e.draft) }));
+    publishedLoadError = '';
+    syncCustomLevels();   // published levels also join the end of the level select
+  } catch {
+    publishedLoadError = 'Could not reach the game server.';
+  }
+  if (state === 'published') renderPublishedHub();
+  else if (state === 'menu') renderLevelCards();
+  return publishedLevels;
+}
+
+function recordPublishedPlay(id) {
+  const entry = publishedLevels.find((e) => e.id === id);
+  if (entry) entry.plays = (entry.plays || 0) + 1;
+  fetch('/api/levels/' + encodeURIComponent(id) + '/play', { method: 'POST' }).catch(() => { /* counting plays is a nice-to-have */ });
+}
+
+function playPublishedLevel(id) {
+  const idx = LEVELS.findIndex((lv) => lv.publishedId === id);
+  if (idx < 0) {
+    hud.publishedMessage.textContent = 'That level disappeared — press ↻ Refresh.';
+    hud.publishedMessage.className = 'err';
+    fetchPublishedLevels();
+    return;
+  }
+  hidePublishedOverlay();
+  startLevel(idx);
+}
+
+async function unpublishLevel(entry) {
+  if (!window.confirm(`Unpublish “${entry.name}”? Everyone will stop seeing it.`)) return;
+  const code = myDeleteCodes()[entry.id];
+  if (!code) return;
+  try {
+    const res = await fetch('/api/levels/' + encodeURIComponent(entry.id), {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deleteCode: code }),
+    });
+    if (!res.ok) throw new Error('no');
+    publishedLevels = publishedLevels.filter((e) => e.id !== entry.id);
+    forgetDeleteCode(entry.id);
+    forgetPublishedLinks(entry.id);
+    syncCustomLevels();
+    renderPublishedHub();
+    hud.publishedMessage.textContent = `Unpublished “${entry.name}”.`;
+    hud.publishedMessage.className = '';
+  } catch {
+    hud.publishedMessage.textContent = 'Could not unpublish — is the game server still running?';
+    hud.publishedMessage.className = 'err';
+  }
+}
+
+async function publishMakerLevel() {
+  makerSyncName();
+  const errs = makerValidate();
+  if (errs.length) { makerMessage(errs[0], 'err'); sounds.no(); return; }
+  const author = (makerAuthorInput.value || '').trim().slice(0, 24);
+  try { localStorage.setItem(AUTHOR_KEY, author); } catch { /* just for this visit is fine */ }
+  const publishBtn = document.getElementById('maker-publish');
+  publishBtn.disabled = true;
+  makerPublishStatusEl.textContent = 'Publishing…';
+  try {
+    const res = await fetch('/api/levels', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: makerDraft.name, author: author || 'Anonymous', draft: normalizeDraft(makerDraft) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'The server said no.');
+    if (data.level) {
+      rememberDeleteCode(data.level.id, data.deleteCode);
+      rememberPublishedLink(makerDraft.id, data.level.id);
+      const entry = { ...data.level, draft: normalizeDraft(data.level.draft) };
+      publishedLevels = [entry, ...publishedLevels.filter((e) => e.id !== entry.id)];
+      syncCustomLevels();
+    }
+    makerPublishStatusEl.textContent = `🎉 “${makerDraft.name}” is published! Everyone can play it in 🌍 Published Levels.`;
+    makerMessage('Published! It is in 🌍 Published Levels on the main menu.', 'ok');
+    sounds.buy();
+  } catch (err) {
+    makerPublishStatusEl.textContent = '';
+    makerMessage(`Could not publish (${err.message || 'no server'}). Publishing needs the game opened through the server: “npm start”, then http://localhost:3000.`, 'err');
+    sounds.no();
+  } finally {
+    publishBtn.disabled = false;
+  }
+}
+
+document.getElementById('published-button').addEventListener('click', showPublishedHub);
+document.getElementById('published-back').addEventListener('click', closePublishedHub);
+document.getElementById('published-make').addEventListener('click', openMaker);
+document.getElementById('published-refresh').addEventListener('click', () => fetchPublishedLevels());
+hud.publishedSearch.addEventListener('input', renderPublishedHub);
+document.getElementById('maker-publish').addEventListener('click', publishMakerLevel);
+makerAuthorInput.addEventListener('input', () => { try { localStorage.setItem(AUTHOR_KEY, makerAuthorInput.value.trim().slice(0, 24)); } catch { /* ignore */ } });
+if (!makerAuthorInput.value) makerAuthorInput.value = savedAuthorName();
+
 // --- Start ---
 grantMilestoneSkins();        // anyone who already finished 50+ levels gets their skin right away
 applySkin();
@@ -6453,6 +7226,7 @@ updateCoinLabels();
 startLevel(0);
 resize();
 showLevelSelect();                // the game opens on the level select
+fetchPublishedLevels();           // quietly load levels everyone has published, for the 🌍 hub and level select
 window.gameStarted = true;          // tells index.html that everything loaded fine
 frame(performance.now());            // draw the first picture right away, then keep going
 
@@ -6490,6 +7264,11 @@ window.game = {
     get draft() { return JSON.parse(JSON.stringify(makerDraft)); },
     get saved() { return customDrafts.map((d) => d.name); },
     screenFor(x, y) { const p = makerWorldToScreen(x, y); const r = makerCanvas.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; },
+  },
+  published: {
+    get levels() { return publishedLevels.map((e) => ({ id: e.id, name: e.name, author: e.author, plays: e.plays || 0 })); },
+    refresh: fetchPublishedLevels,
+    showHub: showPublishedHub,
   },
   get wingsVisible() { return stickman.accessories.wings.visible; },
   get time() { return runTime; },
