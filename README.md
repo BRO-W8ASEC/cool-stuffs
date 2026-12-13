@@ -188,6 +188,23 @@ wormhole portal pairs, skyhook ziplines, solar-wind currents and time-dilation s
 Finishing all **200 levels** earns the **Universe Crown** milestone skin. The Level Maker has a
 **🌙 Moon gravity** tool, and published levels can use it too.
 
+## Mushroom Kingdom (Levels 201–210)
+
+Ten bright, blocky platformer-style courses from **Toadstool Meadows** to **Grand Mushroom
+Finale**, with checkerboard ground blocks, brick platforms, green pipes and solid-block rows.
+They add three interactive toys (the normal anchor route always stays swingable):
+
+- **🍄 Grumblyshroom walkers** patrol the ground platforms. Land on a cap to stomp it flat and
+  bounce (holding the hook button bounces higher, and stomps pay coins) — but touching its side
+  ends the run, so give them room or fly over.
+- **? blocks**: headbutt one from below — jump from a platform or swing up beneath it — and it
+  bonks you back down while paying out coins, Mario-style.
+- **Loose coins** trail along the swinging route and over the grounds; flying through one
+  collects it (1 shop coin each in built-in levels).
+
+Giant spotted mushrooms dot the background hills. Level cards carry **🍄 MUSHROOM** and
+**STOMPERS** badges.
+
 ## Boost Rings
 
 Level 6 introduces glowing **cyan boost rings**, and several later levels use them too. Fly through

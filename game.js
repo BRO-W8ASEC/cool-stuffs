@@ -2351,6 +2351,178 @@ function makeSpaceLevels() {
 }
 LEVELS.push(...makeSpaceLevels());
 
+// Levels 201–210 are a mushroom-kingdom detour: bright blocky courses in the
+// spirit of classic platformers, adapted to swinging. The anchor route always
+// stays swingable; the new toys are on and around it — 🍄 grumblyshroom
+// walkers you STOMP on the cap (hold the hook button to bounce higher),
+// ? blocks you headbutt from below for coins, loose coin trails, and
+// brick / pipe / solid-block platforms.
+const MUSHROOM_LEVEL_NAMES = [
+  'Toadstool Meadows', 'Pipe Dream Plains', 'Brick Boulevard', 'Question Block Ridge',
+  'Grumblyshroom Gully', 'Coin-Cloud Causeway', 'Pipeworks Plunge', 'Bounce Brickworks',
+  'Shroom-Stomp Speedway', 'Grand Mushroom Finale',
+];
+const MUSHROOM_THEMES = [
+  { skyTop: 0x2f7fe8, skyMid: 0x6fc3ff, horizon: 0xcdeeff, sea: 0x7ec8f7, cloud: 0xffffff, mountainA: 0x3da33f, mountainB: 0x57bd4a, snow: 0xd8ffd0 },
+  { skyTop: 0x3a5fe8, skyMid: 0xff9d5c, horizon: 0xffe0b8, sea: 0xf7b87e, cloud: 0xffffff, mountainA: 0x4a8a3a, mountainB: 0x6aa84a, snow: 0xfff0d0 },
+  { skyTop: 0x1f9d8a, skyMid: 0x6fe8c8, horizon: 0xd8fff0, sea: 0x8af7d8, cloud: 0xffffff, mountainA: 0x2a9d6e, mountainB: 0x3fbd8a, snow: 0xe8fff8 },
+  { skyTop: 0xe86fa8, skyMid: 0xffb8d8, horizon: 0xffe8f4, sea: 0xf7a8c8, cloud: 0xffffff, mountainA: 0x9d4a7a, mountainB: 0xbd6fa0, snow: 0xfff0f8 },
+  { skyTop: 0x1a0f2e, skyMid: 0x33205a, horizon: 0x5a3a7a, sea: 0x2e1c4d, cloud: 0x8a70b0, mountainA: 0x3d2c6e, mountainB: 0x2c2050, snow: 0xd9c8ff },
+];
+for (const theme of MUSHROOM_THEMES) theme.mushroom = true;
+
+function makeMushroomLevels() {
+  return MUSHROOM_LEVEL_NAMES.map((name, index) => {
+    let seed = 90210 + index * 6151;
+    const rnd = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const difficulty = index / (MUSHROOM_LEVEL_NAMES.length - 1);
+    const count = 26 + index * 3;                       // 26–53 anchors
+    const spacing = 12.2 + difficulty * 2.2;
+    const finishY = 6 + Math.round(Math.sin(index * 1.2) * 3 + difficulty * 7);
+    const anchors = [];
+    const pattern = index % 5;
+    let ax = 5;
+    for (let i = 0; i < count; i++) {
+      if (i > 0) ax += spacing + (rnd() - 0.5) * 2.6;
+      const progress = i / (count - 1);
+      const amp = 1 + difficulty * 0.5;
+      const wave = pattern === 0 ? Math.sin(i * 0.7) * 3 * amp
+        : pattern === 1 ? Math.sin(i * 0.48) * 5 * amp
+          : pattern === 2 ? ((i % 6) - 2.5) * 1.3 * amp
+            : pattern === 3 ? Math.sin(i * 1.05) * 4 * amp
+              : Math.sin(i * 0.36) * 6 * amp;
+      const climb = pattern === 4 ? progress * 9 : Math.sin(progress * Math.PI) * difficulty * 7;
+      const finalBlend = Math.max(0, (progress - 0.82) / 0.18);
+      const normalY = 10 + wave + climb + (rnd() - 0.5) * 1.6;
+      const y = normalY * (1 - finalBlend) + (finishY + 8) * finalBlend;
+      const anchor = { x: Math.round(ax * 10) / 10, y: Math.max(8, Math.round(y * 2) / 2) };
+      const moveEvery = Math.max(3, 5 - Math.floor(difficulty * 2));
+      if (index >= 3 && i > 3 && i < count - 2 && i % moveEvery === 0) {
+        anchor.move = index % 2
+          ? { dx: 1.6 + difficulty * 1.4, dy: 0, seconds: Math.max(2.2, 3.5 - difficulty), start: i * 0.4 }
+          : { dx: 0, dy: 1.4 + difficulty * 1.1, seconds: Math.max(2.4, 3.7 - difficulty), start: i * 0.35 };
+      }
+      anchors.push(anchor);
+    }
+    const finishLine = anchors[anchors.length - 1].x + 11.5;
+
+    // Ground platforms (walker patios and rescue landings), brick rows,
+    // pipes sitting on some of the grounds, and solid-block rows up high.
+    const platforms = [{ x: -3, y: 0, w: 14, kind: 'ground' }];
+    const grounds = [];
+    for (let i = 4; i < count - 2; i += 5) {
+      const a = anchors[i];
+      const gp = { x: Math.round((a.x + 4) * 10) / 10, y: Math.max(-2, Math.round((a.y - 16) * 10) / 10), w: 18 + Math.floor(rnd() * 8), kind: 'ground' };
+      grounds.push(gp);
+      platforms.push(gp);
+    }
+    for (let i = 6; i < count - 2; i += 7) {
+      const a = anchors[i];
+      platforms.push({ x: a.x + 6, y: Math.max(3, Math.round((a.y - 11) * 10) / 10), w: 10, kind: 'brick' });
+    }
+    grounds.forEach((gp, gi) => {
+      if (gi % 2 === 1 || (index >= 6 && gi % 3 === 0)) {
+        platforms.push({ x: gp.x + 5, y: gp.y + 5, w: 5, kind: 'pipe', baseY: gp.y });
+      }
+    });
+    if (index >= 5) {
+      for (let i = 9; i < count - 3; i += 9) {
+        const a = anchors[i];
+        platforms.push({ x: a.x + 6, y: Math.max(6, Math.round((a.y - 9) * 10) / 10), w: 6.9, kind: 'block' });
+      }
+    }
+    platforms.push({ x: finishLine + 18, y: finishY, w: 36, kind: 'ground' });
+
+    // 🍄 Grumblyshroom walkers patrolling the ground platforms.
+    const walkerColors = [0xb5651d, 0xd94f3d, 0x8a5fb8];
+    const walkers = grounds.slice(0, 2 + index).map((gp, gi) => ({
+      x: Math.round((gp.x - gp.w / 5) * 10) / 10, y: gp.y,
+      range: Math.max(3, gp.w / 2 - 3), speed: 3 + difficulty * 2.2 + (gi % 3) * 0.4,
+      direction: gi % 2 ? 1 : -1, color: walkerColors[gi % walkerColors.length], value: 5,
+    }));
+
+    // ? blocks: a few over the grounds (jump and headbutt!), a few under the route.
+    const questionBlocks = [];
+    grounds.forEach((gp, gi) => {
+      if (gi % 2 === 0) questionBlocks.push({ x: gp.x - 4, y: gp.y + 4.3, w: 2.3, h: 2.3, value: 5 });
+    });
+    for (let i = 2; i < count - 3; i += 4) {
+      const a = anchors[i], b = anchors[i + 1];
+      questionBlocks.push({
+        x: Math.round(((a.x + b.x) / 2) * 10) / 10,
+        y: Math.round(((a.y + b.y) / 2 - 2.4) * 10) / 10,
+        w: 2.3, h: 2.3, value: 5,
+      });
+    }
+
+    // Loose coins: arcs under the route plus lines over the grounds.
+    const coins = [];
+    for (let i = 1; i < count - 1; i += 2) {
+      const a = anchors[i], b = anchors[i + 1];
+      for (const t of [0.28, 0.5, 0.72]) {
+        coins.push({
+          x: Math.round((a.x + (b.x - a.x) * t) * 10) / 10,
+          y: Math.round((a.y + (b.y - a.y) * t - 5.2 - Math.sin(t * Math.PI) * 1.3) * 10) / 10,
+          value: 1,
+        });
+      }
+    }
+    for (const gp of grounds) {
+      for (let x = gp.x - gp.w / 2 + 3; x < gp.x + gp.w / 2 - 2; x += 3) {
+        coins.push({ x: Math.round(x * 10) / 10, y: gp.y + 1.9, value: 1 });
+      }
+    }
+
+    const pads = grounds.map((gp) => ({ x: gp.x + gp.w / 4, y: gp.y, w: 8 }));
+    const boosts = [];
+    if (index >= 4) {
+      for (let i = 6; i < anchors.length - 3; i += 9) {
+        boosts.push({ x: anchors[i].x + 6, y: (anchors[i].y + anchors[i + 1].y) / 2 - 3, vx: 28 + difficulty * 5, vy: 13 + difficulty * 3, radius: 2.3 });
+      }
+    }
+    const portals = [];   // one warp ring pair in the last two levels
+    if (index >= 8) {
+      const swingBottom = (a, b) => ({
+        x: Math.round(((a.x + b.x) / 2) * 10) / 10,
+        y: Math.max(4, Math.round(((a.y + b.y) / 2 - 6) * 10) / 10),
+      });
+      const enterIdx = Math.floor(count / 3);
+      portals.push({
+        a: swingBottom(anchors[enterIdx], anchors[enterIdx + 1]),
+        b: swingBottom(anchors[enterIdx + 5], anchors[enterIdx + 6]),
+        radius: 2.8,
+      });
+    }
+    const coinCaches = [];
+    const cacheCount = 2 + Math.floor(index / 4);
+    for (let i = 0; i < cacheCount; i++) {
+      const a = anchors[Math.floor((i + 1) * (anchors.length - 2) / (cacheCount + 1))];
+      coinCaches.push({ x: a.x + 3, y: a.y - 7, value: 25 + index * 2 });
+    }
+    const gold = Math.round(24 + finishLine / 6.4);
+    return {
+      name,
+      tip: index === 0 ? 'NEW: Stomp grumblyshrooms on their caps (hold SPACE to bounce higher — never touch their sides!), headbutt ? blocks from below, and grab every coin!'
+        : index === MUSHROOM_LEVEL_NAMES.length - 1 ? 'GRAND MUSHROOM FINALE! Stompers, ? blocks, pipes and warp rings everywhere. Hold SPACE on every stomp!'
+          : index % 3 === 1 ? 'Tip: a ? block pays out when your HEAD bonks its underside. Jump from a platform or swing up beneath it!'
+            : index % 3 === 2 ? 'Tip: stomp a grumblyshroom and hold SPACE to bounce extra high — chains of stomps feel amazing.' : undefined,
+      mushroom: true,
+      theme: MUSHROOM_THEMES[index % MUSHROOM_THEMES.length],
+      camMinY: 8,
+      start: { x: -2, y: 0 },
+      platforms,
+      anchors, walkers, questionBlocks, coins, pads, boosts, portals, coinCaches,
+      finishX: finishLine - 0.5,
+      finishY,
+      coinTimes: { gold, silver: Math.round(gold * 1.35) },
+    };
+  });
+}
+LEVELS.push(...makeMushroomLevels());
+
 // ============================================================
 // 3. PHYSICS
 // ============================================================
@@ -2386,6 +2558,10 @@ function createSim(level) {
     arrows: [],        // arrows currently flying: x/y, velocity and remaining life
     arrowHit: false,   // the game loop turns this into the retry screen
     cacheCollected: (level.coinCaches || []).map(() => false),
+    coinCollected: (level.coins || []).map(() => false),
+    questionHit: (level.questionBlocks || []).map(() => false),
+    walkerState: (level.walkers || []).map((w) => ({ x: w.x, dir: w.direction || -1, dead: false, squashedAt: 0 })),
+    walkerHit: false,    // bumped a mushroom walker's side: the game loop turns this into a retry
     finished: false,   // stops chests being collected after a win or death
     flightTime: 0,     // seconds of potion flight remaining (0 = normal grappling)
     slowZone: -1,      // which slow-motion zone contains the player (-1 = normal speed)
@@ -2485,6 +2661,76 @@ function stepCoinCaches(sim, level) {
     if (Math.hypot(sim.x - cache.x, sim.y + 0.65 - (cache.y + 0.8)) > radius) continue;
     sim.cacheCollected[i] = true;
     sim.events.push('cache:' + i);
+  }
+}
+
+// Mushroom walkers ("grumblyshrooms") patrol back and forth on their platform.
+// Stomp one on the cap to squash it and bounce; touching its side is a fail.
+function stepWalkerPatrol(sim, level, dt) {
+  const walkers = level.walkers || [];
+  for (let i = 0; i < walkers.length; i++) {
+    const w = walkers[i], st = sim.walkerState[i];
+    if (!st || st.dead) continue;
+    const speed = w.speed || 3.2, range = w.range || 6;
+    st.x += st.dir * speed * dt;
+    if (st.x > w.x + range) { st.x = w.x + range; st.dir = -1; }
+    if (st.x < w.x - range) { st.x = w.x - range; st.dir = 1; }
+  }
+}
+function stepWalkers(sim, level, input, prevY, dt) {
+  if (sim.walkerHit || sim.finished) return;
+  const walkers = level.walkers || [];
+  for (let i = 0; i < walkers.length; i++) {
+    const w = walkers[i], st = sim.walkerState[i];
+    if (!st || st.dead) continue;
+    if (Math.abs(sim.x - st.x) > 1.3) continue;
+    const top = (w.y || 0) + 1.25;                 // top of the mushroom cap
+    if (sim.y >= top || sim.y + 1.8 <= (w.y || 0)) continue;   // feet above the cap, or fully below its feet
+    const fallingOnto = sim.vy < 1 && prevY >= top - 0.75 && sim.y >= top - 0.75;
+    if (fallingOnto) {
+      st.dead = true;
+      st.squashedAt = sim.t;
+      sim.vy = input.hold ? 18 : 14;               // bounce — holding the hook button bounces higher
+      sim.grounded = false;
+      if (sim.hook >= 0) { sim.lastHook = sim.hook; sim.sinceRelease = 0; sim.hook = -1; sim.taut = false; }
+      if (sim.zip >= 0) { sim.zip = -1; sim.zipCooldown = 0.55; }
+      sim.events.push('stomp:' + i);
+    } else {
+      sim.walkerHit = true;
+      sim.events.push('walker-hit');
+      return;
+    }
+  }
+}
+
+// Loose coins twinkle along the route; flying through one collects it.
+function stepCoins(sim, level) {
+  if (sim.finished) return;
+  const coins = level.coins || [];
+  for (let i = 0; i < coins.length; i++) {
+    if (sim.coinCollected[i]) continue;
+    const c = coins[i];
+    if (Math.hypot(sim.x - c.x, sim.y + 0.65 - c.y) > (c.radius || 1.7)) continue;
+    sim.coinCollected[i] = true;
+    sim.events.push('coin:' + i);
+  }
+}
+
+// Headbutt a ? block from below: your head (feet + 1.8) crosses its underside
+// while you are rising. It bonks you back down and pays out coins.
+function stepQuestionBlocks(sim, level, prevY) {
+  if (sim.finished) return;
+  const blocks = level.questionBlocks || [];
+  const headPrev = prevY + 1.8, headNow = sim.y + 1.8;
+  for (let i = 0; i < blocks.length; i++) {
+    if (sim.questionHit[i]) continue;
+    const b = blocks[i];
+    const halfW = (b.w || 2.3) / 2 + 0.35, bottom = b.y - (b.h || 2.3) / 2;
+    if (sim.vy <= 0 || Math.abs(sim.x - b.x) > halfW) continue;
+    if (headPrev > bottom + 0.5 || headNow < bottom) continue;
+    sim.questionHit[i] = true;
+    sim.vy = -3.5;
+    sim.events.push('question:' + i);
   }
 }
 
@@ -2641,6 +2887,8 @@ function stepPhysics(sim, level, input, dt) {
     sim.y += sim.vy * dt;
     sim.flightTime = Math.max(0, sim.flightTime - dt);
     stepPortals(sim, level);
+    stepWalkerPatrol(sim, level, dt);
+    stepCoins(sim, level);
     stepCoinCaches(sim, level);
     stepArchers(sim, level, dt);
     if (sim.flightTime === 0) sim.events.push('flight-end');
@@ -2661,6 +2909,8 @@ function stepPhysics(sim, level, input, dt) {
   } else if (sim.zip >= 0) {
     if (stepZipline(sim, level.ziplines[sim.zip], input, dt)) {
       stepPortals(sim, level);
+      stepWalkerPatrol(sim, level, dt);
+      stepCoins(sim, level);
       stepCoinCaches(sim, level);                          // treasure can be collected from the cable
       stepArchers(sim, level, dt);                         // arrows keep flying during a cable ride
       return;
@@ -2682,6 +2932,8 @@ function stepPhysics(sim, level, input, dt) {
       sim.events.push('zipline:' + i);
       stepZipline(sim, z, input, dt);
       stepPortals(sim, level);
+      stepWalkerPatrol(sim, level, dt);
+      stepCoins(sim, level);
       stepCoinCaches(sim, level);
       stepArchers(sim, level, dt);
       return;
@@ -2846,7 +3098,11 @@ function stepPhysics(sim, level, input, dt) {
     sim.events.push('boost:' + i);
   }
 
-  // --- Coin caches, archers and flying arrows ---
+  // --- Mushroom walkers, loose coins, ? blocks, coin caches, archers ---
+  stepWalkerPatrol(sim, level, dt);
+  stepCoins(sim, level);
+  stepQuestionBlocks(sim, level, prevY);
+  stepWalkers(sim, level, input, prevY, dt);
   stepCoinCaches(sim, level);
   stepArchers(sim, level, dt);
 
@@ -3072,6 +3328,23 @@ function buildScenery(xFrom, xTo, seaY, theme = {}) {
     sceneryGroup.add(cap);
   }
 
+  // Giant background mushrooms for the mushroom-kingdom levels.
+  if (theme.mushroom) {
+    const mushroomColors = [0xd94f3d, 0xb5651d, 0x8a5fb8];
+    for (let i = 0; i < 8; i++) {
+      const giant = new THREE.Group();
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.8, 6, 7), mat(0xf3e5c8));
+      stem.position.y = 3;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(3.4, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(mushroomColors[i % mushroomColors.length]));
+      cap.position.y = 5.6;
+      cap.scale.set(1.15, 0.55, 1.05);
+      giant.add(stem, cap);
+      giant.position.set(range(rnd, xFrom - 60, xTo + 60), seaY + 1, range(rnd, -150, -70));
+      giant.scale.setScalar(range(rnd, 0.8, 1.6));
+      sceneryGroup.add(giant);
+    }
+  }
+
   // Floating islands in the background (they slide past slowly because they are far away).
   for (let i = 0; i < 9; i++) {
     const w = range(rnd, 7, 16);
@@ -3202,35 +3475,37 @@ function makeTree(kind, snowy = false) {
 // Snowy islands (levels 51-100) swap the green for white snow and ice-blue rock.
 // Castle islands (levels 101-150) are grey stone with battlements, torches and
 // corner towers instead of trees and flowers.
-function makeIsland(width, depth = 8, seed = 1, snowy = false, castle = false, space = false) {
+function makeIsland(width, depth = 8, seed = 1, snowy = false, castle = false, space = false, ground = false) {
   const rnd = makeRandom(seed);
   const g = new THREE.Group();
 
-  const side = mat(space ? 0x8f8fb5 : castle ? 0x8b93a8 : snowy ? 0xa8dcf2 : 0x4cc733);
+  const side = mat(space ? 0x8f8fb5 : castle ? 0x8b93a8 : snowy ? 0xa8dcf2 : ground ? 0xb85c28 : 0x4cc733);
   const top = texturedMat(space
     ? checkerTexture('#d5d5ec', '#a5a5c9', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
     : castle
     ? checkerTexture('#a39cb5', '#7d7690', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
     : snowy
       ? checkerTexture('#ffffff', '#d9f2ff', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
-      : checkerTexture('#62dc46', '#4fcb35', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4))));
+      : ground
+        ? checkerTexture('#d88a3a', '#a85a24', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
+        : checkerTexture('#62dc46', '#4fcb35', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4))));
   const grass = new THREE.Mesh(new THREE.BoxGeometry(width, 0.7, depth), [side, side, top, side, side, side]);
   grass.position.y = -0.35;                                   // the top surface sits exactly at y = 0
   g.add(grass);
 
-  const dirt = new THREE.Mesh(new THREE.BoxGeometry(width * 0.97, 1.0, depth * 0.97), mat(space ? 0x55517a : castle ? 0x6e6878 : snowy ? 0x9db8c8 : 0xc98b4a));
+  const dirt = new THREE.Mesh(new THREE.BoxGeometry(width * 0.97, 1.0, depth * 0.97), mat(space ? 0x55517a : castle ? 0x6e6878 : snowy ? 0x9db8c8 : ground ? 0x8a4a20 : 0xc98b4a));
   dirt.position.y = -1.2;
   g.add(dirt);
 
   const rockHeight = Math.min(width, 16) * 0.5;
-  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(space ? 0x6b6794 : castle ? 0x5c5666 : snowy ? 0x8fa8bc : 0x9b5d34));
+  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(space ? 0x6b6794 : castle ? 0x5c5666 : snowy ? 0x8fa8bc : ground ? 0x7d4a26 : 0x9b5d34));
   rock.scale.set(width * 0.9, rockHeight, depth * 0.9);
   rock.position.y = -1.7 - rockHeight / 2;
   rock.rotation.y = Math.PI / 7;
   g.add(rock);
 
   // Scenery: trees at the back, flowers at the front (the stickman runs down the middle).
-  if (!castle && !space) for (let i = 0; i < Math.max(1, Math.round(width / 5)); i++) {
+  if (!castle && !space && !ground) for (let i = 0; i < Math.max(1, Math.round(width / 5)); i++) {
     const tree = makeTree(snowy ? 'pine' : (rnd() < 0.4 ? 'pine' : 'round'), snowy);   // snowy islands grow snow-capped pines
     tree.position.set(range(rnd, -width / 2 + 1.2, width / 2 - 1.2), 0, range(rnd, -depth / 2 + 0.8, -depth / 2 + 2.2));
     tree.scale.setScalar(range(rnd, 0.85, 1.25));
@@ -3303,6 +3578,8 @@ function makeIsland(width, depth = 8, seed = 1, snowy = false, castle = false, s
       crystal.rotation.z = range(rnd, -0.35, 0.35);
       g.add(crystal);
     }
+  } else if (ground) {
+    // Plain mushroom-kingdom ground blocks: no trees or flowers.
   } else {
     const flowerColors = [0xff5a5a, 0xffe14d, 0xffffff, 0xff8ad8, 0xffa53a];
     const flowerCount = Math.round(width * 0.8);
@@ -3675,6 +3952,129 @@ function makeWindZone(zone) {
   return { group, panel, edges, streaks, arrows, ux, uy };
 }
 
+// --- Mushroom-kingdom props: ? blocks, coins, grumblyshroom walkers, pipes ---
+function makeQuestionTexture() {
+  return makeTexture(64, 64, (g, w, h) => {
+    g.fillStyle = '#f8a020'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#7a3c00'; g.lineWidth = 5; g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#ffe9b0';
+    for (const [x, y] of [[11, 11], [53, 11], [11, 53], [53, 53]]) { g.beginPath(); g.arc(x, y, 3.2, 0, Math.PI * 2); g.fill(); }
+    g.font = '900 42px "Trebuchet MS", Arial, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#7a3c00'; g.fillText('?', 32, 37);
+    g.fillStyle = '#fff6e0'; g.fillText('?', 30, 34);
+  });
+}
+let usedBlockMaterialCache = null;
+function usedBlockMaterial() {
+  if (!usedBlockMaterialCache) usedBlockMaterialCache = mat(0x9a7b5a);
+  return usedBlockMaterialCache;
+}
+function makeQuestionBlock(block) {
+  const group = new THREE.Group();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(block.w || 2.3, block.h || 2.3, 4.6), texturedMat(makeQuestionTexture()));
+  group.add(mesh);
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(mesh.geometry),
+    new THREE.LineBasicMaterial({ color: 0x7a3c00, transparent: true, opacity: 0.8 }),
+  );
+  group.add(edges);
+  let used = false;
+  return {
+    group, mesh, bump: 0,
+    setUsed() { if (!used) { used = true; mesh.material = usedBlockMaterial(); edges.material.color.set(0x5f4630); } },
+  };
+}
+function makeCoin() {
+  const group = new THREE.Group();
+  const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.13, 10), new THREE.MeshBasicMaterial({ color: 0xffc21a, fog: false }));
+  outer.rotation.x = Math.PI / 2;
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.17, 8), new THREE.MeshBasicMaterial({ color: 0xffe9a8, fog: false }));
+  inner.rotation.x = Math.PI / 2;
+  group.add(outer, inner);
+  return group;
+}
+function makeWalker(walker, i) {
+  const group = new THREE.Group();
+  const capColors = [0xb5651d, 0xd94f3d, 0x8a5fb8];
+  const capColor = walker.color ?? capColors[i % capColors.length];
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.66, 0.85, 7), mat(0xf3e5c8));
+  stem.position.y = 0.42;
+  group.add(stem);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(1.02, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(capColor));
+  cap.position.y = 0.68;
+  cap.scale.set(1.15, 0.6, 1.05);
+  group.add(cap);
+  for (const [x, y, z] of [[-0.45, 1.12, 0.45], [0.15, 1.26, 0.5], [0.55, 1.02, 0.55]]) {
+    const spot = new THREE.Mesh(new THREE.SphereGeometry(0.17, 6, 4), mat(0xffffff));
+    spot.position.set(x, y, z);
+    spot.scale.set(1, 0.7, 0.35);
+    group.add(spot);
+  }
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.26, 0.06), mat(0x2a2d45));
+    eye.position.set(side * 0.24, 0.55, 0.58);
+    group.add(eye);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.06), mat(0x2a2d45));
+    brow.position.set(side * 0.25, 0.76, 0.6);
+    brow.rotation.z = -side * 0.5;   // angled-in angry brows
+    group.add(brow);
+  }
+  const feetL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.42), mat(0x6b4423));
+  feetL.position.set(-0.38, 0.09, 0.22);
+  const feetR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.42), mat(0x6b4423));
+  feetR.position.set(0.38, 0.09, 0.22);
+  group.add(feetL, feetR);
+  return { group, feetL, feetR };
+}
+function makePipe(p) {
+  const group = new THREE.Group();
+  const height = Math.max(2, p.y - (p.baseY ?? p.y - 5));
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, height, 10), mat(0x2fae4a));
+  body.position.y = -height / 2;
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 1.1, 10), mat(0x46d065));
+  cap.position.y = -0.55;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.14, 5, 14), mat(0x1e7d34));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = -1.12;
+  group.add(body, cap, rim);
+  return group;
+}
+function makeBrickPlatform(p) {
+  const group = new THREE.Group();
+  const top = new THREE.Mesh(
+    new THREE.BoxGeometry(p.w, 1.5, 6),
+    texturedMat(checkerTexture('#c65a32', '#8f3a20', 3, 1, Math.max(1, Math.round(p.w / 2.4)), 1)),
+  );
+  top.position.y = -0.75;
+  group.add(top);
+  const rockHeight = Math.min(p.w, 16) * 0.5;
+  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(0x9b5d34));
+  rock.scale.set(p.w * 0.9, rockHeight, 5.4);
+  rock.position.y = -1.5 - rockHeight / 2;
+  rock.rotation.y = Math.PI / 7;
+  group.add(rock);
+  return group;
+}
+function makeBlockPlatform(p) {
+  const group = new THREE.Group();
+  const n = Math.max(1, Math.round(p.w / 2.3));
+  const blockW = p.w / n;
+  const blockMat = texturedMat(checkerTexture('#e89a3a', '#c9742a', 2, 1, 1, 1));
+  for (let i = 0; i < n; i++) {
+    const block = new THREE.Mesh(new THREE.BoxGeometry(blockW - 0.08, 1.15, 5), blockMat);
+    block.position.set(-p.w / 2 + blockW * (i + 0.5), -0.58, 0);
+    group.add(block);
+  }
+  const rockHeight = Math.min(p.w, 16) * 0.5;
+  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(0x9b5d34));
+  rock.scale.set(p.w * 0.9, rockHeight, 4.5);
+  rock.position.y = -1.15 - rockHeight / 2;
+  rock.rotation.y = Math.PI / 7;
+  group.add(rock);
+  return group;
+}
+
 // An archer stands on a little floating watchtower. The bow and loaded arrow
 // are separate pieces so the game can turn towards the player and show the draw.
 const archerWarningMaterial = new THREE.MeshBasicMaterial({ color: 0xff4b3e, fog: false });
@@ -3791,6 +4191,9 @@ let windZoneViews = [];
 let moonZoneViews = [];
 let portalViews = [];
 let cacheViews = [];
+let walkerViews = [];
+let coinViews = [];
+let questionViews = [];
 let starView = null;
 let starBaseY = 0;
 
@@ -3809,9 +4212,16 @@ function buildLevel(level) {
   moonZoneViews = [];
   portalViews = [];
   cacheViews = [];
+  walkerViews = [];
+  coinViews = [];
+  questionViews = [];
 
   for (const p of level.platforms) {
-    const island = makeIsland(p.w, 8, Math.round(p.x) + 50, level.snowy, level.castle, level.space);
+    let island;
+    if (p.kind === 'pipe') island = makePipe(p);
+    else if (p.kind === 'brick') island = makeBrickPlatform(p);
+    else if (p.kind === 'block') island = makeBlockPlatform(p);
+    else island = makeIsland(p.w, 8, Math.round(p.x) + 50, level.snowy, level.castle, level.space, p.kind === 'ground');
     island.position.set(p.x, p.y, 0);
     levelGroup.add(island);
   }
@@ -3862,6 +4272,24 @@ function buildLevel(level) {
     const view = makeMoonZone(zone);
     levelGroup.add(view.group);
     moonZoneViews.push(view);
+  }
+  (level.walkers || []).forEach((walker, i) => {
+    const view = makeWalker(walker, i);
+    view.group.position.set(walker.x, walker.y, 0.2);
+    levelGroup.add(view.group);
+    walkerViews.push(view);
+  });
+  for (const coin of level.coins || []) {
+    const view = makeCoin();
+    view.position.set(coin.x, coin.y, 0.3);
+    levelGroup.add(view);
+    coinViews.push(view);
+  }
+  for (const block of level.questionBlocks || []) {
+    const view = makeQuestionBlock(block);
+    view.group.position.set(block.x, block.y, 0);
+    levelGroup.add(view.group);
+    questionViews.push(view);
   }
   (level.portals || []).forEach((pair, i) => {
     const view = makePortal(pair, i);
@@ -4367,6 +4795,9 @@ const sounds = {
   wind: () => beep(300, 900, 0.3, 'sine', 0.06),
   normal: () => beep(180, 620, 0.2, 'sine', 0.06),
   cache: () => { [660, 880, 1100, 1320].forEach((f, i) => beep(f, f * 1.08, 0.13, 'square', 0.065, i * 0.06)); },
+  coin: () => { beep(990, 990, 0.07, 'square', 0.06); beep(1320, 1320, 0.22, 'square', 0.06, 0.07); },
+  stomp: () => beep(340, 90, 0.16, 'square', 0.11),
+  bump: () => beep(170, 150, 0.1, 'square', 0.09),
   potion: () => { [330, 495, 660, 990].forEach((f, i) => beep(f, f * 1.5, 0.22, 'sine', 0.075, i * 0.08)); },
   land: () => beep(130, 70, 0.08, 'triangle', 0.09),
   fail: () => beep(420, 70, 0.55, 'sawtooth', 0.07),
@@ -5002,6 +5433,8 @@ function renderLevelCards() {
       + (lv.ziplines?.length ? '<span class="mechanic">MASSIVE ZIPLINE</span>' : '')
       + (lv.archers?.length ? `<span class="mechanic">${lv.archers.length} ARCHER${lv.archers.length === 1 ? '' : 'S'}</span>` : '')
       + (lv.moonZones?.length ? `<span class="mechanic">🌙 MOON GRAVITY</span>` : '')
+      + (lv.mushroom ? '<span class="mechanic">🍄 MUSHROOM</span>' : '')
+      + (lv.walkers?.length ? `<span class="mechanic">${lv.walkers.length} STOMPER${lv.walkers.length === 1 ? '' : 'S'}</span>` : '')
       + (lv.slowZones?.length ? `<span class="mechanic">${lv.slowZones.length} SLOW ZONE${lv.slowZones.length === 1 ? '' : 'S'}</span>` : '')
       + (lv.windZones?.length ? `<span class="mechanic">WIND CURRENTS</span>` : '')
       + (lv.coinCaches?.length ? `<span class="mechanic">${lv.coinCaches.length} COIN CACHE${lv.coinCaches.length === 1 ? '' : 'S'}</span>` : '')
@@ -5166,15 +5599,18 @@ function die(reason = 'fall') {
   sounds.fail();
   const lavaDeath = reason === 'lava';
   const arrowDeath = reason === 'arrow';
-  burst(sim.x, sim.y + 0.8, lavaDeath ? 0xff6a00 : arrowDeath ? 0xff4b4b : 0xffffff, 12, 7, 0.6);
-  if (lavaDeath || arrowDeath) burst(sim.x, sim.y + 0.8, 0xffe14d, 10, 9, 0.7);
+  const walkerDeath = reason === 'walker';
+  burst(sim.x, sim.y + 0.8, lavaDeath ? 0xff6a00 : arrowDeath ? 0xff4b4b : walkerDeath ? 0xd94f3d : 0xffffff, 12, 7, 0.6);
+  if (lavaDeath || arrowDeath || walkerDeath) burst(sim.x, sim.y + 0.8, 0xffe14d, 10, 9, 0.7);
   showOverlay(
-    lavaDeath ? 'LAVA!' : arrowDeath ? 'ARROW HIT!' : 'WHOOPS!',
+    lavaDeath ? 'LAVA!' : arrowDeath ? 'ARROW HIT!' : walkerDeath ? 'GRUMBLYSHROOM!' : 'WHOOPS!',
     lavaDeath
       ? 'The lava caught you. Keep moving to stay ahead!'
       : arrowDeath
         ? 'An archer caught you. Keep moving or change height to dodge!'
-        : 'You fell into the clouds.',
+        : walkerDeath
+          ? 'You bumped a grumblyshroom’s side! Stomp it on the cap from above instead.'
+          : 'You fell into the clouds.',
     `Press ${KEY('SPACE')} or click to try again &nbsp;·&nbsp; ${KEY('L')} levels`,
   );
 }
@@ -5232,6 +5668,31 @@ function handleEvents() {
         : `COIN CACHE! +${value} coins${foundPotion ? ' · RARE FLIGHT POTION!' : ' for the shop!'}`, 2.5);
       sounds.cache();
       if (foundPotion) sounds.potion();
+    } else if (e.startsWith('coin:')) {
+      const i = Number(e.slice(5));
+      const c = (level.coins || [])[i];
+      if (c && !level.custom) { profile.coins = clamp(profile.coins + (c.value || 1), 0, 999999); saveProfile(); updateCoinLabels(); }
+      if (c) burst(c.x, c.y, 0xffd21f, 5, 4, 0.35);
+      sounds.coin();
+    } else if (e.startsWith('question:')) {
+      const i = Number(e.slice(9));
+      const b = (level.questionBlocks || [])[i];
+      if (questionViews[i]) { questionViews[i].bump = 1; questionViews[i].setUsed(); }
+      if (b && !level.custom) { profile.coins = clamp(profile.coins + (b.value || 5), 0, 999999); saveProfile(); updateCoinLabels(); }
+      if (b) burst(b.x, b.y + 1.4, 0xffd21f, 10, 7, 0.5);
+      showNotice(b && !level.custom ? `? BLOCK! +${b.value || 5} coins` : '? BLOCK!', 1.6);
+      sounds.bump();
+      sounds.coin();
+    } else if (e.startsWith('stomp:')) {
+      const i = Number(e.slice(6));
+      const w = (level.walkers || [])[i];
+      const st = sim.walkerState[i];
+      const value = (w && w.value) || 5;
+      if (!level.custom) { profile.coins = clamp(profile.coins + value, 0, 999999); saveProfile(); updateCoinLabels(); }
+      if (st && w) burst(st.x, w.y + 1, 0xffffff, 10, 6, 0.45);
+      if (st && w) burst(st.x, w.y + 1.2, 0xd94f3d, 6, 5, 0.4);
+      showNotice(level.custom ? 'STOMP!' : `STOMP! +${value} coins`, 1.4);
+      sounds.stomp();
     } else if (e === 'flight-start') {
       burst(sim.x, sim.y + 0.8, 0x36ffe1, 22, 12, 0.9);
       showNotice('FLIGHT! Hold SPACE / touch to rise · A/D to fly left/right', 3);
@@ -5311,6 +5772,7 @@ function stepGame(dt) {
     if (reachedFinish()) win();
     else if (hardcoreMode && sim.x - HARDCORE.touchRadius <= lavaX) die('lava');
     else if (sim.arrowHit) die('arrow');
+    else if (sim.walkerHit) die('walker');
     else if (sim.y < killLine()) die();
   } else if (state === 'won' || state === 'dead') {
     // After winning or falling the stickman keeps moving, but the player has no control.
@@ -5632,6 +6094,33 @@ function updateWorld(dt) {
       burst(sim.x + (Math.random() - 0.5) * z.w * 0.6, sim.y + (Math.random() - 0.5) * z.h * 0.6,
         Math.random() < 0.5 ? 0xffffff : 0xa8f4ff, 1, 2, 0.5);
     }
+  }
+  for (let i = 0; i < walkerViews.length; i++) {
+    const v = walkerViews[i], w = (level.walkers || [])[i], st = sim.walkerState[i];
+    if (!st || !w) continue;
+    const squashT = st.dead ? clamp(1 - (sim.t - st.squashedAt) * 3.2, 0.12, 1) : 1;
+    v.group.visible = !st.dead || sim.t - st.squashedAt < 0.5;
+    v.group.position.set(st.x, w.y + (st.dead ? 0 : Math.abs(Math.sin(sim.t * 9 + i * 1.3)) * 0.08), 0.2);
+    v.group.scale.set((st.dead ? 1 : st.dir) * (1 + (1 - squashT) * 0.7), squashT, 1);
+    if (!st.dead) {
+      const shuffle = Math.sin(sim.t * 11 + i * 1.7) * 0.16;
+      v.feetL.position.x = -0.38 + shuffle;
+      v.feetR.position.x = 0.38 - shuffle;
+    }
+  }
+  for (let i = 0; i < coinViews.length; i++) {
+    const v = coinViews[i], coin = (level.coins || [])[i];
+    if (!coin) continue;
+    v.visible = !sim.coinCollected[i];
+    v.rotation.y += dt * 4.5;
+    v.position.y = coin.y + Math.sin(clock * 3 + i * 1.4) * 0.12;
+  }
+  for (let i = 0; i < questionViews.length; i++) {
+    const v = questionViews[i], block = (level.questionBlocks || [])[i];
+    if (!block) continue;
+    v.bump = Math.max(0, (v.bump || 0) - dt * 2.6);
+    v.group.position.y = block.y + Math.sin(Math.min(1, v.bump) * Math.PI) * 0.45;
+    if (sim.questionHit[i]) v.setUsed();
   }
   for (let i = 0; i < cacheViews.length; i++) {
     const v = cacheViews[i], cache = level.coinCaches[i];
