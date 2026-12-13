@@ -186,7 +186,11 @@ way — the HUD shows `MOON GRAVITY · % GRAVITY` while you are inside. The anch
 works in normal gravity too, so moon zones reward smooth, gentle swinging. Deeper levels add
 wormhole portal pairs, skyhook ziplines, solar-wind currents and time-dilation slow zones.
 Finishing all **200 levels** earns the **Universe Crown** milestone skin. The Level Maker has a
-**🌙 Moon gravity** tool, and published levels can use it too.
+**🌙 Moon gravity** tool, and published levels can use it too. The **last 12 space levels
+(189–200)** are far harder and break left-to-right: even ones **climb steeply** to a finish
+island high in the sky, odd ones soar over a **high peak then plunge** back down — wider gaps,
+bigger swings, weaker gravity (22%), faster sliders and sparser rescues throughout (look for
+the **⬆ CLIMBS UP** / **⬆⬇ UP & DOWN** badges).
 
 ## Mushroom Kingdom (Levels 201–210)
 
@@ -203,7 +207,9 @@ They add three interactive toys (the normal anchor route always stays swingable)
   collects it (1 shop coin each in built-in levels).
 
 Giant spotted mushrooms dot the background hills. Level cards carry **🍄 MUSHROOM** and
-**STOMPERS** badges.
+**STOMPERS** badges. All of it is in the Level Maker too: **🍄 Grumblyshroom**, **? Block** and
+**🪙 Coin** tools, a “Platform look” picker (ground / brick / pipe / blocks) for selected
+platforms, and a ready-made **🍄 Mushroom course** template — and published levels keep them.
 
 ## Boost Rings
 

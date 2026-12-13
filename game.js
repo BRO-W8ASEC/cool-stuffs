@@ -2207,15 +2207,22 @@ function makeSpaceLevels() {
     };
     const difficulty = index / (SPACE_LEVEL_NAMES.length - 1);   // 0 = first orbit, 1 = Moonfall finale
     const count = 34 + Math.floor(index * 0.5);                  // 34–57 anchors
-    const spacing = 13.4 + difficulty * 1.8;                     // gaps grow wider deeper into space
-    const finishY = 10 + Math.round(Math.sin(index * 0.9) * 4 + difficulty * 6);
+    // The last 12 space levels (189–200) go WAY harder and break left-to-right:
+    // even ones climb steeply to a finish island in the sky, odd ones soar up
+    // over a high peak then plunge back down to a low finish.
+    const vertical = index >= 36;
+    const climbsUp = vertical && index % 2 === 0;
+    const spacing = (13.4 + difficulty * 1.8) * (vertical ? 1.08 : 1);   // verticals get wider gaps too
+    const finishY = climbsUp ? 50 + Math.round(difficulty * 10)
+      : vertical ? 8
+        : 10 + Math.round(Math.sin(index * 0.9) * 4 + difficulty * 6);
     const anchors = [];
     const pattern = index % 5;
     let ax = 5;
     for (let i = 0; i < count; i++) {
       if (i > 0) ax += spacing + (rnd() - 0.5) * 3;
       const progress = i / (count - 1);
-      const amp = 1.2 + difficulty * 0.6;
+      const amp = (1.2 + difficulty * 0.6) * (vertical ? 1.3 : 1);
       const wave = pattern === 0 ? Math.sin(i * 0.7) * 3 * amp
         : pattern === 1 ? Math.sin(i * 0.48) * 5 * amp
           : pattern === 2 ? ((i % 6) - 2.5) * 1.35 * amp
@@ -2223,10 +2230,13 @@ function makeSpaceLevels() {
               : Math.sin(i * 0.36) * 6 * amp;
       const climb = pattern === 4 ? progress * 10 : Math.sin(progress * Math.PI) * difficulty * 8;
       const finalBlend = Math.max(0, (progress - 0.82) / 0.18);
-      const normalY = 10 + wave + climb + (rnd() - 0.5) * 2;
+      let normalY;
+      if (climbsUp) normalY = 10 + progress * 44 + wave * 0.55 + (rnd() - 0.5) * 2;
+      else if (vertical) normalY = 10 + Math.sin(Math.min(1, progress * 1.35) * Math.PI) * 40 + wave * 0.55 + (rnd() - 0.5) * 2;
+      else normalY = 10 + wave + climb + (rnd() - 0.5) * 2;
       const y = normalY * (1 - finalBlend) + (finishY + 8) * finalBlend;
       const anchor = { x: Math.round(ax * 10) / 10, y: Math.max(8, Math.round(y * 2) / 2) };
-      const moveEvery = index < 12 ? 3 : 2;
+      const moveEvery = vertical ? 2 : index < 12 ? 3 : 2;
       if (index >= 1 && i > 3 && i < count - 2 && i % moveEvery === 0) {
         anchor.move = index % 2
           ? { dx: 1.9 + difficulty * 1.6, dy: 0, seconds: Math.max(2, 3.4 - difficulty * 1.3), start: i * 0.4 }
@@ -2246,7 +2256,7 @@ function makeSpaceLevels() {
         x: Math.round(((a.x + b.x) / 2) * 10) / 10,
         y: Math.round(((a.y + b.y) / 2 - 3) * 10) / 10,
         w: Math.round((38 + difficulty * 8) * 10) / 10, h: 27,
-        scale: index < 16 ? 0.34 : 0.27,
+        scale: vertical ? 0.22 : index < 16 ? 0.34 : 0.27,
       });
     }
 
@@ -2315,7 +2325,7 @@ function makeSpaceLevels() {
       }
     }
     const pads = [];
-    for (let i = 7; i < anchors.length - 2; i += 8 + Math.floor(difficulty * 3)) {
+    for (let i = 7; i < anchors.length - 2; i += 8 + Math.floor(difficulty * 3) + (vertical ? 3 : 0)) {
       pads.push({ x: anchors[i].x + 5, y: Math.max(-2, anchors[i].y - 15), w: 8 });
     }
     const boosts = [];
@@ -2335,6 +2345,8 @@ function makeSpaceLevels() {
       name,
       tip: index === 0 ? 'NEW: 🌙 MOON GRAVITY! Inside the glowing purple zones gravity is weak — you float and drift. Swing gently, let go at the top, and fly far!'
         : index === SPACE_LEVEL_NAMES.length - 1 ? 'MOONFALL MARATHON! Every moon zone, wormhole, skyhook and solar wind at once. Bring extra courage!'
+          : climbsUp ? 'BLAST-OFF LEVELS! This one climbs UP into the dark — wide gaps, weak gravity, and the finish island waits high above!'
+            : vertical ? 'UP-AND-DOWN LEVELS! Soar over the high peak, then plunge-anchor to anchor back to the low finish. Floaty moon gravity makes the drop glorious!'
           : index % 10 === 5 ? 'Wormholes come in pairs: fly into a ring, pop out of its twin. Inside a moon zone you drift slowly — aim carefully!'
             : index % 10 === 0 ? 'Floaty tip: in moon gravity, release higher and let momentum carry you — you barely fall.' : undefined,
       space: true,
@@ -2345,6 +2357,7 @@ function makeSpaceLevels() {
       anchors, moonZones, portals, ziplines, windZones, slowZones, pads, boosts, coinCaches,
       finishX: finishLine - 0.5,
       finishY,
+      ...(vertical ? { finishPoint: { x: finishLine + 9, y: finishY + 1.5 }, finishRadius: 5, vertical: true } : {}),
       coinTimes: { gold, silver: Math.round(gold * 1.35) },
     };
   });
@@ -5426,8 +5439,8 @@ function renderLevelCards() {
       + (lv.custom && !lv.publishedId ? '<span class="mechanic">★ MY LEVEL</span>' : '')
       + (lv.snowy ? '<span class="mechanic">SNOWY</span>' : '')
       + (lv.castle ? '<span class="mechanic">CASTLE</span>' : '')
-      + (lv.finishPoint && lv.finishY > lv.start.y + 10 ? '<span class="mechanic">⬆ CLIMBS UP</span>' : '')
-      + (lv.finishPoint && lv.finishY < lv.start.y - 10 ? '<span class="mechanic">⬇ DROPS DOWN</span>' : '')
+      + (lv.vertical ? `<span class="mechanic">${lv.finishY > lv.start.y + 10 ? '⬆ CLIMBS UP' : '⬆⬇ UP & DOWN'}</span>` : (lv.finishPoint && lv.finishY > lv.start.y + 10 ? '<span class="mechanic">⬆ CLIMBS UP</span>' : ''))
+      + (!lv.vertical && lv.finishPoint && lv.finishY < lv.start.y - 10 ? '<span class="mechanic">⬇ DROPS DOWN</span>' : '')
       + (lv.portals?.length ? '<span class="mechanic">MAGIC PORTALS</span>' : '')
       + (lv.boosts?.length ? '<span class="mechanic">BOOST RINGS</span>' : '')
       + (lv.ziplines?.length ? '<span class="mechanic">MASSIVE ZIPLINE</span>' : '')
@@ -6555,6 +6568,7 @@ function makerPoint(p, fallback) { return { x: makerNum(p && p.x, fallback.x), y
 const MAKER_LISTS = {
   anchor: 'anchors', platform: 'platforms', pad: 'pads', boost: 'boosts',
   wind: 'windZones', slow: 'slowZones', moon: 'moonZones', cache: 'coinCaches', archer: 'archers', zipline: 'ziplines', portal: 'portals',
+  walker: 'walkers', coin: 'coins', question: 'questionBlocks',
 };
 
 // Clean up any draft (from a save file or a template) so every field exists
@@ -6570,7 +6584,11 @@ function normalizeDraft(input) {
     castle,
     start: makerPoint(d.start, { x: 0, y: 0 }),
     finish: makerPoint(d.finish, { x: 80, y: 6 }),
-    platforms: list('platforms', (p) => ({ x: makerNum(p.x, 0), y: makerNum(p.y, 0), w: clamp(makerNum(p.w, 12), 2, 60) })),
+    platforms: list('platforms', (p) => {
+      const plat = { x: makerNum(p.x, 0), y: makerNum(p.y, 0), w: clamp(makerNum(p.w, 12), 2, 60) };
+      if (['ground', 'brick', 'pipe', 'block'].includes(p.kind)) plat.kind = p.kind;   // mushroom-kingdom look
+      return plat;
+    }),
     anchors: list('anchors', (a) => {
       const anchor = { x: makerNum(a.x, 0), y: makerNum(a.y, 10) };
       if (a.move) anchor.move = { dx: makerNum(a.move.dx, 2), dy: makerNum(a.move.dy, 0), seconds: clamp(makerNum(a.move.seconds, 3), 0.8, 10), start: makerNum(a.move.start, 0) };
@@ -6582,6 +6600,9 @@ function normalizeDraft(input) {
     slowZones: list('slowZones', (z) => ({ x: makerNum(z.x, 0), y: makerNum(z.y, 12), w: clamp(makerNum(z.w, 26), 4, 60), h: clamp(makerNum(z.h, 32), 4, 60), scale: clamp(makerNum(z.scale, 0.45), 0.1, 1) })),
     moonZones: list('moonZones', (z) => ({ x: makerNum(z.x, 0), y: makerNum(z.y, 12), w: clamp(makerNum(z.w, 30), 4, 60), h: clamp(makerNum(z.h, 26), 4, 60), scale: clamp(makerNum(z.scale, 0.32), 0.08, 1) })),
     coinCaches: list('coinCaches', (c) => ({ x: makerNum(c.x, 0), y: makerNum(c.y, 0), value: clamp(Math.round(makerNum(c.value, 25)), 0, 999) })),
+    walkers: list('walkers', (w) => ({ x: makerNum(w.x, 0), y: makerNum(w.y, 0), range: clamp(makerNum(w.range, 6), 1, 30), speed: clamp(makerNum(w.speed, 3.2), 0.5, 10), direction: w.direction === 1 ? 1 : -1, value: 5 })),
+    coins: list('coins', (c) => ({ x: makerNum(c.x, 0), y: makerNum(c.y, 2), value: 1 })),
+    questionBlocks: list('questionBlocks', (b) => ({ x: makerNum(b.x, 0), y: makerNum(b.y, 6), w: 2.3, h: 2.3, value: clamp(Math.round(makerNum(b.value, 5)), 1, 50) })),
     archers: list('archers', (a) => ({
       x: makerNum(a.x, 0), y: makerNum(a.y, 0), direction: a.direction === 1 ? 1 : -1,
       range: clamp(makerNum(a.range, 29), 5, 60), delay: makerNum(a.delay, 1.5),
@@ -6653,6 +6674,36 @@ function starterDraft(kind = 'starter') {
       boosts: [{ x: 48, y: 40, vx: 26, vy: 4 }],
     });
   }
+  if (kind === 'mushroom') {
+    // A ready-made mushroom course: ground patios with walkers, brick rows,
+    // ? blocks to headbutt and a trail of coins under the anchors.
+    return normalizeDraft({
+      ...base, name: 'Mushroom Maker', finish: { x: 150, y: 10 },
+      platforms: [
+        { x: 26, y: 0, w: 24, kind: 'ground' }, { x: 58, y: 12, w: 10, kind: 'brick' },
+        { x: 92, y: 2, w: 24, kind: 'ground' }, { x: 122, y: 14, w: 10, kind: 'brick' },
+      ],
+      anchors: [
+        { x: 10, y: 13 }, { x: 23, y: 16 }, { x: 36, y: 14 }, { x: 49, y: 17 }, { x: 62, y: 15 },
+        { x: 75, y: 18 }, { x: 88, y: 16 }, { x: 101, y: 19 }, { x: 114, y: 17 }, { x: 127, y: 20 }, { x: 140, y: 18 },
+      ],
+      walkers: [
+        { x: 24, y: 0, range: 8, speed: 3, direction: -1 },
+        { x: 94, y: 2, range: 9, speed: 3.6, direction: 1 },
+      ],
+      questionBlocks: [
+        { x: 30, y: 4.3, w: 2.3, h: 2.3, value: 5 },
+        { x: 55, y: 13.2, w: 2.3, h: 2.3, value: 5 },
+        { x: 96, y: 6.3, w: 2.3, h: 2.3, value: 5 },
+      ],
+      coins: [
+        { x: 18, y: 1.9 }, { x: 22, y: 1.9 }, { x: 26, y: 1.9 }, { x: 30, y: 1.9 },
+        { x: 68, y: 10 }, { x: 72, y: 9 }, { x: 76, y: 10 },
+        { x: 86, y: 3.9 }, { x: 90, y: 3.9 }, { x: 94, y: 3.9 }, { x: 98, y: 3.9 },
+      ],
+      pads: [{ x: 92, y: 2, w: 9 }],
+    });
+  }
   if (kind === 'snow') {
     return normalizeDraft({
       ...base, name: 'Snowy Wind Ride', snowy: true, finish: { x: 98, y: 10 },
@@ -6711,6 +6762,7 @@ function draftToLevel(draftRaw, publishedInfo = null) {
         : rises ? 'This level climbs UP! Swing anchor to anchor into the sky and reach the FINISH high above!'
           : drops ? 'This level drops DOWN! Dive from anchor to anchor and swoop into the FINISH far below!'
             : d.moonZones.length ? 'My level has 🌙 MOON GRAVITY zones! Inside them gravity is weak — you float!'
+            : (d.walkers.length || d.questionBlocks.length) ? 'My mushroom level! Stomp grumblyshrooms on their caps, headbutt ? blocks and grab the coins!'
             : d.portals.length ? 'My level has MAGIC PORTALS! Fly into a ring, pop out of its twin!'
               : 'My own level! Swing from the gold anchors to FINISH!',
     castle: d.castle, snowy: d.snowy, snowDensity: d.snowy ? 0.75 : 0, theme,
@@ -6723,6 +6775,7 @@ function draftToLevel(draftRaw, publishedInfo = null) {
     ],
     anchors: d.anchors, pads: d.pads, boosts: d.boosts,
     windZones: d.windZones, slowZones: d.slowZones, moonZones: d.moonZones, coinCaches: d.coinCaches, archers: d.archers,
+    walkers: d.walkers, questionBlocks: d.questionBlocks, coins: d.coins,
     ziplines: d.ziplines.map((z) => ({ start: { ...z.start }, end: { ...z.end }, startBaseY: z.start.y - 10, endBaseY: z.end.y - 10, radius: 5 })),
     portals: d.portals.map((p) => ({ a: { ...p.a }, b: { ...p.b }, radius: p.radius })),
     finishX: d.finish.x, finishY: d.finish.y,
@@ -6786,6 +6839,9 @@ function makerFitView() {
   for (const a of makerDraft.anchors) add(a.x, a.y);
   for (const z of makerDraft.ziplines) { add(z.start.x, z.start.y); add(z.end.x, z.end.y); }
   for (const p of makerDraft.portals) { add(p.a.x, p.a.y); add(p.b.x, p.b.y); }
+  for (const w of makerDraft.walkers) { add(w.x - w.range, w.y); add(w.x + w.range, w.y + 1.3); }
+  for (const c of makerDraft.coins) add(c.x, c.y);
+  for (const b of makerDraft.questionBlocks) { add(b.x - 1.2, b.y - 1.2); add(b.x + 1.2, b.y + 1.2); }
   for (const key of ['windZones', 'slowZones', 'moonZones']) for (const z of makerDraft[key]) { add(z.x - z.w / 2, z.y - z.h / 2); add(z.x + z.w / 2, z.y + z.h / 2); }
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
@@ -6824,6 +6880,9 @@ function makerBBox(type, obj) {
     case 'platform': return { cx: obj.x, cy: obj.y - 0.85, w: Math.max(obj.w, 2), h: 1.9 };
     case 'pad': return { cx: obj.x, cy: obj.y - 0.4, w: obj.w, h: 1.4 };
     case 'boost': return { cx: obj.x, cy: obj.y, w: 4.6, h: 4.6 };
+    case 'walker': return { cx: obj.x, cy: obj.y + 0.65, w: 2.4, h: 1.6 };
+    case 'coin': return { cx: obj.x, cy: obj.y, w: 1.4, h: 1.4 };
+    case 'question': return { cx: obj.x, cy: obj.y, w: obj.w || 2.3, h: obj.h || 2.3 };
     case 'wind': case 'slow': case 'moon': return { cx: obj.x, cy: obj.y, w: obj.w, h: obj.h };
     case 'cache': return { cx: obj.x, cy: obj.y + 0.5, w: 3.2, h: 2.8 };
     case 'archer': return { cx: obj.x, cy: obj.y + 1.1, w: 3.6, h: 4.6 };
@@ -7002,6 +7061,37 @@ function drawMaker() {
     const p = makerWorldToScreen(c.x, c.y + 0.4);
     ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(4, 0.35 * s), 0, Math.PI * 2); ctx.fill();
   }
+  // loose coins
+  for (const c of makerDraft.coins) {
+    const p = makerWorldToScreen(c.x, c.y), rr = Math.max(4, 0.55 * s);
+    ctx.fillStyle = '#ffc21a'; ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, p.y, rr * 0.55, 0, Math.PI * 2); ctx.stroke();
+  }
+  // ? blocks
+  for (const b of makerDraft.questionBlocks) {
+    const r = makerRect(b.x, b.y, b.w || 2.3, b.h || 2.3);
+    ctx.fillStyle = '#f8a020'; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = '#7a3c00'; ctx.lineWidth = 2; ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = '#fff6e0'; ctx.font = `900 ${Math.max(11, 1.5 * s)}px "Trebuchet MS", Arial, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('?', r.x + r.w / 2, r.y + r.h / 2 + 1);
+    ctx.textBaseline = 'alphabetic';
+  }
+  // grumblyshroom walkers (with their patrol faded in underneath)
+  makerDraft.walkers.forEach((w, wi) => {
+    const capColors = ['#b5651d', '#d94f3d', '#8a5fb8'];
+    const a1 = makerWorldToScreen(w.x - w.range, w.y), a2 = makerWorldToScreen(w.x + w.range, w.y);
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(a1.x, a1.y + 3); ctx.lineTo(a2.x, a2.y + 3); ctx.stroke();
+    const p = makerWorldToScreen(w.x, w.y);
+    ctx.fillStyle = '#f3e5c8'; ctx.fillRect(p.x - 0.5 * s, p.y - 0.85 * s, 1 * s, 0.85 * s);
+    ctx.fillStyle = capColors[wi % capColors.length];
+    ctx.beginPath(); ctx.arc(p.x, p.y - 0.85 * s, 0.95 * s, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(p.x - 0.3 * s, p.y - 1.25 * s, Math.max(2, 0.16 * s), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x + 0.35 * s, p.y - 1.05 * s, Math.max(2, 0.13 * s), 0, Math.PI * 2); ctx.fill();
+  });
   // archers
   for (const a of makerDraft.archers) {
     const base = makerWorldToScreen(a.x, a.y);
@@ -7062,6 +7152,9 @@ function makerHitTest(w) {
     || tryList('wind', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
     || tryList('slow', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
     || tryList('moon', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
+    || tryList('walker', (wk) => makerDistPx(w.x, w.y, wk.x, wk.y + 0.6) < Math.max(near, 1.3 * makerView.scale))
+    || tryList('question', (b) => Math.abs(w.x - b.x) <= (b.w || 2.3) / 2 + 0.4 && Math.abs(w.y - b.y) <= (b.h || 2.3) / 2 + 0.4)
+    || tryList('coin', (c) => makerDistPx(w.x, w.y, c.x, c.y) < Math.max(near, 0.9 * makerView.scale))
     || tryList('platform', (p) => Math.abs(w.x - p.x) <= p.w / 2 && w.y >= p.y - 1.9 && w.y <= p.y + 0.4);
 }
 function makerCreateAt(tool, p) {
@@ -7074,6 +7167,9 @@ function makerCreateAt(tool, p) {
     slow: () => ({ x: p.x, y: p.y, w: 26, h: 32, scale: 0.45 }),
     moon: () => ({ x: p.x, y: p.y, w: 30, h: 26, scale: 0.32 }),
     cache: () => ({ x: p.x, y: p.y, value: 25 }),
+    walker: () => ({ x: p.x, y: p.y, range: 6, speed: 3.2, direction: -1, value: 5 }),
+    coin: () => ({ x: p.x, y: p.y, value: 1 }),
+    question: () => ({ x: p.x, y: p.y, w: 2.3, h: 2.3, value: 5 }),
     archer: () => ({ x: p.x, y: p.y, direction: -1, range: 29, delay: 1.5, interval: 3.4, speed: 22, aimLead: 0.85 }),
   };
   const arr = makerDraft[MAKER_LISTS[tool]];
@@ -7213,7 +7309,7 @@ function refreshMakerProps() {
     makerPropsEl.innerHTML = '<p class="maker-prop-note">Click something with the ✋ Select tool to move it or change its settings here.</p>';
     return;
   }
-  const names = { start: 'START flag', finish: 'FINISH gate', anchor: 'Anchor ◆', platform: 'Platform', pad: 'Trampoline', boost: 'Boost ring', wind: 'Wind zone', slow: 'Slow-mo zone', cache: 'Coin cache', archer: 'Archer', zipline: 'Zipline', portal: 'Magic portal 🔮' };
+  const names = { start: 'START flag', finish: 'FINISH gate', anchor: 'Anchor ◆', platform: 'Platform', pad: 'Trampoline', boost: 'Boost ring', wind: 'Wind zone', slow: 'Slow-mo zone', moon: 'Moon gravity 🌙', cache: 'Coin cache', archer: 'Archer', zipline: 'Zipline', portal: 'Magic portal 🔮', walker: 'Grumblyshroom 🍄', coin: 'Coin', question: '? Block' };
   let html = `<p class="maker-prop-note"><b style="color:#ffe45c">${names[makerSel.type]}</b> — drag it to move it.</p>`;
   if (makerSel.type === 'zipline') {
     const len = Math.round(Math.hypot(obj.end.x - obj.start.x, obj.end.y - obj.start.y));
@@ -7226,7 +7322,16 @@ function refreshMakerProps() {
     html += `<label>Sideways position X</label><input type="number" data-field="x" step="0.5" value="${obj.x}">`;
     html += `<label>Height position Y</label><input type="number" data-field="y" step="0.5" value="${obj.y}">`;
   }
-  if (makerSel.type === 'platform') html += makerRangeRow('How wide?', 'w', 2, 40, 1, obj.w);
+  if (makerSel.type === 'platform') {
+    html += makerRangeRow('How wide?', 'w', 2, 40, 1, obj.w);
+    const kindValue = obj.kind || 'normal';
+    html += '<label>Platform look</label><select data-field="kind">'
+      + `<option value="normal" ${kindValue === 'normal' ? 'selected' : ''}>🌿 Normal island</option>`
+      + `<option value="ground" ${kindValue === 'ground' ? 'selected' : ''}>🟧 Ground block</option>`
+      + `<option value="brick" ${kindValue === 'brick' ? 'selected' : ''}>🧱 Brick row</option>`
+      + `<option value="pipe" ${kindValue === 'pipe' ? 'selected' : ''}>🟢 Pipe (about 5 wide looks best)</option>`
+      + `<option value="block" ${kindValue === 'block' ? 'selected' : ''}>🟨 Solid blocks</option></select>`;
+  }
   if (makerSel.type === 'pad') html += makerRangeRow('How wide?', 'w', 3, 20, 1, obj.w);
   if (makerSel.type === 'boost') html += makerRangeRow('Push rightwards', 'vx', -10, 50, 1, obj.vx) + makerRangeRow('Launch upwards', 'vy', -10, 35, 1, obj.vy);
   if (makerSel.type === 'anchor') {
@@ -7241,6 +7346,16 @@ function refreshMakerProps() {
   if (makerSel.type === 'slow') html += makerRangeRow('How slow? (smaller = slower)', 'scale', 0.15, 0.9, 0.05, obj.scale) + makerRangeRow('Width', 'w', 6, 50, 1, obj.w) + makerRangeRow('Height', 'h', 8, 50, 1, obj.h);
   if (makerSel.type === 'moon') html += makerRangeRow('Gravity here? (smaller = floatier)', 'scale', 0.12, 0.8, 0.02, obj.scale) + makerRangeRow('Width', 'w', 6, 55, 1, obj.w) + makerRangeRow('Height', 'h', 8, 50, 1, obj.h);
   if (makerSel.type === 'cache') html += makerRangeRow('Coins inside', 'value', 5, 200, 5, obj.value);
+  if (makerSel.type === 'walker') {
+    html += `<label>First direction…</label><select data-field="direction">`
+      + `<option value="-1" ${obj.direction === -1 ? 'selected' : ''}>← Left</option>`
+      + `<option value="1" ${obj.direction === 1 ? 'selected' : ''}>Right →</option></select>`
+      + makerRangeRow('Patrol range (each way)', 'range', 1, 24, 0.5, obj.range)
+      + makerRangeRow('Walking speed', 'speed', 0.5, 9, 0.1, obj.speed)
+      + '<p class="maker-prop-note">Place it ON a platform top. Stomp its cap to bounce (holding SPACE bounces higher); its sides end the run!</p>';
+  }
+  if (makerSel.type === 'question') html += makerRangeRow('Coins inside', 'value', 1, 50, 1, obj.value) + '<p class="maker-prop-note">Headbutt it from below to collect!</p>';
+  if (makerSel.type === 'coin') html += '<p class="maker-prop-note">A loose coin worth 1. Fly through it to collect!</p>';
   if (makerSel.type === 'archer') {
     html += `<label>Shoots…</label><select data-field="direction">`
       + `<option value="-1" ${obj.direction === -1 ? 'selected' : ''}>Left (at you coming from the left)</option>`
@@ -7265,6 +7380,11 @@ function makerApplyProp(e) {
   if (field === 'moving') {
     if (e.target.checked) obj.move = { dx: 2, dy: 0, seconds: 3, start: 0 };
     else delete obj.move;
+    persistMakerWork(); drawMaker(); refreshMakerProps();
+    return;
+  }
+  if (field === 'kind') {
+    if (e.target.value === 'normal') delete obj.kind; else obj.kind = e.target.value;
     persistMakerWork(); drawMaker(); refreshMakerProps();
     return;
   }
@@ -7522,6 +7642,9 @@ function publishedBadges(draft) {
   if (draft.windZones?.length) badges.push('WIND CURRENTS');
   if (draft.slowZones?.length) badges.push(`${draft.slowZones.length} SLOW ZONE${draft.slowZones.length === 1 ? '' : 'S'}`);
   if (draft.moonZones?.length) badges.push('🌙 MOON GRAVITY');
+  if (draft.walkers?.length) badges.push(`🍄 ${draft.walkers.length} STOMPER${draft.walkers.length === 1 ? '' : 'S'}`);
+  if (draft.questionBlocks?.length) badges.push(`? ${draft.questionBlocks.length} BLOCK${draft.questionBlocks.length === 1 ? '' : 'S'}`);
+  if (draft.coins?.length) badges.push(`🪙 ${draft.coins.length} COINS`);
   if (draft.archers?.length) badges.push(`${draft.archers.length} ARCHER${draft.archers.length === 1 ? '' : 'S'}`);
   if (draft.coinCaches?.length) badges.push(`${draft.coinCaches.length} COIN CACHE${draft.coinCaches.length === 1 ? '' : 'S'}`);
   badges.push(`◆ ${draft.anchors?.length || 0} anchors`);

@@ -91,7 +91,11 @@ function cleanDraft(input) {
     castle,
     start: point(input.start, { x: 0, y: 0 }),
     finish: point(input.finish, { x: 80, y: 6 }),
-    platforms: list('platforms', (p) => ({ x: num(p.x, 0), y: num(p.y, 0), w: clampNum(p.w, 12, 2, 60) })),
+    platforms: list('platforms', (p) => {
+      const plat = { x: num(p.x, 0), y: num(p.y, 0), w: clampNum(p.w, 12, 2, 60) };
+      if (['ground', 'brick', 'pipe', 'block'].includes(p.kind)) plat.kind = p.kind;
+      return plat;
+    }),
     anchors: list('anchors', (a) => {
       const anchor = { x: num(a.x, 0), y: num(a.y, 10) };
       if (a.move) anchor.move = { dx: num(a.move.dx, 2), dy: num(a.move.dy, 0), seconds: clampNum(a.move.seconds, 3, 0.8, 10), start: num(a.move.start, 0) };
@@ -102,7 +106,10 @@ function cleanDraft(input) {
     windZones: list('windZones', (z) => ({ x: num(z.x, 0), y: num(z.y, 12), w: clampNum(z.w, 20, 4, 60), h: clampNum(z.h, 30, 4, 60), forceX: num(z.forceX, 8), forceY: num(z.forceY, 52) })),
     slowZones: list('slowZones', (z) => ({ x: num(z.x, 0), y: num(z.y, 12), w: clampNum(z.w, 26, 4, 60), h: clampNum(z.h, 32, 4, 60), scale: clampNum(z.scale, 0.45, 0.1, 1) })),
     moonZones: list('moonZones', (z) => ({ x: num(z.x, 0), y: num(z.y, 12), w: clampNum(z.w, 30, 4, 60), h: clampNum(z.h, 26, 4, 60), scale: clampNum(z.scale, 0.32, 0.08, 1) })),
-    coinCaches: list('coinCaches', (c) => ({ x: num(c.x, 0), y: num(c.y, 0), value: clampNum(Math.round(num(c.value, 25)), 0, 999) })),
+    coinCaches: list('coinCaches', (c) => ({ x: num(c.x, 0), y: num(c.y, 0), value: clampNum(num(c.value, 25), 25, 0, 999) })),
+    walkers: list('walkers', (w) => ({ x: num(w.x, 0), y: num(w.y, 0), range: clampNum(w.range, 6, 1, 30), speed: clampNum(w.speed, 3.2, 0.5, 10), direction: w.direction === 1 ? 1 : -1, value: 5 })),
+    coins: list('coins', (c) => ({ x: num(c.x, 0), y: num(c.y, 2), value: 1 })),
+    questionBlocks: list('questionBlocks', (b) => ({ x: num(b.x, 0), y: num(b.y, 6), w: 2.3, h: 2.3, value: clampNum(num(b.value, 5), 5, 1, 50) })),
     archers: list('archers', (a) => ({
       x: num(a.x, 0), y: num(a.y, 0), direction: a.direction === 1 ? 1 : -1,
       range: clampNum(a.range, 29, 5, 60), delay: num(a.delay, 1.5),
