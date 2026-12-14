@@ -192,11 +192,14 @@ island high in the sky, odd ones soar over a **high peak then plunge** back down
 bigger swings, weaker gravity (22%), faster sliders and sparser rescues throughout (look for
 the **⬆ CLIMBS UP** / **⬆⬇ UP & DOWN** badges).
 
-## Mushroom Kingdom (Levels 201–210)
+## Mushroom Kingdom (Levels 201–251)
 
-Ten bright, blocky platformer-style courses from **Toadstool Meadows** to **Grand Mushroom
-Finale**, with checkerboard ground blocks, brick platforms, green pipes and solid-block rows.
-They add three interactive toys (the normal anchor route always stays swingable):
+Fifty-one bright, blocky platformer-style courses from **Toadstool Meadows** to **Grand Mushroom
+Finale** — plus **40 brand-new extremely-hard levels** (tiny landings, racing grumblyshrooms,
+tall and double pipes, archers, moon-gravity valleys and slow-motion pockets) and one final
+boss course. They are part of the main adventure — same unlock chain as every other level — and
+you can **run, jump and swing** in them: gold anchors float over each whole course, so mix
+running, stomping and swinging freely. They add three interactive toys:
 
 - **🍄 Grumblyshroom walkers** patrol the ground platforms. Land on a cap to stomp it flat and
   bounce (holding the hook button bounces higher, and stomps pay coins) — but touching its side
@@ -205,6 +208,15 @@ They add three interactive toys (the normal anchor route always stays swingable)
   bonks you back down while paying out coins, Mario-style.
 - **Loose coins** trail along the swinging route and over the grounds; flying through one
   collects it (1 shop coin each in built-in levels).
+
+### 👑 The Everything Fortress (Level 251)
+
+The last Mushroom level throws **everything** in at once: pipes, bricks, trampolines, stomps,
+? blocks, archers shooting from both directions, moon gravity, slow-motion, a wind current, a
+magic portal and boost rings. It is the hardest level in the game — but beating it grants the
+ultimate unbuyable outfit (**KING OF EVERYTHING** skin, **Crown of Everything** hat, **Regalia
+of Everything** shirt and dance, all auto-equipped) plus the **👑 EVERYTHING CONQUERED**
+achievement. The shop also gained new buyable skins, hats, shirts and dances with the expansion.
 
 Giant spotted mushrooms dot the background hills. Level cards carry **🍄 MUSHROOM** and
 **STOMPERS** badges. All of it is in the Level Maker too: **🍄 Grumblyshroom**, **? Block** and

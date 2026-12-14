@@ -31,6 +31,8 @@ const SETTINGS = {
   pumpAccel: 16,        // push from A/D while swinging
   airAccel: 9,          // push from A/D while flying
   runSpeed: 7,          // A/D speed on the ground
+  marioRunSpeed: 11.5,  // faster running in the jump-only Mario levels
+  marioAirAccel: 16,    // snappier steering in mid-jump in Mario levels
   jumpSpeed: 18,        // upward speed of a jump with the bottom arrow key (↓)
   airJumpSpeed: 15,     // upward speed of the one bonus mid-air jump (↓ again)
   padBounce: 27,        // upward speed from a trampoline
@@ -39,7 +41,10 @@ const SETTINGS = {
 
 // Hardcore mode: after the first hook, this lava wall advances at a steady
 // speed. It starts just beyond the left edge of the opening camera view.
-const HARDCORE = { lavaSpeed: 31.0, startBehind: 22, touchRadius: 0.55, coinMultiplier: 1.5 };
+const HARDCORE = { lavaSpeed: 31.0, lavaSpeedMario: 12.5, startBehind: 22, touchRadius: 0.55, coinMultiplier: 1.5 };
+// (Mushroom levels mostly run on foot, so their Hardcore lava creeps at
+// lavaSpeedMario — just a little faster than a Mushroom run — instead of
+// the full swinging speed. Swing to stay ahead!)
 
 // Archers give a visible warning while drawing, then fire a straight arrow.
 // Individual levels can override the range, timing and speed for each archer.
@@ -83,6 +88,10 @@ const SKINS = [
   { id: 'frost', name: 'Frost Spirit', price: 550, color: 0x75dfff, scarf: 0xffffff, accessory: 'crystal', glow: 0x164f78, trail: [0xffffff, 0x75dfff, 0x8f7bff], rarity: 'epic', isNew: true, desc: 'Ice crystals and a freezing trail' },
   { id: 'void', name: 'Voidwalker', price: 1000, color: 0x171329, scarf: 0xc368ff, accessory: 'halo', glow: 0x3d1464, trail: [0xc368ff, 0x5b2cff, 0x36ffe1], rarity: 'legendary', isNew: true, desc: 'A dark halo and dimensional energy' },
   { id: 'prism', name: 'Prism Legend', price: 1500, color: 0xff4fd8, scarf: 0xffffff, accessory: 'gem', glow: 0x4a147a, trail: [0xff4fd8, 0xffe14d, 0x36ffe1, 0x8f7bff], rarity: 'legendary', isNew: true, desc: 'Animated rainbow armor and four-color trail' },
+  // The famous brothers! Red-cap Mario and green-cap Luigi: cap, moustache,
+  // peach face and blue overalls all come from their accessory (see MODELS).
+  { id: 'mario', name: 'Mario', price: 800, color: 0xe52521, scarf: 0x273bce, accessory: 'mario', trail: [0xe52521, 0xffd21f, 0xffffff], rarity: 'legendary', isNew: true, desc: 'Red cap, moustache and blue overalls — here we go!' },
+  { id: 'luigi', name: 'Luigi', price: 800, color: 0x2fae4a, scarf: 0x273bce, accessory: 'luigi', trail: [0x2fae4a, 0xffd21f, 0xffffff], rarity: 'legendary', isNew: true, desc: 'Green cap, moustache and blue overalls — Luigi time!' },
   // Mythic skins: the five ultimate flexes. Each costs 10,000 coins — or type
   // the secret code in the shop to win ONE of them at random, for free.
   { id: 'solar-titan', name: 'Solar Titan', price: MYTHIC_SKIN_PRICE, color: 0xffb300, scarf: 0xff5a36, accessory: 'wings', wingColor: 0xffd21f, glow: 0x8a5200, trail: [0xffd21f, 0xff8a36, 0xffffff, 0xff4fd8, 0x36ffe1], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'Living sunlight with blazing wings and a five-colour fire trail!' },
@@ -90,6 +99,14 @@ const SKINS = [
   { id: 'crystal-sovereign', name: 'Crystal Sovereign', price: MYTHIC_SKIN_PRICE, color: 0x75dfff, scarf: 0x8f7bff, accessory: 'crystal', glow: 0x164f78, trail: [0x75dfff, 0xffffff, 0x8f7bff, 0xff4fd8, 0xffe14d], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'A floating mega-crystal crown and a sparkling rainbow-crystal trail!' },
   { id: 'neon-overlord', name: 'Neon Overlord', price: MYTHIC_SKIN_PRICE, color: 0x0b1026, scarf: 0x36ffe1, accessory: 'visor', glow: 0x063d50, trail: [0x36ffe1, 0xff4fd8, 0xff9d6c, 0xffe14d, 0xffffff], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'A glowing cyber visor and a neon trail faster than the eye!' },
   { id: 'diamond-empress', name: 'Diamond Empress', price: MYTHIC_SKIN_PRICE, color: 0xe8fbff, scarf: 0xffffff, accessory: 'gem', glow: 0x267a99, trail: [0xffffff, 0x8eeeff, 0xffe14d, 0xff4fd8, 0x8f7bff], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'The hardest shine in the sky, with a gem that sparkles like fireworks!' },
+  // New shop skins from the great Mushroom World expansion:
+  { id: 'shroom-hero', name: 'Shroom Hero', price: 700, color: 0xd94f3d, scarf: 0xffffff, accessory: 'crown', trail: [0xd94f3d, 0xffffff, 0xffd21f], rarity: 'epic', isNew: true, desc: 'A brave mushroom adventurer, ready to stomp anything!' },
+  { id: 'bubblegum-pop', name: 'Bubblegum Pop', price: 650, color: 0xff8ad8, scarf: 0x36ffe1, accessory: 'halo', glow: 0x8a2a6b, trail: [0xff8ad8, 0x36ffe1, 0xffffff], rarity: 'epic', isNew: true, desc: 'Sweet pink energy with a bubble halo' },
+  { id: 'toxic-venom', name: 'Toxic Venom', price: 1250, color: 0x5aa832, scarf: 0xc368ff, accessory: 'horns', glow: 0x1e4d00, trail: [0x7dff4d, 0xc368ff, 0xffffff], rarity: 'legendary', isNew: true, desc: 'Poison-green horns and a fizzing venom trail' },
+  { id: 'inferno-knight', name: 'Inferno Knight', price: 1800, color: 0x8a2015, scarf: 0xffb21f, accessory: 'wings', wingColor: 0xff6a00, glow: 0x5a1008, trail: [0xff5a36, 0xffc21a, 0xffffff], rarity: 'legendary', isNew: true, desc: 'Blazing dragon wings for the bravest knights' },
+  // THE coolest skin ever: nobody can buy it. Beat the final Mushroom level
+  // (The Everything Fortress) and it is yours forever — see grantFinalRewards.
+  { id: 'omni-king', name: 'KING OF EVERYTHING', price: 0, color: 0xffffff, scarf: 0xffd21f, accessory: 'wings', wingColor: 0xffd21f, glow: 0x6b21b8, trail: [0xffd21f, 0xffffff, 0xff4fd8, 0x36ffe1, 0xff5a36, 0x7dff4d], rarity: 'final', finalReward: true, animated: true, isNew: true, desc: 'THE skin. Rainbow living light, golden wings and a six-colour trail — earned ONLY by beating The Everything Fortress!' },
   // Milestone skins cannot be bought with coins. Finish the number of levels in
   // requiredLevels and the skin is added to your collection automatically
   // (see grantMilestoneSkins). One new skin unlocks every 50 levels finished.
@@ -109,6 +126,11 @@ const HATS = [
   { id: 'wizard', name: 'Wizard Hat', price: 280, rarity: 'epic', isNew: true, desc: 'A starry hat for magical swings' },
   { id: 'viking', name: 'Viking Helmet', price: 380, rarity: 'epic', isNew: true, desc: 'Golden horns and battle-ready steel' },
   { id: 'spacehat', name: 'Space Helmet', price: 550, rarity: 'legendary', isNew: true, desc: 'A glass dome for sky explorers' },
+  { id: 'flowercrown', name: 'Flower Crown', price: 220, rarity: 'rare', isNew: true, desc: 'A ring of happy garden flowers' },
+  { id: 'sharkfin', name: 'Shark Fin Hat', price: 340, rarity: 'rare', isNew: true, desc: 'Chomp! A fin for fearsome swimmers' },
+  { id: 'angelhalo', name: 'Angel Halo', price: 480, rarity: 'epic', isNew: true, desc: 'A glowing ring that floats above your head' },
+  { id: 'knighthelm', name: 'Knight Helmet', price: 800, rarity: 'legendary', isNew: true, desc: 'Steel helm with a red plume — charge!' },
+  { id: 'omni-crown', name: 'Crown of Everything', price: 0, rarity: 'final', finalReward: true, isNew: true, desc: 'A giant golden crown stuffed with rubies, sapphires and amethysts — beat The Everything Fortress to wear it!' },
 ];
 const SHIRTS = [
   { id: 'none', name: 'No Shirt', price: 0, rarity: 'common', desc: 'Show off your skin' },
@@ -121,6 +143,11 @@ const SHIRTS = [
   { id: 'cape', name: 'Royal Cape', price: 320, rarity: 'epic', isNew: true, desc: 'A flowing cape with a golden clasp' },
   { id: 'armor', name: 'Dragon Armor', price: 600, rarity: 'legendary', isNew: true, desc: 'Spiked shoulders and a dragon emblem' },
   { id: 'space', name: 'Astro Suit', price: 700, rarity: 'legendary', isNew: true, desc: 'A control panel and oxygen backpack' },
+  { id: 'rainbowtee', name: 'Rainbow Tee', price: 260, rarity: 'rare', isNew: true, desc: 'Six stripes of pure speed' },
+  { id: 'shroomtee', name: 'Shroom Tee', price: 380, rarity: 'epic', isNew: true, desc: 'A lucky mushroom on your chest' },
+  { id: 'bolttee', name: 'Lightning Tee', price: 420, rarity: 'epic', isNew: true, desc: 'A crackling bolt, worn proudly' },
+  { id: 'cosmiccape', name: 'Cosmic Cape', price: 850, rarity: 'legendary', isNew: true, desc: 'A starry cape from deep space' },
+  { id: 'omni-regalia', name: 'Regalia of Everything', price: 0, rarity: 'final', finalReward: true, isNew: true, desc: 'Rainbow armour, gold trim, a royal cape and the Star of Everything — beat The Everything Fortress to wear it!' },
 ];
 const DANCES = [
   { id: 'cheer', name: 'Cheer', price: 0, rarity: 'common', desc: 'Jump for joy!' },
@@ -132,6 +159,11 @@ const DANCES = [
   { id: 'tornado', name: 'Tornado', price: 750, rarity: 'legendary', desc: 'Spin into victory' },
   { id: 'heropose', name: 'Hero Pose', price: 300, rarity: 'epic', isNew: true, desc: 'A mighty floating victory stance' },
   { id: 'prismparty', name: 'Prism Party', price: 900, rarity: 'legendary', isNew: true, desc: 'Spin, jump and light up the finish' },
+  { id: 'shuffle', name: 'Happy Shuffle', price: 180, rarity: 'rare', isNew: true, desc: 'Slide side to side with a grin' },
+  { id: 'starjump', name: 'Star Jump', price: 550, rarity: 'epic', isNew: true, desc: 'Jump like a shooting star' },
+  { id: 'dab', name: 'Mega Dab', price: 450, rarity: 'epic', isNew: true, desc: 'The ultimate victory dab' },
+  { id: 'breakdance', name: 'Breakdance Spin', price: 650, rarity: 'legendary', isNew: true, desc: 'Spinning on your head like a pro' },
+  { id: 'omni-celebration', name: 'KING OF EVERYTHING Dance', price: 0, rarity: 'final', finalReward: true, isNew: true, desc: 'The spinniest, jumpiest, sparkliest celebration ever — beat The Everything Fortress to dance it!' },
 ];
 // The same buying, saving and equipping code works for every kind of cosmetic.
 const SHOP_TYPES = {
@@ -140,6 +172,14 @@ const SHOP_TYPES = {
   Shirts: { items: SHIRTS, owned: 'ownedShirts', selected: 'selectedShirt' },
   Dances: { items: DANCES, owned: 'ownedDances', selected: 'selectedDance' },
 };
+
+// Achievements are trophies you can never buy — you earn them by doing
+// something amazing. Right now there is one, and it is the hardest of all:
+// beat the final Mushroom level, The Everything Fortress.
+const ACHIEVEMENTS = [
+  { id: 'everything-conquered', name: 'EVERYTHING CONQUERED', desc: 'Beat The Everything Fortress — every pipe, walker, portal and archer in the Mushroom World — and lived to tell the tale!' },
+];
+const FINAL_LEVEL_FLAG = 'finalMushroom';   // the level property marking the one true final level
 
 // ============================================================
 // 2. LEVELS
@@ -2364,16 +2404,64 @@ function makeSpaceLevels() {
 }
 LEVELS.push(...makeSpaceLevels());
 
-// Levels 201–210 are a mushroom-kingdom detour: bright blocky courses in the
-// spirit of classic platformers, adapted to swinging. The anchor route always
-// stays swingable; the new toys are on and around it — 🍄 grumblyshroom
-// walkers you STOMP on the cap (hold the hook button to bounce higher),
-// ? blocks you headbutt from below for coins, loose coin trails, and
-// brick / pipe / solid-block platforms.
+// Levels 201–251 are the MUSHROOM WORLD: part of the main adventure now —
+// same unlock chain as every other level, and you can BOTH run/jump AND
+// swing here (gold anchors float over the whole course — see the anchors
+// built at the end of makeMushroomLevels). You run with A/D, jump with
+// ↓, SPACE, the mouse button or a tap, and HOLD to grapple a gold anchor
+// and swing. The toys are pure platformer classics:
+// 🍄 grumblyshroom walkers to STOMP on the cap (hold the button while
+// landing on one to bounce extra high), ? blocks to headbutt from below for
+// coins, loose coin trails, brick rows and green pipes you jump onto.
+// Every gap is sized — and checked — for ONE running jump, and the anchor
+// trail gives you a second, swinging way through everything.
 const MUSHROOM_LEVEL_NAMES = [
   'Toadstool Meadows', 'Pipe Dream Plains', 'Brick Boulevard', 'Question Block Ridge',
   'Grumblyshroom Gully', 'Coin-Cloud Causeway', 'Pipeworks Plunge', 'Bounce Brickworks',
   'Shroom-Stomp Speedway', 'Grand Mushroom Finale',
+  // —— 40 NEW extremely-hard Mushroom levels (indices 10–49) ——
+  'Shroom Spike Sprint',        // 11
+  'Pipe Panic Alley',           // 12
+  'Brickwall Rush',             // 13
+  'Stomp-or-Dump Canyon',       // 14
+  'Moonshroom Ridge',           // 15
+  'Grumbly Gauntlet',           // 16
+  'Question Block Chaos',       // 17
+  'Trampoline Terror',          // 18
+  'Pipeworks Nightmare',        // 19
+  'Brick-Top Highway',          // 20
+  'Double-Pipe Trouble',        // 21
+  'Archer Shroom Ambush',       // 22
+  'Stomp Speedway X',           // 23
+  '? Block Blitz',              // 24
+  'Pipe Maze Mayhem',           // 25
+  'Grumbly Graveyard Shift',    // 26
+  'Moon-Bounce Madness',        // 27
+  'Summit Stomp Sprint',        // 28
+  'Brick Skyway Horror',        // 29
+  'Pipeworks Pressure Cooker',  // 30
+  'Turbo-Trampoline Trail',     // 31
+  'Archer Alley Ambush',        // 32
+  'Moonlight Pipe Panic',       // 33
+  'Stomp Chain Challenge',      // 34
+  '? Block Bonanza Blitz',      // 35
+  'Grumbly Rush Hour',          // 36
+  'Brick Staircase of Doom',    // 37
+  'Moonshroom Marathon',        // 38
+  'Pipeworks Pandemonium',      // 39
+  'Brickwork Breakdown',        // 40
+  'Stomp-Or-Else Speedway',     // 41
+  'Archer Crossfire Canyon',    // 42
+  'Question Block Rush Hour',   // 43
+  'Moon-Gravity Grind',         // 44
+  'Trampoline Terror Tower',    // 45
+  'Grumbly Gauntlet X',         // 46
+  'Pipeworks Final Exam',       // 47
+  'Brick-Top Battlefield',      // 48
+  'The Last Stomp Sprint',      // 49
+  'Grumbly Fortress Gates',     // 50
+  // —— THE final level (index 50): absolutely everything, hardest ever ——
+  'The Everything Fortress',
 ];
 const MUSHROOM_THEMES = [
   { skyTop: 0x2f7fe8, skyMid: 0x6fc3ff, horizon: 0xcdeeff, sea: 0x7ec8f7, cloud: 0xffffff, mountainA: 0x3da33f, mountainB: 0x57bd4a, snow: 0xd8ffd0 },
@@ -2391,144 +2479,297 @@ function makeMushroomLevels() {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
     };
-    const difficulty = index / (MUSHROOM_LEVEL_NAMES.length - 1);
-    const count = 26 + index * 3;                       // 26–53 anchors
-    const spacing = 12.2 + difficulty * 2.2;
-    const finishY = 6 + Math.round(Math.sin(index * 1.2) * 3 + difficulty * 7);
-    const anchors = [];
-    const pattern = index % 5;
-    let ax = 5;
-    for (let i = 0; i < count; i++) {
-      if (i > 0) ax += spacing + (rnd() - 0.5) * 2.6;
-      const progress = i / (count - 1);
-      const amp = 1 + difficulty * 0.5;
-      const wave = pattern === 0 ? Math.sin(i * 0.7) * 3 * amp
-        : pattern === 1 ? Math.sin(i * 0.48) * 5 * amp
-          : pattern === 2 ? ((i % 6) - 2.5) * 1.3 * amp
-            : pattern === 3 ? Math.sin(i * 1.05) * 4 * amp
-              : Math.sin(i * 0.36) * 6 * amp;
-      const climb = pattern === 4 ? progress * 9 : Math.sin(progress * Math.PI) * difficulty * 7;
-      const finalBlend = Math.max(0, (progress - 0.82) / 0.18);
-      const normalY = 10 + wave + climb + (rnd() - 0.5) * 1.6;
-      const y = normalY * (1 - finalBlend) + (finishY + 8) * finalBlend;
-      const anchor = { x: Math.round(ax * 10) / 10, y: Math.max(8, Math.round(y * 2) / 2) };
-      const moveEvery = Math.max(3, 5 - Math.floor(difficulty * 2));
-      if (index >= 3 && i > 3 && i < count - 2 && i % moveEvery === 0) {
-        anchor.move = index % 2
-          ? { dx: 1.6 + difficulty * 1.4, dy: 0, seconds: Math.max(2.2, 3.5 - difficulty), start: i * 0.4 }
-          : { dx: 0, dy: 1.4 + difficulty * 1.1, seconds: Math.max(2.4, 3.7 - difficulty), start: i * 0.35 };
-      }
-      anchors.push(anchor);
-    }
-    const finishLine = anchors[anchors.length - 1].x + 11.5;
+    const round1 = (v) => Math.round(v * 10) / 10;
+    // The first 10 Mushroom levels keep their original difficulty curve, so
+    // their saved best times still make sense. Levels 11–50 are the NEW
+    // extremely-hard set: `extreme` runs 0 → 1 across them (the very last
+    // level, index 50, is the final Everything Fortress).
+    const isFinalLevel = index === MUSHROOM_LEVEL_NAMES.length - 1;
+    const isExtremeSet = index >= 10;
+    const extreme = isExtremeSet ? (index - 10) / (MUSHROOM_LEVEL_NAMES.length - 11) : 0;   // 0 → 1
+    const difficulty = index < 10 ? index / 9 : 0.7 + 0.3 * extreme;
 
-    // Ground platforms (walker patios and rescue landings), brick rows,
-    // pipes sitting on some of the grounds, and solid-block rows up high.
+    // How far one full-speed running jump carries you before you fall back to
+    // a platform dy higher than take-off (dy negative = landing lower).
+    // Jump velocity 18, gravity 38: falling time t = (18 + sqrt(324 - 76*dy)) / 38.
+    const landDist = (dy) => SETTINGS.marioRunSpeed * (18 + Math.sqrt(Math.max(0, 324 - 76 * dy))) / 38;
+
+    // A chain of ground chunks with jumpable gaps between them. The last chunk
+    // is the big finish island.
     const platforms = [{ x: -3, y: 0, w: 14, kind: 'ground' }];
-    const grounds = [];
-    for (let i = 4; i < count - 2; i += 5) {
-      const a = anchors[i];
-      const gp = { x: Math.round((a.x + 4) * 10) / 10, y: Math.max(-2, Math.round((a.y - 16) * 10) / 10), w: 18 + Math.floor(rnd() * 8), kind: 'ground' };
-      grounds.push(gp);
+    const grounds = [platforms[0]];
+    const gaps = [];
+    let edgeX = 4, prevY = 0;
+    const segmentCount = isExtremeSet ? 16 + Math.round(extreme * 14) : 12 + index * 2;   // old: 12–30 chunks; extreme: 16–30
+    // In the extreme set the safety margin shrinks from 2.2 units to just
+    // 0.9 — jumps must land near the very start of the next chunk. Hard,
+    // but the landDist check below still guarantees every jump is POSSIBLE.
+    const landMargin = isExtremeSet ? 2.2 - extreme * 1.3 : 2.2;
+    const dropLimit = isExtremeSet ? -3.4 : -2.6;
+    for (let s = 0; s < segmentCount; s++) {
+      const last = s === segmentCount - 1;
+      let gap = 4 + difficulty * 3.2 + rnd() * 1.4 + (isExtremeSet ? extreme * 1.2 : 0);      // up to ~9.8 in the hardest levels
+      let dy = last ? 0 : (rnd() - 0.5) * 4.6;           // rise or dip to the next chunk
+      if (isExtremeSet && rnd() < extreme * 0.35) dy += 1.2;   // nastier climbs near the end of the set
+      dy = clamp(dy, dropLimit, 1.6 + difficulty * 1.1);
+      // Never ask for a jump the stickman cannot make: lower the target (or
+      // shrink the gap) until the jump lands well inside the next chunk.
+      while (dy > dropLimit && landDist(dy) < gap + landMargin) dy -= 0.4;
+      if (landDist(dy) < gap + landMargin) gap = Math.max(3.5, landDist(dy) - landMargin);
+      const y = clamp(round1(prevY + dy), -2, 9);
+      const w = last ? 32 : Math.max(isExtremeSet ? 7 : 10, round1(13 + rnd() * 9 - difficulty * 2 - (isExtremeSet ? extreme * 3 : 0) + (s < 2 && !isExtremeSet ? 8 : 0)));   // first grounds are extra long: safe stomping school
+      const gp = { x: round1(edgeX + gap + w / 2), y, w, kind: 'ground' };
       platforms.push(gp);
+      grounds.push(gp);
+      gaps.push({ fromX: edgeX, toX: round1(edgeX + gap), fromY: prevY, toY: y });
+      edgeX = round1(edgeX + gap + w);
+      prevY = y;
     }
-    for (let i = 6; i < count - 2; i += 7) {
-      const a = anchors[i];
-      platforms.push({ x: a.x + 6, y: Math.max(3, Math.round((a.y - 11) * 10) / 10), w: 10, kind: 'brick' });
-    }
+    const finishLine = round1(edgeX - 24);               // a line over the finish island
+    const finishY = prevY;
+
+    // 🧱 Brick rows float over some grounds: run underneath (brick bottoms are
+    // 2.1 above the ground, heads clear them) or jump up and run along the top.
+    const bricks = [];
     grounds.forEach((gp, gi) => {
-      if (gi % 2 === 1 || (index >= 6 && gi % 3 === 0)) {
-        platforms.push({ x: gp.x + 5, y: gp.y + 5, w: 5, kind: 'pipe', baseY: gp.y });
+      if (gi >= 1 && gi % 3 === 1 && gp.w >= 19) {   // long grounds only: brick must end well before the ground does
+        const b = { x: round1(gp.x - gp.w / 6), y: gp.y + 3.6, w: 9, kind: 'brick' };
+        platforms.push(b);
+        bricks.push(b);
       }
     });
-    if (index >= 5) {
-      for (let i = 9; i < count - 3; i += 9) {
-        const a = anchors[i];
-        platforms.push({ x: a.x + 6, y: Math.max(6, Math.round((a.y - 9) * 10) / 10), w: 6.9, kind: 'block' });
-      }
-    }
-    platforms.push({ x: finishLine + 18, y: finishY, w: 36, kind: 'ground' });
-
-    // 🍄 Grumblyshroom walkers patrolling the ground platforms.
-    const walkerColors = [0xb5651d, 0xd94f3d, 0x8a5fb8];
-    const walkers = grounds.slice(0, 2 + index).map((gp, gi) => ({
-      x: Math.round((gp.x - gp.w / 5) * 10) / 10, y: gp.y,
-      range: Math.max(3, gp.w / 2 - 3), speed: 3 + difficulty * 2.2 + (gi % 3) * 0.4,
-      direction: gi % 2 ? 1 : -1, color: walkerColors[gi % walkerColors.length], value: 5,
-    }));
-
-    // ? blocks: a few over the grounds (jump and headbutt!), a few under the route.
-    const questionBlocks = [];
-    grounds.forEach((gp, gi) => {
-      if (gi % 2 === 0) questionBlocks.push({ x: gp.x - 4, y: gp.y + 4.3, w: 2.3, h: 2.3, value: 5 });
-    });
-    for (let i = 2; i < count - 3; i += 4) {
-      const a = anchors[i], b = anchors[i + 1];
-      questionBlocks.push({
-        x: Math.round(((a.x + b.x) / 2) * 10) / 10,
-        y: Math.round(((a.y + b.y) / 2 - 2.4) * 10) / 10,
-        w: 2.3, h: 2.3, value: 5,
+    // Stepping-stone bricks over some of the wider gaps (later levels only).
+    // In the extreme set they appear more often — and shrink to width 5:
+    // a tiny island to land on in the middle of nowhere.
+    if (index >= 4) {
+      gaps.forEach((g, gi) => {
+        const every = isExtremeSet ? 3 : 4;
+        if (gi % every !== 2) return;
+        platforms.push({
+          x: round1((g.fromX + g.toX) / 2), y: round1(Math.max(g.fromY, g.toY) + 1.6), w: isExtremeSet && extreme > 0.5 ? 5 : 7, kind: 'brick',
+        });
       });
     }
 
-    // Loose coins: arcs under the route plus lines over the grounds.
+    // 🟢 Pipes sit in the MIDDLE of long grounds (from the 3rd Mario level):
+    // jump on top of one, or clear right over it and land beyond it. Centered
+    // pipes always leave a full landing strip on both sides. Their sides are
+    // solid — see stepPhysics.
+    const pipeGrounds = new Set();
+    // Extreme pipes grow taller (up to 3.5 — nearly a full jump high, so you
+    // MUST land on top) and sometimes come as a PAIR you must bounce across.
+    const pipeH = isExtremeSet ? 3 + extreme * 0.5 : 3;
+    grounds.forEach((gp, gi) => {
+      // Extreme grounds are shorter, so pipes fit on narrower ones (13 wide
+      // still leaves a 4-unit landing strip on each side of a 5-wide pipe).
+      if (index >= 2 && gp.w >= (isExtremeSet ? 13 : 16) && gi % 3 === 2) {
+        // Double pipes come as a centered PAIR: bounce pipe → pipe → ground.
+        const isDoublePipe = isExtremeSet && extreme > 0.4 && gi % 6 === 5 && gp.w >= 17;
+        if (isDoublePipe) {
+          platforms.push({ x: round1(gp.x - 3), y: round1(gp.y + pipeH), w: 5, kind: 'pipe', baseY: gp.y });
+          platforms.push({ x: round1(gp.x + 3), y: round1(gp.y + pipeH), w: 5, kind: 'pipe', baseY: gp.y });
+        } else {
+          platforms.push({ x: round1(gp.x), y: round1(gp.y + pipeH), w: 5, kind: 'pipe', baseY: gp.y });
+        }
+        pipeGrounds.add(gi);
+      }
+    });
+
+    // 🍄 Grumblyshroom walkers patrolling the early grounds (never on a pipe
+    // ground, so nobody walks through a pipe!). More of them as levels advance.
+    const walkerColors = [0xb5651d, 0xd94f3d, 0x8a5fb8];
+    const walkers = [];
+    grounds.forEach((gp, gi) => {
+      if (gi < 1 || gi > 2 + index || gi >= grounds.length - 1 || pipeGrounds.has(gi)) return;
+      // Patrol ends at least a full jump (10 units) before the right edge —
+      // so jumping OVER a walker at its rightmost point still lands safely on
+      // the same ground — and starts clear of the landing zone at the left
+      // edge, so nobody lands from a gap jump right next to a walker.
+      // Extreme levels: walkers patrol the MIDDLE of the ground and race
+      // along much faster. The patrol always starts at least 4.5 units after
+      // the left edge (your landing zone!) and ends at least 4.5 units
+      // before the right edge (so a jump over it still lands safely).
+      let range, center;
+      if (isExtremeSet) {
+        range = round1(Math.min(4 + extreme * 2, gp.w / 2 - 4.5));
+        if (range < 1.6) return;    // ground too short to patrol safely: no walker
+        center = gp.x;
+      } else {
+        range = round1(Math.min(5, gp.w * 0.75 - 10, gp.w - 18));
+        if (range < 1.8) return;    // ground too short to patrol safely: no walker
+        center = round1(gp.x + gp.w / 2 - 10 - range);
+      }
+      walkers.push({
+        x: center, y: gp.y, range,
+        speed: 3 + difficulty * 2.4 + (gi % 3) * 0.3 + (isExtremeSet ? extreme * 2.2 : 0),
+        direction: gi % 2 ? 1 : -1, color: walkerColors[gi % walkerColors.length], value: 5,
+      });
+    });
+
+    // ? blocks: over the grounds (jump and headbutt from below!) and over the
+    // brick rows (stand on the bricks, then bonk). Never both on one ground.
+    const questionBlocks = [];
+    grounds.forEach((gp, gi) => {
+      // (never on a pipe ground: a ? block right where you jump for the pipe would bonk you back down!)
+      if (gi >= 1 && gi % 2 === 0 && gi % 3 !== 1 && !pipeGrounds.has(gi)) {
+        questionBlocks.push({ x: round1(gp.x - 3), y: gp.y + 4.3, w: 2.3, h: 2.3, value: 5 });
+      }
+    });
+    bricks.forEach((b, bi) => {
+      if (bi % 2 === 0) questionBlocks.push({ x: round1(b.x + 2), y: b.y + 4.3, w: 2.3, h: 2.3, value: 5 });
+    });
+
+    // Loose coins: arcs over every gap plus lines you run through on the grounds.
     const coins = [];
-    for (let i = 1; i < count - 1; i += 2) {
-      const a = anchors[i], b = anchors[i + 1];
-      for (const t of [0.28, 0.5, 0.72]) {
+    for (const g of gaps) {
+      for (const t of [0.25, 0.5, 0.75]) {
         coins.push({
-          x: Math.round((a.x + (b.x - a.x) * t) * 10) / 10,
-          y: Math.round((a.y + (b.y - a.y) * t - 5.2 - Math.sin(t * Math.PI) * 1.3) * 10) / 10,
+          x: round1(g.fromX + (g.toX - g.fromX) * t),
+          y: round1(g.fromY + (g.toY - g.fromY) * t + Math.sin(t * Math.PI) * 1.6 + 1.2),
           value: 1,
         });
       }
     }
-    for (const gp of grounds) {
-      for (let x = gp.x - gp.w / 2 + 3; x < gp.x + gp.w / 2 - 2; x += 3) {
-        coins.push({ x: Math.round(x * 10) / 10, y: gp.y + 1.9, value: 1 });
+    grounds.forEach((gp, gi) => {
+      if (gi < 1 || gi >= grounds.length - 1) return;
+      for (let x = gp.x - gp.w / 2 + 2.5; x < gp.x + gp.w / 2 - 2; x += 3) {
+        coins.push({ x: round1(x), y: gp.y + 1.9, value: 1 });
       }
+    });
+
+    // Springy pads bounce you up to the ? blocks (later levels only).
+    const pads = [];
+    if (index >= 5) {
+      grounds.forEach((gp, gi) => {
+        if (gi >= 2 && gi < grounds.length - 1 && (gi % 4 === 2 || (isExtremeSet && gi % 3 === 1))) {
+          pads.push({ x: round1(gp.x - gp.w / 4), y: gp.y, w: 6 });
+        }
+      });
     }
 
-    const pads = grounds.map((gp) => ({ x: gp.x + gp.w / 4, y: gp.y, w: 8 }));
-    const boosts = [];
-    if (index >= 4) {
-      for (let i = 6; i < anchors.length - 3; i += 9) {
-        boosts.push({ x: anchors[i].x + 6, y: (anchors[i].y + anchors[i + 1].y) / 2 - 3, vx: 28 + difficulty * 5, vy: 13 + difficulty * 3, radius: 2.3 });
-      }
-    }
-    const portals = [];   // one warp ring pair in the last two levels
-    if (index >= 8) {
-      const swingBottom = (a, b) => ({
-        x: Math.round(((a.x + b.x) / 2) * 10) / 10,
-        y: Math.max(4, Math.round(((a.y + b.y) / 2 - 6) * 10) / 10),
-      });
-      const enterIdx = Math.floor(count / 3);
-      portals.push({
-        a: swingBottom(anchors[enterIdx], anchors[enterIdx + 1]),
-        b: swingBottom(anchors[enterIdx + 5], anchors[enterIdx + 6]),
-        radius: 2.8,
-      });
-    }
+    // Treasure chests along the running route.
     const coinCaches = [];
-    const cacheCount = 2 + Math.floor(index / 4);
+    const cacheCount = isExtremeSet ? 4 + Math.floor(extreme * 4) : 2 + Math.floor(index / 4);
     for (let i = 0; i < cacheCount; i++) {
-      const a = anchors[Math.floor((i + 1) * (anchors.length - 2) / (cacheCount + 1))];
-      coinCaches.push({ x: a.x + 3, y: a.y - 7, value: 25 + index * 2 });
+      const gp = grounds[2 + Math.floor((i + 1) * (grounds.length - 3) / (cacheCount + 1))];
+      coinCaches.push({ x: round1(gp.x + gp.w / 2 - 3), y: gp.y + 2, value: 25 + index * 2 });
     }
-    const gold = Math.round(24 + finishLine / 6.4);
+
+    // 🏹 Archers join the extreme set from halfway (they shoot at you while
+    // you run!). They stand at the far end of a ground and shoot left, so
+    // keep moving — a moving target is a hard target.
+    const archers = [];
+    const archerGrounds = new Set();
+    if (isExtremeSet && extreme >= 0.25) {
+      grounds.forEach((gp, gi) => {
+        if (gi < 2 || gi >= grounds.length - 1 || gi % 5 !== 3 || pipeGrounds.has(gi)) return;
+        archers.push({ x: round1(gp.x + gp.w / 2 - 2.5), y: gp.y, direction: -1, range: 27, delay: 1.2, interval: round1(3.4 - extreme), speed: round1(23 + extreme * 3), aimLead: 0.72 });
+        archerGrounds.add(gi);
+      });
+    }
+
+    // 🌙 A moon-gravity valley over the middle third of the hardest levels:
+    // jumps float enormous distances — brake in the air to land on short grounds!
+    const moonZones = [];
+    if (isExtremeSet && extreme >= 0.6) {
+      const ma = grounds[Math.floor(grounds.length / 3)];
+      const mb = grounds[Math.floor((grounds.length * 2) / 3)];
+      moonZones.push({ x: round1((ma.x + mb.x) / 2), y: round1((ma.y + mb.y) / 2 + 7), w: round1(mb.x - ma.x + 20), h: 28, scale: round1(0.38 - extreme * 0.08) });
+    }
+
+    // 🐌 A slow-motion pocket over an archer section near the end of the set.
+    const slowZones = [];
+    if (isExtremeSet && extreme >= 0.85) {
+      const sg = grounds[Math.floor(grounds.length * 0.6)];
+      slowZones.push({ x: sg.x, y: round1(sg.y + 8), w: 80, h: 30, scale: 0.45 });
+    }
+
+    // 👑 THE FINAL LEVEL gets absolutely everything: a wind current over a
+    // gap (with a stepping-brick safety net), a magic portal shortcut,
+    // boost rings over the pads, AND archers shooting from behind you too.
+    const windZones = [];
+    const portals = [];
+    const boosts = [];
+    if (isFinalLevel) {
+      const windGap = gaps[Math.min(gaps.length - 2, Math.floor(gaps.length * 0.8))];
+      const windLand = grounds[gaps.indexOf(windGap) + 1];
+      if (windLand) windLand.w = Math.max(windLand.w, 20);   // a long landing runway after the wind
+      const windTopY = Math.max(windGap.fromY, windGap.toY);
+      windZones.push({ x: round1((windGap.fromX + windGap.toX) / 2 + 3), y: round1(windTopY + 6), w: 26, h: 26, forceX: 5, forceY: 46 });
+      platforms.push({ x: round1((windGap.fromX + windGap.toX) / 2), y: round1(windTopY + 1.4), w: 6, kind: 'brick' });
+      const portalGap = gaps[Math.floor(gaps.length * 0.35)];
+      const portalLand = grounds[Math.min(grounds.length - 2, Math.floor(gaps.length * 0.35) + 3)];
+      portals.push({
+        a: { x: round1((portalGap.fromX + portalGap.toX) / 2), y: round1(Math.max(portalGap.fromY, portalGap.toY) + 3.4) },
+        b: { x: portalLand.x, y: round1(portalLand.y + 4.5) },
+      });
+      pads.slice(0, 2).forEach((pad) => boosts.push({ x: pad.x, y: round1(pad.y + 7.5), vx: 30, vy: 15, radius: 2.3 }));
+      // Guarantee the finale is FULL of pipes and walkers, whatever the dice rolled:
+      if (!platforms.some((p) => p.kind === 'pipe')) {
+        const host = grounds.slice(1, -1).reduce((a, b) => (b.w > a.w ? b : a), grounds[1]);
+        platforms.push({ x: round1(host.x), y: round1(host.y + pipeH), w: 5, kind: 'pipe', baseY: host.y });
+        pipeGrounds.add(grounds.indexOf(host));
+      }
+      for (let gi = 1; gi < grounds.length - 1 && walkers.length < 10; gi++) {
+        const gp = grounds[gi];
+        if (pipeGrounds.has(gi) || gp.w < 12) continue;
+        if (walkers.some((w) => Math.abs(w.y - gp.y) < 0.1 && w.x > gp.x - gp.w / 2 && w.x < gp.x + gp.w / 2)) continue;
+        const range = round1(Math.min(4, gp.w / 2 - 4.5));
+        if (range < 1.6) continue;
+        const center = gp.x;
+        walkers.push({ x: center, y: gp.y, range, speed: 7, direction: gi % 2 ? 1 : -1, color: walkerColors[gi % walkerColors.length], value: 5 });
+      }
+      grounds.forEach((gp, gi) => {
+        if (gi < 2 || gi >= grounds.length - 1 || gi % 4 !== 0 || archerGrounds.has(gi) || pipeGrounds.has(gi)) return;
+        archers.push({ x: round1(gp.x - gp.w / 2 + 2.5), y: gp.y, direction: 1, range: 26, delay: 1.4, interval: 3.2, speed: 24, aimLead: 0.75 });
+        archerGrounds.add(gi);
+      });
+    }
+
+    // 🔗 Gold grappling anchors over the whole course: one above every
+    // ground chunk and one over every gap, so you can swing from anchor to
+    // anchor building momentum — or ignore them and run/jump the old way.
+    // Every anchor sits about 10–11 units above the ground, inside hook
+    // range (13) of a runner, a jumper, or a flyer coming off the last swing.
+    const anchors = [];
+    grounds.forEach((gp, gi) => {
+      if (gi >= grounds.length - 1) return;             // no anchor needed over the finish island
+      anchors.push({ x: round1(gp.x), y: round1(gp.y + 10) });
+    });
+    gaps.forEach((g) => {
+      anchors.push({ x: round1((g.fromX + g.toX) / 2), y: round1(Math.max(g.fromY, g.toY) + 11) });
+    });
+    anchors.sort((a, b) => a.x - b.x);
+    const swingAnchors = anchors.filter((a, i) => i === 0 || a.x - anchors[i - 1].x >= 5);
+
+    const gold = Math.round(9 + finishLine / 9.5);
     return {
       name,
-      tip: index === 0 ? 'NEW: Stomp grumblyshrooms on their caps (hold SPACE to bounce higher — never touch their sides!), headbutt ? blocks from below, and grab every coin!'
-        : index === MUSHROOM_LEVEL_NAMES.length - 1 ? 'GRAND MUSHROOM FINALE! Stompers, ? blocks, pipes and warp rings everywhere. Hold SPACE on every stomp!'
-          : index % 3 === 1 ? 'Tip: a ? block pays out when your HEAD bonks its underside. Jump from a platform or swing up beneath it!'
-            : index % 3 === 2 ? 'Tip: stomp a grumblyshroom and hold SPACE to bounce extra high — chains of stomps feel amazing.' : undefined,
-      mushroom: true,
+      tip: index === 0
+        ? '🍄 MUSHROOM WORLD! Run with A/D and JUMP with ↓, SPACE, click or tap — or HOLD to swing from the gold ◆ anchors overhead! Mix both: jump, grab a swing, fly over a gap! Stomp grumblyshrooms on their caps (hold the button while you land on one to bounce higher — never touch their sides!) and headbutt ? blocks from below!'
+        : isFinalLevel
+          ? '👑 THE EVERYTHING FORTRESS! Pipes, bricks, trampolines, stomps, ? blocks, ARCHERS, moon gravity, slow-motion, WIND, a magic portal and boost rings — EVERYTHING at once! Beat it and win the KING OF EVERYTHING skin, Crown of Everything hat, Regalia shirt, special dance AND the Everything Conquered achievement!'
+          : index === 9
+            ? 'GRAND MARIO FINALE! Pipes, bricks, stomps and ? blocks everywhere. Hold the jump button on every stomp to bounce extra high!'
+            : isExtremeSet && extreme >= 0.85
+              ? 'EXTREME MODE! Tiny landings, racing grumblyshrooms, tall pipes — and archers! Keep moving and never stop to think!'
+              : isExtremeSet
+                ? 'EXTREME Mushroom World! Landings are tiny and the grumblyshrooms are FAST. Swing from the gold anchors to skip the nastiest gaps — or HOLD the button when you stomp to bounce extra high!'
+                : index % 3 === 1
+            ? 'Tip: your HEAD bonks a ? block from below and coins pop out. Jump right underneath it!'
+            : index % 3 === 2
+              ? 'Tip: stomp a grumblyshroom and HOLD the jump button to bounce extra high.'
+              : undefined,
+      mushroom: true,                                    // ← Mushroom World rules in stepPhysics: fast running, single jump, sticky landings, solid pipes — PLUS full swinging!
       theme: MUSHROOM_THEMES[index % MUSHROOM_THEMES.length],
-      camMinY: 8,
+      camMinY: 4,
       start: { x: -2, y: 0 },
       platforms,
-      anchors, walkers, questionBlocks, coins, pads, boosts, portals, coinCaches,
-      finishX: finishLine - 0.5,
+      anchors: swingAnchors,                             // gold grappling hooks all the way across
+      walkers, questionBlocks, coins, pads, coinCaches,
+      archers, moonZones, slowZones, windZones, portals, boosts,
+      ...(isFinalLevel ? { finalMushroom: true } : {}),   // 👑 beating THIS level grants the ultimate rewards
+      finishX: finishLine,
       finishY,
       coinTimes: { gold, silver: Math.round(gold * 1.35) },
     };
@@ -2862,6 +3103,21 @@ function stepPhysics(sim, level, input, dt) {
   const jumpPressed = Boolean(input.jumpPressed);
   if (input.jumpPressed) input.jumpPressed = false;
 
+  // 🍄 MUSHROOM WORLD levels are part of the main adventure now: they keep
+  // their fast running, single jump, sticky landings and solid pipes
+  // (`mushroomRules`), but they ALSO have grappling hooks — run, jump and
+  // swing all in the same breath. Old jumpOnly levels (maker templates)
+  // still get the no-hook rules. SPACE / mouse / touch also jump here
+  // (there is no ↓ key on a phone!): the first step that sees the button go
+  // down counts as a jump press. Holding it still gives the higher stomp
+  // bounce, because stepWalkers reads input.hold as before.
+  const jumpOnly = Boolean(level.jumpOnly);
+  const mushroomRules = jumpOnly || Boolean(level.mushroom);
+  if (jumpOnly) sim.flightTime = 0;
+  const holdJump = jumpOnly && input.hold && !sim._holdWasDown;
+  sim._holdWasDown = Boolean(input.hold);
+  const jumpWasPressed = jumpPressed || holdJump;
+
   // --- Wind currents (snow levels): rectangles that push and lift the player.
   // The strength breathes in and out like a gust, so timing matters: ride a
   // strong gust up, then fly out at the top. Ziplines ignore the wind (you hold on!).
@@ -2882,7 +3138,7 @@ function stepPhysics(sim, level, input, dt) {
   sim.windGust = windZone ? 0.75 + 0.35 * Math.sin(sim.t * 1.7 + windZone.x) : 1;
 
   // --- Flight potion: automatic forward flight, or backward flight with A / Left ---
-  if (sim.flightTime > 0) {
+  if (sim.flightTime > 0 && !jumpOnly) {
     sim.hook = -1;
     sim.zip = -1;
     sim.taut = false;
@@ -2928,7 +3184,7 @@ function stepPhysics(sim, level, input, dt) {
       stepArchers(sim, level, dt);                         // arrows keep flying during a cable ride
       return;
     }
-  } else if (input.hold && sim.zipCooldown <= 0) {
+  } else if (!jumpOnly && input.hold && sim.zipCooldown <= 0) {
     const ziplines = level.ziplines || [];
     for (let i = 0; i < ziplines.length; i++) {
       const z = ziplines[i];
@@ -2952,10 +3208,10 @@ function stepPhysics(sim, level, input, dt) {
       return;
     }
   }
-  sim.target = sim.hook < 0 ? findAnchor(sim, level) : -1;
+  sim.target = !jumpOnly && sim.hook < 0 ? findAnchor(sim, level) : -1;   // no hook target in Mario World
 
   // --- Hook on, let go, or jump off with ↓ ---
-  if (jumpPressed && !jumped && sim.hook >= 0) {
+  if (!jumpOnly && jumpPressed && !jumped && sim.hook >= 0) {
     // ↓ while swinging: let go and jump. Your swing speed stays, plus an upward kick.
     sim.lastHook = sim.hook;
     sim.sinceRelease = 0;
@@ -2965,7 +3221,7 @@ function stepPhysics(sim, level, input, dt) {
     sim.vy = Math.max(sim.vy * S.releaseBoost, S.jumpSpeed);
     sim.events.push('jump');
     jumped = true;
-  } else if (sim.hook >= 0 && !input.hold) {
+  } else if (!jumpOnly && sim.hook >= 0 && !input.hold) {
     sim.lastHook = sim.hook;
     sim.sinceRelease = 0;
     sim.hook = -1;
@@ -2973,7 +3229,7 @@ function stepPhysics(sim, level, input, dt) {
     sim.vx *= S.releaseBoost;
     sim.vy *= S.releaseBoost;
     sim.events.push('release');
-  } else if (sim.hook < 0 && !jumped && input.hold && sim.target >= 0) {
+  } else if (!jumpOnly && sim.hook < 0 && !jumped && input.hold && sim.target >= 0) {
     const a = anchorAt(level.anchors[sim.target], sim.t, anchorNow);
     const d = Math.hypot(a.x - sim.x, a.y - sim.y);
     sim.hook = sim.target;
@@ -2990,12 +3246,12 @@ function stepPhysics(sim, level, input, dt) {
   // Jumping off a hook or zipline above already used this press. The mid-air
   // jump comes back on landing or on a new grab, so tapping ↓ forever
   // cannot make the stickman fly.
-  if (jumpPressed && !jumped) {
+  if (jumpWasPressed && !jumped) {
     if (sim.grounded) {
       sim.vy = S.jumpSpeed;
       sim.grounded = false;
       sim.events.push('jump');
-    } else if (sim.airJumpReady !== false) {
+    } else if (!jumpOnly && !level.mushroom && sim.airJumpReady !== false) {   // Mushroom jumping is one jump only — no double jump (swing instead!)
       sim.airJumpReady = false;
       sim.vy = S.airJumpSpeed;
       sim.events.push('jump');
@@ -3011,7 +3267,7 @@ function stepPhysics(sim, level, input, dt) {
   }
 
   if (sim.grounded) {
-    sim.vx = input.move * S.runSpeed;
+    sim.vx = input.move * (mushroomRules ? S.marioRunSpeed : S.runSpeed);
   } else if (sim.hook >= 0 && sim.taut) {
     // Swinging: push along the arc.
     const a = anchorAt(level.anchors[sim.hook], sim.t, anchorNow);
@@ -3021,10 +3277,16 @@ function stepPhysics(sim, level, input, dt) {
     sim.vx += tx * push * dt;
     sim.vy += ty * push * dt;
   } else {
-    sim.vx += input.move * S.airAccel * dt;               // flying: a little steering
+    const airPush = mushroomRules ? S.marioAirAccel : S.airAccel;
+    sim.vx += input.move * airPush * dt; // flying/jumping: a little steering
+    // A Mushroom jump keeps running speed — holding → must not rocket away.
+    // BUT a fresh swing release keeps its hard-earned momentum for 2 seconds
+    // (that's the whole point of swinging!), then running rules take over.
+    if (jumpOnly || (level.mushroom && sim.sinceRelease > 2)) sim.vx = clamp(sim.vx, -S.marioRunSpeed, S.marioRunSpeed);
   }
 
   // --- Move ---
+  const prevX = sim.x;
   const prevY = sim.y;
   sim.x += sim.vx * dt;
   sim.y += sim.vy * dt;
@@ -3069,7 +3331,7 @@ function stepPhysics(sim, level, input, dt) {
       const over = sim.x > p.x - p.w / 2 && sim.x < p.x + p.w / 2;
       if (over && prevY >= p.y - 0.001 && sim.y <= p.y) {
         sim.y = p.y;
-        if (sim.vy < -10) {                               // hit hard: bounce a little
+        if (sim.vy < -10 && !mushroomRules) {            // hit hard: bounce a little (Mushroom landings stick — no surprise hop)
           sim.vy = -sim.vy * S.landBounce;
           sim.vx *= 0.85;
         } else {
@@ -3080,6 +3342,17 @@ function stepPhysics(sim, level, input, dt) {
         if (!wasGrounded) sim.events.push('land');
         break;
       }
+    }
+  }
+
+  // --- Pipes are solid from the side in Mushroom World: run into one and you
+  // stop (jump on top instead). Only pushed out if we were below the top
+  // last step too, so landing on top from a jump still works normally.
+  if (mushroomRules) {
+    for (const p of level.platforms) {
+      if (p.kind !== 'pipe' || prevY >= p.y || sim.y >= p.y - 0.01) continue;
+      if (Math.abs(sim.x - p.x) >= 2.3) continue;
+      sim.x = prevX <= p.x ? p.x - 2.3 : p.x + 2.3;   // stop at the pipe's side (speed kept, so a jump still carries you up and over)
     }
   }
 
@@ -4401,6 +4674,40 @@ function buildStickman() {
   crystalBand.position.y = 1.24;
   crystalBand.rotation.x = Math.PI / 2;
   crystal.add(crystalBand);
+  // Mario & Luigi: cap with a white badge, a peach face on the camera side,
+  // a brown moustache, and blue overalls panels on the torso. The body's own
+  // colour is the shirt (red for Mario, green for Luigi).
+  function makePlumberAccessory(name, capColor) {
+    const group = makeAccessory(name);
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.305, 8, 6), mat(0xffcc99));
+    face.position.set(0.06, 0.94, 0.1);            // peeks out of the front/camera side of the head
+    group.add(face);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), mat(0xffcc99));
+    nose.position.set(0.24, 0.9, 0.2);
+    group.add(nose);
+    const stache = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.08), mat(0x6b4423));
+    stache.position.set(0.12, 0.8, 0.28);          // the famous moustache, facing the camera
+    stache.rotation.z = -0.08;
+    group.add(stache);
+    const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat(capColor));
+    capDome.position.y = 1.08;
+    group.add(capDome);
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.36), mat(capColor));
+    brim.position.set(0.3, 1.1, 0.05);             // brim points the way you travel (+X)
+    group.add(brim);
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 10), mat(0xffffff));
+    badge.rotation.x = Math.PI / 2;
+    badge.position.set(0.04, 1.2, 0.32);           // white badge on the front of the cap
+    group.add(badge);
+    for (const side of [1, -1]) {                  // blue overalls panels, front and back
+      const bib = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.06), mat(0x273bce));
+      bib.position.set(0, 0.32, side * 0.17);
+      group.add(bib);
+    }
+    return group;
+  }
+  makePlumberAccessory('mario', 0xe52521);
+  makePlumberAccessory('luigi', 0x2fae4a);
   // Milestone skins wear big flapping wings. Each wing is its own pivot at the
   // shoulder, so updateStickman can flap them; the feather boxes fan out and
   // step down like a low-poly bird wing (N64 style, no smooth curves).
@@ -4509,6 +4816,55 @@ function buildStickman() {
   helmetRim.rotation.x = Math.PI / 2;
   part(spacehat, new THREE.BoxGeometry(0.08, 0.09, 0.13), 0x36ffe1, 0.15, 1.35, 0.25);
 
+  const flowercrown = hatGroups.flowercrown;
+  const flowerRing = part(flowercrown, new THREE.TorusGeometry(0.33, 0.06, 5, 14), 0x36a832, 0, 1.24);
+  flowerRing.rotation.x = Math.PI / 2;
+  const flowerColors = [0xff5a8a, 0xffe14d, 0xffffff, 0xff8a5c];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    part(flowercrown, new THREE.IcosahedronGeometry(0.085, 0), flowerColors[i % flowerColors.length], Math.cos(a) * 0.33, 1.27, Math.sin(a) * 0.33);
+  }
+
+  const sharkfin = hatGroups.sharkfin;
+  part(sharkfin, new THREE.CylinderGeometry(0.3, 0.34, 0.12, 8), 0x8fb8d8, 0, 1.18);
+  const fin = part(sharkfin, new THREE.ConeGeometry(0.24, 0.55, 4), 0x4a7fb0, -0.05, 1.5, 0);
+  fin.scale.z = 0.35;                 // squashed flat, like a real fin
+  fin.rotation.z = 0.35;              // swept back
+
+  const angelhalo = hatGroups.angelhalo;
+  const haloRing = part(angelhalo, new THREE.TorusGeometry(0.3, 0.055, 5, 14), 0xffe14d, 0, 1.55);
+  haloRing.rotation.x = Math.PI / 2;
+  part(angelhalo, new THREE.OctahedronGeometry(0.09, 0), 0xffffff, 0, 1.72);
+
+  const knighthelm = hatGroups.knighthelm;
+  part(knighthelm, new THREE.SphereGeometry(0.36, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0x9aa8be, 0, 1.14);
+  part(knighthelm, new THREE.CylinderGeometry(0.37, 0.37, 0.1, 8), 0x75819b, 0, 1.14);
+  part(knighthelm, new THREE.BoxGeometry(0.06, 0.09, 0.36), 0x20243a, 0.31, 1.06, 0);   // visor slit, facing +X
+  const plume = part(knighthelm, new THREE.BoxGeometry(0.55, 0.18, 0.09), 0xe84353, -0.12, 1.54, 0);
+  plume.rotation.z = 0.45;
+
+  // 👑 The Crown of Everything (final-level reward hat): a BIG golden crown
+  // with a gem of every colour and a star-topped orb.
+  const omniCrown = hatGroups['omni-crown'];
+  part(omniCrown, new THREE.CylinderGeometry(0.38, 0.34, 0.3, 8), 0xffd21f, 0, 1.3);
+  const omniBand = part(omniCrown, new THREE.TorusGeometry(0.36, 0.06, 5, 12), 0xb8860b, 0, 1.16);
+  omniBand.rotation.x = Math.PI / 2;
+  for (const z of [-0.24, -0.12, 0, 0.12, 0.24]) {
+    const spike = part(omniCrown, new THREE.ConeGeometry(0.09, z === 0 ? 0.42 : 0.32, 5), 0xffd21f, 0.3, 1.58, z);
+    spike.rotation.x = 0;             // points stand along the front rim
+  }
+  const omniGems = [0xff4b4b, 0x36ffe1, 0x8f7bff, 0x7dff4d, 0xff9d2e];
+  omniGems.forEach((c, i) => {
+    const a = (i / omniGems.length) * Math.PI * 2;
+    const gem = part(omniCrown, new THREE.OctahedronGeometry(0.085, 0), c, Math.cos(a) * 0.36, 1.3, Math.sin(a) * 0.36);
+    gem.scale.set(0.6, 1, 0.6);
+  });
+  part(omniCrown, new THREE.SphereGeometry(0.07, 6, 5), 0xffe98a, 0.3, 1.84, 0);
+  const omniStar = makeStar();
+  omniStar.scale.setScalar(0.14);
+  omniStar.position.set(0, 1.95, 0);
+  omniCrown.add(omniStar);
+
   // Arms and legs hang down from a "pivot", so they can swing from the shoulder or hip.
   function limb(length, radius, y, z) {
     const pivot = new THREE.Group();
@@ -4604,6 +4960,56 @@ function buildStickman() {
   for (const z of [-0.08, 0, 0.08]) part(space, new THREE.BoxGeometry(0.03, 0.04, 0.04), z === 0 ? 0xff5a5a : 0x36ffe1, 0.25, 0.39, z);
   part(space, new THREE.BoxGeometry(0.2, 0.5, 0.4), 0x9aa8be, -0.23, 0.32, 0);   // backpack on the back (-X)
   part(space, new THREE.CylinderGeometry(0.18, 0.18, 0.09, 6), 0xff8a36, 0, 0.07);
+
+  const rainbowtee = makeShirt('rainbowtee', 0xffffff);
+  [0xef4756, 0xff8a36, 0xffe14d, 0x63c74d, 0x36a8e0, 0x8f7bff].forEach((c, i) => {
+    part(rainbowtee, new THREE.CylinderGeometry(0.197 - i * 0.004, 0.197 - i * 0.004, 0.085, 6), c, 0, 0.13 + i * 0.095);
+  });
+
+  const shroomtee = makeShirt('shroomtee', 0xfff3d8);
+  const shroomCap = part(shroomtee, new THREE.SphereGeometry(0.12, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0xe52521, 0.18, 0.36, 0);
+  shroomCap.scale.set(0.45, 1, 1);    // flattened onto the chest (+X side)
+  part(shroomtee, new THREE.BoxGeometry(0.05, 0.1, 0.1), 0xffe8c8, 0.19, 0.28, 0);
+  for (const [y, z] of [[0.44, -0.05], [0.42, 0.06], [0.38, 0]]) part(shroomtee, new THREE.IcosahedronGeometry(0.025, 0), 0xffffff, 0.24, y, z);
+
+  const bolttee = makeShirt('bolttee', 0x23233a);
+  const boltSegs = [[0.5, 0.05, 0.5], [0.36, -0.03, -0.5], [0.22, 0.04, 0.5]];
+  for (const [y, z, tilt] of boltSegs) {
+    const seg = part(bolttee, new THREE.BoxGeometry(0.035, 0.17, 0.08), 0xffe14d, 0.2, y, z);
+    seg.rotation.z = tilt;
+  }
+
+  const cosmiccape = makeShirt('cosmiccape', 0x35245f);
+  const cosmicCloth = new THREE.Group();
+  cosmicCloth.position.set(-0.17, 0.62, 0);
+  cosmiccape.add(cosmicCloth);
+  part(cosmicCloth, new THREE.BoxGeometry(0.075, 0.95, 0.7), 0x241547, -0.07, -0.47, 0);
+  for (const [y, z, s] of [[-0.2, -0.18, 0.06], [-0.45, 0.1, 0.075], [-0.7, -0.05, 0.055], [-0.35, 0.24, 0.05]]) {
+    part(cosmicCloth, new THREE.OctahedronGeometry(s, 0), 0xb9f6ff, -0.12, y, z);
+  }
+  part(cosmiccape, new THREE.OctahedronGeometry(0.09, 0), 0xffe14d, 0.2, 0.42, 0);
+
+  // 👑 Regalia of Everything (final-level reward shirt): rainbow bands,
+  // gold trim, a royal cape and the golden Star of Everything.
+  const omniRegalia = makeShirt('omni-regalia', 0xffffff);
+  [0xef4756, 0xff8a36, 0xffe14d, 0x63c74d, 0x36a8e0, 0x8f7bff].forEach((c, i) => {
+    part(omniRegalia, new THREE.CylinderGeometry(0.2 - i * 0.003, 0.2 - i * 0.003, 0.08, 6), c, 0, 0.14 + i * 0.09);
+  });
+  part(omniRegalia, new THREE.CylinderGeometry(0.205, 0.205, 0.07, 6), 0xffd21f, 0, 0.64);   // gold collar
+  part(omniRegalia, new THREE.CylinderGeometry(0.165, 0.165, 0.07, 6), 0xffd21f, 0, 0.06);    // gold hem
+  const omniShirtStar = makeStar();
+  omniShirtStar.scale.setScalar(0.17);
+  omniShirtStar.position.set(0.22, 0.4, 0);
+  omniShirtStar.rotation.y = Math.PI / 2;
+  omniRegalia.add(omniShirtStar);
+  const omniCloth = new THREE.Group();
+  omniCloth.position.set(-0.17, 0.62, 0);
+  omniRegalia.add(omniCloth);
+  part(omniCloth, new THREE.BoxGeometry(0.075, 0.98, 0.72), 0x8a1e6b, -0.07, -0.49, 0);
+  part(omniCloth, new THREE.BoxGeometry(0.08, 0.12, 0.72), 0xffd21f, -0.07, -0.92, 0);   // gold cape hem
+  for (const [y, z, c] of [[-0.25, -0.15, 0x36ffe1], [-0.5, 0.12, 0xffe14d], [-0.72, -0.02, 0xff4fd8]]) {
+    part(omniCloth, new THREE.OctahedronGeometry(0.065, 0), c, -0.12, y, z);
+  }
 
   // Scarf: a chain of little boxes trailing from the neck.
   const scarf = new THREE.Group();
@@ -5153,16 +5559,33 @@ function saveBestTime(t, lv = level) {
 }
 
 // How many levels are open. Level 1 always is; finishing a level opens the next one.
+// ALL built-in levels share this one chain now — swinging levels AND the
+// Mushroom World levels (201–251) in a single adventure, in order.
+// (Players who beat Mushroom levels under the old separate chain keep their
+// progress: best times are saved by level name, and the scan below turns
+// them straight back into unlocked levels.)
+function builtInLevelCount() {
+  const i = LEVELS.findIndex((lv) => lv.custom);   // maker/published levels are appended after the built-ins
+  return i > 0 ? i : LEVELS.length;
+}
 function unlockedCount() {
   let n = 1;
   try { n = Number(localStorage.getItem('stickman-swing-unlocked')) || 1; } catch { /* storage unavailable: fine */ }
   // A best time proves that a level was finished. This also lets players who
   // beat the old final level go straight into newly added levels.
   for (let i = 0; i < LEVELS.length; i++) {
-    if (LEVELS[i].custom) continue;                    // maker levels never unlock story levels
+    if (LEVELS[i].custom) continue;   // maker levels never unlock story levels
     if (bestTime(LEVELS[i])) n = Math.max(n, i + 2);
   }
-  return clamp(n, 1, LEVELS.length);
+  return clamp(n, 1, builtInLevelCount());
+}
+// Is level i open? Maker/published levels always are; every built-in level
+// (swinging + Mushroom World) follows the same one-at-a-time chain.
+function isLevelOpen(i) {
+  const lv = LEVELS[i];
+  if (!lv) return false;
+  if (lv.custom) return true;
+  return i < unlockedCount();
 }
 
 function saveUnlockedCount(n) {
@@ -5196,6 +5619,7 @@ function loadProfile() {
     flightPotion: 0,
     ownedSkins: ['classic'], ownedHats: ['none'], ownedShirts: ['none'], ownedDances: ['cheer'],
     selectedSkin: 'classic', selectedHat: 'none', selectedShirt: 'none', selectedDance: 'cheer',
+    achievements: [],                                     // trophy ids you have earned (never bought!)
     secretCodeRedeemed: false, secretCodeReward: null,   // the secret code works once, ever
   };
   try {
@@ -5205,6 +5629,8 @@ function loadProfile() {
     profile.coins = Number.isFinite(coins) ? clamp(Math.floor(coins), 0, 999999) : 0;
     profile.flightPotion = saved.flightPotion === 1 ? 1 : 0; // inventory is always capped at one
     profile.secretCodeRedeemed = saved.secretCodeRedeemed === true;
+    profile.achievements = Array.isArray(saved.achievements)
+      ? ACHIEVEMENTS.filter((a) => saved.achievements.includes(a.id)).map((a) => a.id) : [];
     profile.secretCodeReward = SKINS.some((skin) => skin.mythic && skin.id === saved.secretCodeReward) ? saved.secretCodeReward : null;
     // New clothing slots get their free default items when an old save opens.
     for (const type of Object.values(SHOP_TYPES)) {
@@ -5253,6 +5679,45 @@ function grantMilestoneSkins() {
 function nextMilestoneSkin() {
   const finished = completedLevelCount();
   return SKINS.find((skin) => skin.requiredLevels && finished < skin.requiredLevels) || null;
+}
+
+// 👑 THE FINAL REWARDS: beat The Everything Fortress (the level flagged
+// `finalMushroom`) and you forever earn the coolest skin, hat, shirt and
+// dance ever made — plus the EVERYTHING CONQUERED achievement. They can
+// never be bought. This runs when that level is won, when the shop opens,
+// and at startup (so an old save that already beat it gets rewarded too).
+// Returns the items that were JUST earned, so callers can celebrate them.
+function finalMushroomLevel() {
+  return LEVELS.find((lv) => lv[FINAL_LEVEL_FLAG] && !lv.custom) || null;
+}
+function hasBeatenFinalLevel() {
+  const lv = finalMushroomLevel();
+  return Boolean(lv && bestTime(lv));
+}
+function grantFinalRewards() {
+  const granted = [];
+  if (!hasBeatenFinalLevel()) return { items: granted, achievement: null };
+  for (const type of Object.values(SHOP_TYPES)) {
+    for (const item of type.items) {
+      if (item.finalReward && !profile[type.owned].includes(item.id)) {
+        profile[type.owned].push(item.id);
+        profile[type.selected] = item.id;   // wear the crown right away, champion!
+        granted.push(item);
+      }
+    }
+  }
+  let achievement = null;
+  for (const trophy of ACHIEVEMENTS) {
+    if (!profile.achievements.includes(trophy.id)) {
+      profile.achievements.push(trophy.id);
+      achievement = trophy;
+    }
+  }
+  if (granted.length || achievement) {
+    if (granted.some((item) => SKINS.includes(item) || HATS.includes(item) || SHIRTS.includes(item))) applySkin();
+    saveProfile();
+  }
+  return { items: granted, achievement };
 }
 
 // The Save button writes every kind of progress. Wins and purchases also save automatically.
@@ -5307,6 +5772,7 @@ function buyFlightPotion() {
 
 function activateFlightPotion() {
   if (state !== 'playing') return;
+  if (level.jumpOnly) { showNotice('No flying in this level — just running, jumping and swinging! 🍄', 2); sounds.no(); return; }
   wakeAudio();
   if (sim.flightTime > 0) { showNotice('Flight Potion is already active!', 1); return; }
   if (profile.flightPotion < 1) { showNotice('No Flight Potion. Buy one or find one rarely in caches!', 2); sounds.no(); return; }
@@ -5368,7 +5834,7 @@ function rewardForTime(time, lv = level) {
 
 const CREDITS_HTML = `<span class="credits"><span class="credits-title">CREDITS</span>`
   + `<span class="credit-name">Thurston Beers</span><span class="credit-name">Jacob Beers</span>`
-  + `<span class="made-with">Made with AI</span><span class="made-with">Inspired by Stickman Hook</span></span>`;
+  + `<span class="made-with">Made with AI</span><span class="made-with">Inspired by Stickman Hook</span><span class="made-with">Inspired by Mario</span></span>`;
 
 function showOverlay(title, text, sub, coinText = '') {
   hud.overlayTitle.textContent = title;
@@ -5424,14 +5890,23 @@ function escHtml(text) {   // names published by other players are plain text, n
 }
 
 function renderLevelCards() {
-  const unlocked = unlockedCount();
   hud.levelList.innerHTML = '';
+  const firstCustom = LEVELS.findIndex((lv) => lv.custom);
   LEVELS.forEach((lv, i) => {
-    const open = lv.custom || i < unlocked;            // your own levels are always open
+    // One adventure now: swinging levels flow straight into Mushroom World
+    // (levels 201–251) in the same list and unlock chain — no separate section.
+    if (i === firstCustom) {
+      const heading = document.createElement('div');
+      heading.className = 'level-world-heading';
+      heading.textContent = '★ My Levels & Published Levels';
+      hud.levelList.appendChild(heading);
+    }
+    const open = isLevelOpen(i);            // the one main chain, or always-open maker levels
     const best = bestTime(lv);
     const beatenHardcore = hasBeatenHardcore(lv);
     const card = document.createElement('button');
     card.className = 'level-card' + (open ? '' : ' locked') + (beatenHardcore ? ' hardcore-beaten' : '');
+    card.dataset.levelIndex = i;            // so a locked-card wiggle finds me even with headings in between
     card.innerHTML = `<span class="num">${i + 1}</span><span class="name">${escHtml(lv.name)}</span>`
       + `<span class="best">${open ? (best ? 'Best ' + best.toFixed(2) + ' s' : 'Not finished yet') : LOCK_ICON + 'Finish level ' + i + ' to unlock'}</span>`
       + (beatenHardcore ? '<span class="hardcore-complete">★ HARDCORE BEATEN</span>' : '')
@@ -5446,7 +5921,8 @@ function renderLevelCards() {
       + (lv.ziplines?.length ? '<span class="mechanic">MASSIVE ZIPLINE</span>' : '')
       + (lv.archers?.length ? `<span class="mechanic">${lv.archers.length} ARCHER${lv.archers.length === 1 ? '' : 'S'}</span>` : '')
       + (lv.moonZones?.length ? `<span class="mechanic">🌙 MOON GRAVITY</span>` : '')
-      + (lv.mushroom ? '<span class="mechanic">🍄 MUSHROOM</span>' : '')
+      + (lv[FINAL_LEVEL_FLAG] ? '<span class="mechanic">👑 FINAL LEVEL · EVERYTHING · BEAT IT FOR THE ULTIMATE OUTFIT + ACHIEVEMENT</span>' : '')
+      + (lv.jumpOnly ? '<span class="mechanic">🍄 JUMPING ONLY</span>' : lv.mushroom ? '<span class="mechanic">🍄 MUSHROOM · RUN + JUMP + SWING</span>' : '')
       + (lv.walkers?.length ? `<span class="mechanic">${lv.walkers.length} STOMPER${lv.walkers.length === 1 ? '' : 'S'}</span>` : '')
       + (lv.slowZones?.length ? `<span class="mechanic">${lv.slowZones.length} SLOW ZONE${lv.slowZones.length === 1 ? '' : 'S'}</span>` : '')
       + (lv.windZones?.length ? `<span class="mechanic">WIND CURRENTS</span>` : '')
@@ -5490,11 +5966,13 @@ function showLevelSelect() {
 function hideLevelSelect() { hud.levelSelect.classList.add('hidden'); }
 
 function chooseLevel(i) {
-  if (!LEVELS[i]?.custom && i >= unlockedCount()) {     // still locked: wiggle the card and say why (maker levels skip the lock)
-    const card = hud.levelList.children[i];
-    card.classList.remove('shake');
-    void card.offsetWidth;                                      // makes the animation restart
-    card.classList.add('shake');
+  if (!isLevelOpen(i)) {     // still locked: wiggle the card and say why (maker levels skip the lock)
+    const card = hud.levelList.querySelector(`[data-level-index="${i}"]`);   // headings between cards break child indexes
+    if (card) {
+      card.classList.remove('shake');
+      void card.offsetWidth;                                      // makes the animation restart
+      card.classList.add('shake');
+    }
     hud.levelSelectMessage.textContent = `Level ${i + 1} is locked. Finish level ${i} first!`;
     return;
   }
@@ -5564,6 +6042,8 @@ function win() {
   if (isBest) saveBestTime(runTime);
   // Crossing a 50-level milestone with this finish unlocks a brand-new skin.
   const newlyEarnedSkins = grantMilestoneSkins();
+  // 👑 Beating THE FINAL level grants the ultimate outfit + achievement.
+  const finalRewards = level[FINAL_LEVEL_FLAG] ? grantFinalRewards() : { items: [], achievement: null };
   if (hardcoreMode) {
     hardcoreBeaten.add(levelSaveKey());
     saveHardcoreBeaten();
@@ -5582,21 +6062,35 @@ function win() {
       for (const c of (skin.trail || colors)) burst(sim.x, sim.y + 1.5, c, 18, 16, 1.6);
     }
   }
+  if (finalRewards.items.length) {                      // 👑 the biggest fireworks in the game!
+    for (const c of [0xffd21f, 0xffffff, 0xff4fd8, 0x36ffe1, 0xff5a36, 0x7dff4d]) burst(sim.x, sim.y + 2, c, 22, 18, 1.8);
+  }
   const next = (levelIndex + 1) % LEVELS.length;
-  const hasNext = levelIndex + 1 < LEVELS.length;
-  const openedNew = !level.custom && hasNext && unlockedCount() <= levelIndex + 1;   // finishing this level opens the next one
-  if (openedNew) saveUnlockedCount(levelIndex + 2);
-  const finalLevel = levelIndex === LEVELS.length - 1;
+  // Finishing a level opens the next one — one single chain for ALL built-in
+  // levels (swinging, snow, castle, space AND Mushroom World 201–251).
+  const builtInCount = builtInLevelCount();
+  let openedNew = false;
+  if (!level.custom && levelIndex + 1 < builtInCount && unlockedCount() <= levelIndex + 1) {
+    saveUnlockedCount(levelIndex + 2);
+    openedNew = true;
+  }
+  // GAME COMPLETE is for finishing EVERY built-in level, shown on the finale.
+  const allBuiltInBeaten = completedLevelCount() >= builtInCount;
+  const chainFinale = levelIndex === builtInCount - 1;
+  const finalLevel = allBuiltInBeaten && chainFinale;
   const timeText = `Time: ${runTime.toFixed(2)} s` + (isBest ? ' &nbsp;—&nbsp; new best!' : ` &nbsp;(best ${previous.toFixed(2)})`);
   const skinText = newlyEarnedSkins.length
     ? `<br><span class="skin-unlock">★ NEW SKIN UNLOCKED: ${newlyEarnedSkins.map((skin) => skin.name).join(', ')}! Press ${KEY('S')} to open the shop and equip it!</span>`
     : '';
+  const finalText = finalRewards.items.length
+    ? `<br><span class="skin-unlock">👑 YOU BEAT THE EVERYTHING FORTRESS! 👑<br>NEW ULTIMATE OUTFIT EQUIPPED: ${finalRewards.items.map((item) => item.name).join(' · ')}!${finalRewards.achievement ? `<br>🏆 ACHIEVEMENT EARNED: ${finalRewards.achievement.name}! 🏆` : ''}</span>`
+    : (level[FINAL_LEVEL_FLAG] && hasBeatenFinalLevel() ? `<br><span class="skin-unlock">🏆 Achievement: EVERYTHING CONQUERED — you are the King of Everything!</span>` : '');
   const normalSub = (openedNew ? `Level ${levelIndex + 2} unlocked! &nbsp;·&nbsp; ` : '')
     + `Press ${KEY('SPACE')} or click to play again`
     + (LEVELS.length > 1 ? ` &nbsp;·&nbsp; ${KEY('ENTER')} for level ${next + 1}` : '')
-    + ` &nbsp;·&nbsp; ${KEY('L')} levels &nbsp;·&nbsp; ${KEY('S')} shop` + skinText;
+    + ` &nbsp;·&nbsp; ${KEY('L')} levels &nbsp;·&nbsp; ${KEY('S')} shop` + skinText + finalText;
   const credits = `${CREDITS_HTML}<br>`
-    + `Press ${KEY('SPACE')} or click to replay the finale &nbsp;·&nbsp; ${KEY('L')} levels &nbsp;·&nbsp; ${KEY('S')} shop` + skinText;
+    + `Press ${KEY('SPACE')} or click to replay the finale &nbsp;·&nbsp; ${KEY('L')} levels &nbsp;·&nbsp; ${KEY('S')} shop` + skinText + finalText;
   showOverlay(
     finalLevel ? 'GAME COMPLETE!' : 'FINISH!',
     finalLevel ? `All ${LEVELS.length} levels complete!<br>${timeText}` : timeText,
@@ -5775,12 +6269,15 @@ function stepGame(dt) {
     stepPhysicsWithZones(sim, level, input, dt);
     updateCameraRig(cam, sim, level, dt);
     handleEvents();
-    if (!timerOn && (sim.hook >= 0 || sim.zip >= 0 || sim.flightTime > 0)) timerOn = true;
+    // The clock starts on the first hook/ride/flight — or, in Mushroom World,
+    // on the first step away from the start spot.
+    if (!timerOn && (sim.hook >= 0 || sim.zip >= 0 || sim.flightTime > 0
+      || ((level.jumpOnly || level.mushroom) && (sim.x !== level.start.x || sim.y !== level.start.y)))) timerOn = true;
     if (timerOn) {
       runTime += dt;
       // Hardcore lava shares the zone's time scale, so it cannot gain an unfair
       // advantage while the player is in slow motion. The run timer stays real-time.
-      if (hardcoreMode) lavaX += HARDCORE.lavaSpeed * dt * sim.timeScale;
+      if (hardcoreMode) lavaX += ((level.jumpOnly || level.mushroom) ? HARDCORE.lavaSpeedMario : HARDCORE.lavaSpeed) * dt * sim.timeScale;
     }
     if (reachedFinish()) win();
     else if (hardcoreMode && sim.x - HARDCORE.touchRadius <= lavaX) die('lava');
@@ -5858,6 +6355,43 @@ function updateStickman(dt) {
       legL = 0.2; legR = -0.2;
       pose.angle = 0;
       celebrationLift = 0.5 + Math.abs(Math.sin(t * 5)) * 0.6;
+    } else if (profile.selectedDance === 'shuffle') {
+      const slide = Math.sin(t * 6);
+      armL = 0.9 + slide * 0.5; armR = -0.9 - slide * 0.5;
+      legL = 0.45 + slide * 0.3; legR = -0.45 + slide * 0.3;
+      pose.angle = slide * 0.16;
+      celebrationLift = 0.18 + Math.abs(Math.sin(t * 12)) * 0.12;
+      celebrationSlide = slide * 0.85;
+    } else if (profile.selectedDance === 'starjump') {
+      armL = Math.PI / 2; armR = -Math.PI / 2;
+      legL = 0.55; legR = -0.55;
+      pose.angle = Math.sin(t * 8) * 0.08;
+      celebrationLift = Math.abs(Math.sin(t * 4)) * 1.25;
+    } else if (profile.selectedDance === 'dab') {
+      const step = Math.floor(t * 2) % 2;
+      armL = step ? 2.75 : 2.5; armR = -1.25 - step * 0.2;   // one arm high, one across the face — dab!
+      legL = 0.42; legR = -0.42;
+      pose.angle = 0.34 + Math.sin(t * 4) * 0.05;
+      celebrationLift = Math.abs(Math.sin(t * 4)) * 0.3;
+    } else if (profile.selectedDance === 'breakdance') {
+      armL = 0.7 + Math.sin(t * 10) * 0.4; armR = -0.7 - Math.sin(t * 10) * 0.4;
+      legL = 0.8 + Math.cos(t * 14) * 0.55; legR = -0.8 + Math.cos(t * 14 + Math.PI) * 0.55;
+      pose.angle = Math.sin(t * 7) * 0.22 - 0.35;
+      celebrationLift = 0.3 + Math.abs(Math.sin(t * 7)) * 0.25;
+    } else if (profile.selectedDance === 'omni-celebration') {
+      // 👑 KING OF EVERYTHING: spin (see rotation.y below), star-jump arms
+      // waving, legs kicking and a rainbow firework show all at once.
+      const groove = Math.sin(t * 9);
+      armL = Math.PI - 0.4 + groove * 0.55; armR = -Math.PI / 2 + groove * 0.55;
+      legL = 0.55 + Math.sin(t * 12) * 0.45; legR = -0.55 + Math.sin(t * 12 + Math.PI) * 0.45;
+      pose.angle = groove * 0.2;
+      celebrationLift = 0.45 + Math.abs(Math.sin(t * 5)) * 0.85;
+      danceParticleTimer -= dt;
+      if (danceParticleTimer <= 0) {
+        danceParticleTimer = 0.09;
+        const colors = [0xffd21f, 0xffffff, 0xff4fd8, 0x36ffe1, 0xff5a36, 0x7dff4d];
+        burst(sim.x, sim.y + 1 + celebrationLift, colors[Math.floor(t * 10) % colors.length], 5, 8, 0.8);
+      }
     } else if (profile.selectedDance === 'prismparty') {
       const groove = Math.sin(t * 8);
       armL = Math.PI + groove * 0.8; armR = Math.PI - groove * 0.8;
@@ -5903,6 +6437,13 @@ function updateStickman(dt) {
     pose.angle = angleTowards(pose.angle, 0, 1 - Math.exp(-14 * dt));
     pose.spinAngle = pose.angle;
     pose.spin = 0;
+  } else if ((level.jumpOnly || level.mushroom) && !sim.grounded && sim.hook < 0) {
+    // Mushroom jump (not swinging): stay upright, arms up, legs split — no tumbling tumble-dive.
+    armL = 2.6; armR = -0.7;
+    legL = 0.65; legR = -0.35;
+    pose.angle = angleTowards(pose.angle, 0, 1 - Math.exp(-14 * dt));
+    pose.spinAngle = pose.angle;
+    pose.spin = 0;
   } else if (sim.hook >= 0) {
     // Swinging: the body hangs from the rope and leans back against the swing.
     const a = anchorAt(level.anchors[sim.hook], sim.t, probe);
@@ -5941,7 +6482,11 @@ function updateStickman(dt) {
   stickman.body.rotation.z = pose.angle;
   stickman.body.rotation.y = state === 'won' && profile.selectedDance === 'tornado'
     ? winTime * 9
-    : state === 'won' && profile.selectedDance === 'prismparty' ? winTime * 6 : 0;
+    : state === 'won' && profile.selectedDance === 'omni-celebration'
+      ? winTime * 7
+      : state === 'won' && profile.selectedDance === 'breakdance'
+        ? winTime * 5
+        : state === 'won' && profile.selectedDance === 'prismparty' ? winTime * 6 : 0;
   stickman.capeCloth.rotation.z = -0.12 - clamp(speed / SETTINGS.maxSpeed, 0, 1) * 0.55 + Math.sin(clock * 8) * 0.03;  // streams backwards (-X) as you speed up
   stickman.capeCloth.rotation.x = Math.sin(clock * 8 + 1) * 0.06;
   stickman.haloMesh.rotation.z += dt * 1.8;
@@ -6268,7 +6813,7 @@ function frame(now) {
   const moonActive = state === 'playing' && sim.moonZone >= 0;
   hud.moonStatus.classList.toggle('hidden', !moonActive);
   if (moonActive) hud.moonStatus.textContent = `🌙 MOON GRAVITY · ${Math.round((sim.gravityScale || 1) * 100)}% GRAVITY`;
-  const showPotion = state === 'playing' && (profile.flightPotion > 0 || sim.flightTime > 0);
+  const showPotion = state === 'playing' && !level.jumpOnly && (profile.flightPotion > 0 || sim.flightTime > 0);
   hud.potionStatus.classList.toggle('hidden', !showPotion);
   hud.potionStatus.classList.toggle('active', sim.flightTime > 0);
   hud.potionStatus.textContent = sim.flightTime > 0 ? `FLIGHT ${sim.flightTime.toFixed(1)}s` : 'FLIGHT POTION · F';
@@ -6339,18 +6884,22 @@ function randomOutfit() {
 
 function renderShop() {
   grantMilestoneSkins();      // sync earned milestone skins before showing who owns what
+  grantFinalRewards();        // + the final-level outfit/achievement, if earned
   updateCoinLabels();
   const finishedLevels = completedLevelCount();
   const selectedSkin = SKINS.find((item) => item.id === profile.selectedSkin) || SKINS[0];
   // Collection progress across every buyable/earnable item.
   let collectionTotal = 0, collectionOwned = 0;
   for (const type of Object.values(SHOP_TYPES)) for (const item of type.items) {
-    if (!item.price && !item.requiredLevels) continue;
+    if (!item.price && !item.requiredLevels && !item.finalReward) continue;
     collectionTotal++;
     if (profile[type.owned].includes(item.id)) collectionOwned++;
   }
   const collectionPct = collectionTotal ? Math.round(collectionOwned / collectionTotal * 100) : 0;
-  if (hud.shopCollection) hud.shopCollection.textContent = `🏆 Collection: ${collectionOwned}/${collectionTotal} items owned (${collectionPct}%)`;
+  if (hud.shopCollection) hud.shopCollection.textContent = `🏆 Collection: ${collectionOwned}/${collectionTotal} items owned (${collectionPct}%)`
+    + (profile.achievements.includes('everything-conquered')
+      ? ` · 👑 Achievement: EVERYTHING CONQUERED!`
+      : ` · 👑 Achievement locked: beat The Everything Fortress!`);
   if (hud.shopCollectionFill) hud.shopCollectionFill.style.width = collectionPct + '%';
   const shopQuery = (hud.shopSearch?.value || '').trim().toLowerCase();
   const shopSort = hud.shopSort?.value || 'featured';
@@ -6371,7 +6920,10 @@ function renderShop() {
       const owned = profile[group.owned].includes(item.id);
       const equipped = profile[group.selected] === item.id;
       // Milestone skins are locked until enough different levels are finished.
-      const locked = Boolean(item.requiredLevels) && finishedLevels < item.requiredLevels;
+      // Final-reward items are locked until The Everything Fortress is beaten
+      // (once beaten, grantFinalRewards above has already given them to you).
+      const locked = (Boolean(item.requiredLevels) && finishedLevels < item.requiredLevels)
+        || (Boolean(item.finalReward) && !owned);
       if (shopFilterMode === 'owned' && !owned) continue;
       if (shopFilterMode === 'buy' && owned) continue;
       if (shopQuery && !`${item.name} ${item.desc} ${item.rarity || 'common'}`.toLowerCase().includes(shopQuery)) continue;
@@ -6385,15 +6937,20 @@ function renderShop() {
       else if (group.kind === 'Shirts') preview = miniStick(selectedSkin, '', profile.selectedHat, item.id);
       else preview = miniStick(selectedSkin, item.id, profile.selectedHat, profile.selectedShirt);
       const affordNote = !owned && !locked && item.price && profile.coins < item.price ? ` · need ${(item.price - profile.coins).toLocaleString()} more` : '';
+      const rarityLabel = item.requiredLevels ? `${item.requiredLevels}-LEVEL MILESTONE`
+        : item.finalReward ? '👑 FINAL LEVEL REWARD' : rarity;
+      const priceLabel = item.requiredLevels
+        ? (locked ? `Locked · ${finishedLevels}/${item.requiredLevels} levels finished` : `★ Earned at ${item.requiredLevels} levels`)
+        : item.finalReward
+          ? (locked ? 'Locked · beat The Everything Fortress!' : '★ FINAL LEVEL REWARD — yours forever!')
+          : (item.price ? `<span class="coin"></span>${item.price.toLocaleString()}${affordNote}` : 'Free');
       card.innerHTML = preview + (item.isNew ? '<span class="new">NEW</span>' : '')
-        + `<span class="rarity">${item.requiredLevels ? `${item.requiredLevels}-LEVEL MILESTONE` : rarity}</span>`
+        + `<span class="rarity">${rarityLabel}</span>`
         + `<span class="name">${item.name}</span>`
         + `<span class="desc">${item.desc}</span>`
-        + `<span class="price">${item.requiredLevels
-          ? (locked ? `Locked · ${finishedLevels}/${item.requiredLevels} levels finished` : `★ Earned at ${item.requiredLevels} levels`)
-          : (item.price ? `<span class="coin"></span>${item.price.toLocaleString()}${affordNote}` : 'Free')}</span>`;
+        + `<span class="price">${priceLabel}</span>`;
       const button = document.createElement('button');
-      button.textContent = equipped ? 'Equipped' : locked ? `Locked · ${finishedLevels}/${item.requiredLevels}` : owned ? 'Equip' : 'Buy';
+      button.textContent = equipped ? 'Equipped' : locked ? (item.finalReward ? 'Locked · final level!' : `Locked · ${finishedLevels}/${item.requiredLevels}`) : owned ? 'Equip' : 'Buy';
       button.disabled = equipped || locked;
       button.className = owned || locked ? '' : 'buy' + (affordNote ? ' cant-afford' : '');
       button.setAttribute('aria-pressed', String(equipped));
@@ -6414,11 +6971,17 @@ function renderShop() {
 
 function buyOrEquip(kind, id) {
   grantMilestoneSkins();      // milestone skins are earned, never bought
+  grantFinalRewards();        // final-level rewards are earned too, never bought
   const type = SHOP_TYPES[kind];
   if (!type) return;
   const item = type.items.find((entry) => entry.id === id);
   if (!item) return;
   const owned = profile[type.owned].includes(id);
+  if (!owned && item.finalReward) {                    // safety net: the button is disabled too
+    hud.shopMessage.textContent = `👑 ${item.name} cannot be bought! Beat The Everything Fortress (the very last Mushroom level) to earn it forever!`;
+    sounds.no();
+    return;
+  }
   if (!owned && item.requiredLevels) {                 // safety net: the button is disabled too
     const finished = completedLevelCount();
     hud.shopMessage.textContent = finished < item.requiredLevels
@@ -7833,6 +8396,7 @@ if (!makerAuthorInput.value) makerAuthorInput.value = savedAuthorName();
 
 // --- Start ---
 grantMilestoneSkins();        // anyone who already finished 50+ levels gets their skin right away
+grantFinalRewards();          // anyone who already beat the final level gets the ultimate outfit + achievement
 applySkin();
 updateCoinLabels();
 startLevel(0);
@@ -7848,6 +8412,12 @@ window.game = {
   HARDCORE,
   LEVELS,
   SKINS,
+  HATS,
+  SHIRTS,
+  DANCES,
+  ACHIEVEMENTS,
+  grantFinalRewards,
+  hasBeatenFinalLevel,
   SECRET_CODE,
   redeemSecretCode,
   restart,
@@ -7861,6 +8431,8 @@ window.game = {
   get hardcoreMode() { return hardcoreMode; },
   get lavaX() { return lavaX; },
   unlockedCount,
+  isLevelOpen,
+  builtInLevelCount,
   completedLevelCount,
   grantMilestoneSkins,
   saveGame,
