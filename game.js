@@ -2760,7 +2760,7 @@ function makeMushroomLevels() {
             : index % 3 === 2
               ? 'Tip: stomp a grumblyshroom and HOLD the jump button to bounce extra high.'
               : undefined,
-      mushroom: true,                                    // ← Mushroom World rules in stepPhysics: fast running, single jump, sticky landings, solid pipes — PLUS full swinging!
+      mushroom: true,                                    // ← Mushroom World rules in stepPhysics: fast running, sticky landings, solid pipes — PLUS normal jumping and full swinging!
       theme: MUSHROOM_THEMES[index % MUSHROOM_THEMES.length],
       camMinY: 4,
       start: { x: -2, y: 0 },
@@ -3104,9 +3104,10 @@ function stepPhysics(sim, level, input, dt) {
   if (input.jumpPressed) input.jumpPressed = false;
 
   // 🍄 MUSHROOM WORLD levels are part of the main adventure now: they keep
-  // their fast running, single jump, sticky landings and solid pipes
-  // (`mushroomRules`), but they ALSO have grappling hooks — run, jump and
-  // swing all in the same breath. Old jumpOnly levels (maker templates)
+  // their fast running, sticky landings and solid pipes (`mushroomRules`),
+  // and jumping is back to normal — a ground jump plus the one bonus
+  // mid-air jump, like everywhere else. They ALSO have grappling hooks —
+  // run, jump and swing all in the same breath. Old jumpOnly levels (maker templates)
   // still get the no-hook rules. SPACE / mouse / touch also jump here
   // (there is no ↓ key on a phone!): the first step that sees the button go
   // down counts as a jump press. Holding it still gives the higher stomp
@@ -3251,7 +3252,7 @@ function stepPhysics(sim, level, input, dt) {
       sim.vy = S.jumpSpeed;
       sim.grounded = false;
       sim.events.push('jump');
-    } else if (!jumpOnly && !level.mushroom && sim.airJumpReady !== false) {   // Mushroom jumping is one jump only — no double jump (swing instead!)
+    } else if (!jumpOnly && sim.airJumpReady !== false) {   // normal jump everywhere now: ground jump + one bonus mid-air jump (refills on landing or a new grab)
       sim.airJumpReady = false;
       sim.vy = S.airJumpSpeed;
       sim.events.push('jump');
