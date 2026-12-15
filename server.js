@@ -108,9 +108,6 @@ function cleanDraft(input) {
     moonZones: list('moonZones', (z) => ({ x: num(z.x, 0), y: num(z.y, 12), w: clampNum(z.w, 30, 4, 60), h: clampNum(z.h, 26, 4, 60), scale: clampNum(z.scale, 0.32, 0.08, 1) })),
     blackHoles: list('blackHoles', (h) => ({ x: num(h.x, 0), y: num(h.y, 12), radius: clampNum(h.radius, 20, 6, 40), core: clampNum(h.core, 2.1, 1, 5), strength: clampNum(h.strength, 120, 20, 300) })),
     coinCaches: list('coinCaches', (c) => ({ x: num(c.x, 0), y: num(c.y, 0), value: clampNum(num(c.value, 25), 25, 0, 999) })),
-    walkers: list('walkers', (w) => ({ x: num(w.x, 0), y: num(w.y, 0), range: clampNum(w.range, 6, 1, 30), speed: clampNum(w.speed, 3.2, 0.5, 10), direction: w.direction === 1 ? 1 : -1, value: 5 })),
-    coins: list('coins', (c) => ({ x: num(c.x, 0), y: num(c.y, 2), value: 1 })),
-    questionBlocks: list('questionBlocks', (b) => ({ x: num(b.x, 0), y: num(b.y, 6), w: 2.3, h: 2.3, value: clampNum(num(b.value, 5), 5, 1, 50) })),
     archers: list('archers', (a) => ({
       x: num(a.x, 0), y: num(a.y, 0), direction: a.direction === 1 ? 1 : -1,
       range: clampNum(a.range, 29, 5, 60), delay: num(a.delay, 1.5),

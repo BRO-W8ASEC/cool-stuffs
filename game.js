@@ -7801,7 +7801,7 @@ function makerPoint(p, fallback) { return { x: makerNum(p && p.x, fallback.x), y
 const MAKER_LISTS = {
   anchor: 'anchors', platform: 'platforms', pad: 'pads', boost: 'boosts',
   wind: 'windZones', slow: 'slowZones', moon: 'moonZones', cache: 'coinCaches', archer: 'archers', zipline: 'ziplines', portal: 'portals',
-  walker: 'walkers', coin: 'coins', question: 'questionBlocks', blackhole: 'blackHoles',
+  blackhole: 'blackHoles',
 };
 
 // Clean up any draft (from a save file or a template) so every field exists
@@ -7834,9 +7834,6 @@ function normalizeDraft(input) {
     moonZones: list('moonZones', (z) => ({ x: makerNum(z.x, 0), y: makerNum(z.y, 12), w: clamp(makerNum(z.w, 30), 4, 60), h: clamp(makerNum(z.h, 26), 4, 60), scale: clamp(makerNum(z.scale, 0.32), 0.08, 1) })),
     blackHoles: list('blackHoles', (h) => ({ x: makerNum(h.x, 0), y: makerNum(h.y, 12), radius: clamp(makerNum(h.radius, 20), 6, 40), core: clamp(makerNum(h.core, 2.1), 1, 5), strength: clamp(makerNum(h.strength, 120), 20, 300) })),
     coinCaches: list('coinCaches', (c) => ({ x: makerNum(c.x, 0), y: makerNum(c.y, 0), value: clamp(Math.round(makerNum(c.value, 25)), 0, 999) })),
-    walkers: list('walkers', (w) => ({ x: makerNum(w.x, 0), y: makerNum(w.y, 0), range: clamp(makerNum(w.range, 6), 1, 30), speed: clamp(makerNum(w.speed, 3.2), 0.5, 10), direction: w.direction === 1 ? 1 : -1, value: 5 })),
-    coins: list('coins', (c) => ({ x: makerNum(c.x, 0), y: makerNum(c.y, 2), value: 1 })),
-    questionBlocks: list('questionBlocks', (b) => ({ x: makerNum(b.x, 0), y: makerNum(b.y, 6), w: 2.3, h: 2.3, value: clamp(Math.round(makerNum(b.value, 5)), 1, 50) })),
     archers: list('archers', (a) => ({
       x: makerNum(a.x, 0), y: makerNum(a.y, 0), direction: a.direction === 1 ? 1 : -1,
       range: clamp(makerNum(a.range, 29), 5, 60), delay: makerNum(a.delay, 1.5),
@@ -7984,7 +7981,6 @@ function draftToLevel(draftRaw, publishedInfo = null) {
           : drops ? 'This level drops DOWN! Dive from anchor to anchor and swoop into the FINISH far below!'
             : d.blackHoles.length ? 'My level has a 🕳️ BLACK HOLE! Its gravity pulls you in — orbit it, or dive at the core to slingshot out!'
             : d.moonZones.length ? 'My level has 🌙 MOON GRAVITY zones! Inside them gravity is weak — you float!'
-            : (d.walkers.length || d.questionBlocks.length) ? 'My Game World level! Stomp glitchbugs on their backs, bonk Bonus Blocks from below and grab the coins!'
             : d.portals.length ? 'My level has MAGIC PORTALS! Fly into a ring, pop out of its twin!'
               : 'My own level! Swing from the gold anchors to FINISH!',
     castle: d.castle, snowy: d.snowy, snowDensity: d.snowy ? 0.75 : 0, theme,
@@ -7997,7 +7993,6 @@ function draftToLevel(draftRaw, publishedInfo = null) {
     ],
     anchors: d.anchors, pads: d.pads, boosts: d.boosts,
     windZones: d.windZones, slowZones: d.slowZones, moonZones: d.moonZones, blackHoles: d.blackHoles, coinCaches: d.coinCaches, archers: d.archers,
-    walkers: d.walkers, questionBlocks: d.questionBlocks, coins: d.coins,
     ziplines: d.ziplines.map((z) => ({ start: { ...z.start }, end: { ...z.end }, startBaseY: z.start.y - 10, endBaseY: z.end.y - 10, radius: 5 })),
     portals: d.portals.map((p) => ({ a: { ...p.a }, b: { ...p.b }, radius: p.radius })),
     finishX: d.finish.x, finishY: d.finish.y,
@@ -8061,9 +8056,6 @@ function makerFitView() {
   for (const a of makerDraft.anchors) add(a.x, a.y);
   for (const z of makerDraft.ziplines) { add(z.start.x, z.start.y); add(z.end.x, z.end.y); }
   for (const p of makerDraft.portals) { add(p.a.x, p.a.y); add(p.b.x, p.b.y); }
-  for (const w of makerDraft.walkers) { add(w.x - w.range, w.y); add(w.x + w.range, w.y + 1.3); }
-  for (const c of makerDraft.coins) add(c.x, c.y);
-  for (const b of makerDraft.questionBlocks) { add(b.x - 1.2, b.y - 1.2); add(b.x + 1.2, b.y + 1.2); }
   for (const key of ['windZones', 'slowZones', 'moonZones']) for (const z of makerDraft[key]) { add(z.x - z.w / 2, z.y - z.h / 2); add(z.x + z.w / 2, z.y + z.h / 2); }
   for (const h of makerDraft.blackHoles) { add(h.x - h.radius, h.y - h.radius); add(h.x + h.radius, h.y + h.radius); }
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -8103,9 +8095,6 @@ function makerBBox(type, obj) {
     case 'platform': return { cx: obj.x, cy: obj.y - 0.85, w: Math.max(obj.w, 2), h: 1.9 };
     case 'pad': return { cx: obj.x, cy: obj.y - 0.4, w: obj.w, h: 1.4 };
     case 'boost': return { cx: obj.x, cy: obj.y, w: 4.6, h: 4.6 };
-    case 'walker': return { cx: obj.x, cy: obj.y + 0.65, w: 2.4, h: 1.6 };
-    case 'coin': return { cx: obj.x, cy: obj.y, w: 1.4, h: 1.4 };
-    case 'question': return { cx: obj.x, cy: obj.y, w: obj.w || 2.3, h: obj.h || 2.3 };
     case 'wind': case 'slow': case 'moon': return { cx: obj.x, cy: obj.y, w: obj.w, h: obj.h };
     case 'blackhole': return { cx: obj.x, cy: obj.y, w: obj.radius * 2, h: obj.radius * 2 };
     case 'cache': return { cx: obj.x, cy: obj.y + 0.5, w: 3.2, h: 2.8 };
@@ -8302,41 +8291,6 @@ function drawMaker() {
     const p = makerWorldToScreen(c.x, c.y + 0.4);
     ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(4, 0.35 * s), 0, Math.PI * 2); ctx.fill();
   }
-  // loose coins
-  for (const c of makerDraft.coins) {
-    const p = makerWorldToScreen(c.x, c.y), rr = Math.max(4, 0.55 * s);
-    ctx.fillStyle = '#ffc21a'; ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(p.x, p.y, rr * 0.55, 0, Math.PI * 2); ctx.stroke();
-  }
-  // ? blocks
-  for (const b of makerDraft.questionBlocks) {
-    const r = makerRect(b.x, b.y, b.w || 2.3, b.h || 2.3);
-    ctx.fillStyle = '#f8a020'; ctx.fillRect(r.x, r.y, r.w, r.h);
-    ctx.strokeStyle = '#7a3c00'; ctx.lineWidth = 2; ctx.strokeRect(r.x, r.y, r.w, r.h);
-    ctx.fillStyle = '#fff6e0'; ctx.font = `900 ${Math.max(11, 1.5 * s)}px "Trebuchet MS", Arial, sans-serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('?', r.x + r.w / 2, r.y + r.h / 2 + 1);
-    ctx.textBaseline = 'alphabetic';
-  }
-  // glitchbug walkers (with their patrol faded in underneath)
-  makerDraft.walkers.forEach((w, wi) => {
-    const shellColors = ['#ff4fd8', '#ff8a36', '#8f7bff'];
-    const a1 = makerWorldToScreen(w.x - w.range, w.y), a2 = makerWorldToScreen(w.x + w.range, w.y);
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(a1.x, a1.y + 3); ctx.lineTo(a2.x, a2.y + 3); ctx.stroke();
-    const p = makerWorldToScreen(w.x, w.y);
-    ctx.fillStyle = shellColors[wi % shellColors.length];
-    ctx.fillRect(p.x - 0.95 * s, p.y - 1.2 * s, 1.9 * s, 1.05 * s);   // boxy bug body
-    ctx.fillStyle = '#2a2d45';
-    ctx.fillRect(p.x - 0.75 * s, p.y - 1.35 * s, 1.5 * s, 0.18 * s);  // dark back plate
-    ctx.fillStyle = '#ffffff';                                       // big eyes
-    ctx.beginPath(); ctx.arc(p.x - 0.42 * s, p.y - 0.72 * s, Math.max(2, 0.2 * s), 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(p.x + 0.42 * s, p.y - 0.72 * s, Math.max(2, 0.2 * s), 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#2a2d45'; ctx.lineWidth = 2;                  // antennae
-    ctx.beginPath(); ctx.moveTo(p.x - 0.6 * s, p.y - 1.35 * s); ctx.lineTo(p.x - 0.8 * s, p.y - 1.7 * s); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(p.x + 0.6 * s, p.y - 1.35 * s); ctx.lineTo(p.x + 0.8 * s, p.y - 1.7 * s); ctx.stroke();
-  });
   // archers
   for (const a of makerDraft.archers) {
     const base = makerWorldToScreen(a.x, a.y);
@@ -8398,9 +8352,6 @@ function makerHitTest(w) {
     || tryList('wind', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
     || tryList('slow', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
     || tryList('moon', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
-    || tryList('walker', (wk) => makerDistPx(w.x, w.y, wk.x, wk.y + 0.6) < Math.max(near, 1.3 * makerView.scale))
-    || tryList('question', (b) => Math.abs(w.x - b.x) <= (b.w || 2.3) / 2 + 0.4 && Math.abs(w.y - b.y) <= (b.h || 2.3) / 2 + 0.4)
-    || tryList('coin', (c) => makerDistPx(w.x, w.y, c.x, c.y) < Math.max(near, 0.9 * makerView.scale))
     || tryList('platform', (p) => Math.abs(w.x - p.x) <= p.w / 2 && w.y >= p.y - 1.9 && w.y <= p.y + 0.4);
 }
 function makerCreateAt(tool, p) {
@@ -8414,9 +8365,6 @@ function makerCreateAt(tool, p) {
     moon: () => ({ x: p.x, y: p.y, w: 30, h: 26, scale: 0.32 }),
     blackhole: () => ({ x: p.x, y: p.y, radius: 20, core: 2.1, strength: 120 }),
     cache: () => ({ x: p.x, y: p.y, value: 25 }),
-    walker: () => ({ x: p.x, y: p.y, range: 6, speed: 3.2, direction: -1, value: 5 }),
-    coin: () => ({ x: p.x, y: p.y, value: 1 }),
-    question: () => ({ x: p.x, y: p.y, w: 2.3, h: 2.3, value: 5 }),
     archer: () => ({ x: p.x, y: p.y, direction: -1, range: 29, delay: 1.5, interval: 3.4, speed: 22, aimLead: 0.85 }),
   };
   const arr = makerDraft[MAKER_LISTS[tool]];
@@ -8556,7 +8504,7 @@ function refreshMakerProps() {
     makerPropsEl.innerHTML = '<p class="maker-prop-note">Click something with the ✋ Select tool to move it or change its settings here.</p>';
     return;
   }
-  const names = { start: 'START flag', finish: 'FINISH gate', anchor: 'Anchor ◆', platform: 'Platform', pad: 'Trampoline', boost: 'Boost ring', wind: 'Wind zone', slow: 'Slow-mo zone', moon: 'Moon gravity 🌙', blackhole: 'Black hole 🕳️', cache: 'Coin cache', archer: 'Archer', zipline: 'Zipline', portal: 'Magic portal 🔮', walker: 'Glitchbug 👾', coin: 'Coin', question: 'Bonus Block ★' };
+  const names = { start: 'START flag', finish: 'FINISH gate', anchor: 'Anchor ◆', platform: 'Platform', pad: 'Trampoline', boost: 'Boost ring', wind: 'Wind zone', slow: 'Slow-mo zone', moon: 'Moon gravity 🌙', blackhole: 'Black hole 🕳️', cache: 'Coin cache', archer: 'Archer', zipline: 'Zipline', portal: 'Magic portal 🔮' };
   let html = `<p class="maker-prop-note"><b style="color:#ffe45c">${names[makerSel.type]}</b> — drag it to move it.</p>`;
   if (makerSel.type === 'zipline') {
     const len = Math.round(Math.hypot(obj.end.x - obj.start.x, obj.end.y - obj.start.y));
@@ -8594,16 +8542,6 @@ function refreshMakerProps() {
   if (makerSel.type === 'moon') html += makerRangeRow('Gravity here? (smaller = floatier)', 'scale', 0.12, 0.8, 0.02, obj.scale) + makerRangeRow('Width', 'w', 6, 55, 1, obj.w) + makerRangeRow('Height', 'h', 8, 50, 1, obj.h);
   if (makerSel.type === 'blackhole') html += makerRangeRow('Pull zone size (how far its gravity reaches)', 'radius', 6, 40, 1, obj.radius) + makerRangeRow('Pull strength (bigger = stronger pull)', 'strength', 20, 300, 5, obj.strength) + makerRangeRow('Core size (dive inside it to slingshot out)', 'core', 1, 5, 0.1, obj.core) + '<p class="maker-prop-note">Fly close to orbit it — or dive at the glowing core to get flung out at high speed!</p>';
   if (makerSel.type === 'cache') html += makerRangeRow('Coins inside', 'value', 5, 200, 5, obj.value);
-  if (makerSel.type === 'walker') {
-    html += `<label>First direction…</label><select data-field="direction">`
-      + `<option value="-1" ${obj.direction === -1 ? 'selected' : ''}>← Left</option>`
-      + `<option value="1" ${obj.direction === 1 ? 'selected' : ''}>Right →</option></select>`
-      + makerRangeRow('Patrol range (each way)', 'range', 1, 24, 0.5, obj.range)
-      + makerRangeRow('Walking speed', 'speed', 0.5, 9, 0.1, obj.speed)
-      + '<p class="maker-prop-note">Place it ON a platform top. Stomp its back to bounce (holding SPACE bounces higher); its sides end the run!</p>';
-  }
-  if (makerSel.type === 'question') html += makerRangeRow('Coins inside', 'value', 1, 50, 1, obj.value) + '<p class="maker-prop-note">Headbutt it from below to collect!</p>';
-  if (makerSel.type === 'coin') html += '<p class="maker-prop-note">A loose coin worth 1. Fly through it to collect!</p>';
   if (makerSel.type === 'archer') {
     html += `<label>Shoots…</label><select data-field="direction">`
       + `<option value="-1" ${obj.direction === -1 ? 'selected' : ''}>Left (at you coming from the left)</option>`
@@ -8891,9 +8829,6 @@ function publishedBadges(draft) {
   if (draft.slowZones?.length) badges.push(`${draft.slowZones.length} SLOW ZONE${draft.slowZones.length === 1 ? '' : 'S'}`);
   if (draft.moonZones?.length) badges.push('🌙 MOON GRAVITY');
   if (draft.blackHoles?.length) badges.push('🕳️ BLACK HOLES');
-  if (draft.walkers?.length) badges.push(`👾 ${draft.walkers.length} GLITCHBUG${draft.walkers.length === 1 ? '' : 'S'}`);
-  if (draft.questionBlocks?.length) badges.push(`? ${draft.questionBlocks.length} BLOCK${draft.questionBlocks.length === 1 ? '' : 'S'}`);
-  if (draft.coins?.length) badges.push(`🪙 ${draft.coins.length} COINS`);
   if (draft.archers?.length) badges.push(`${draft.archers.length} ARCHER${draft.archers.length === 1 ? '' : 'S'}`);
   if (draft.coinCaches?.length) badges.push(`${draft.coinCaches.length} COIN CACHE${draft.coinCaches.length === 1 ? '' : 'S'}`);
   badges.push(`◆ ${draft.anchors?.length || 0} anchors`);
