@@ -243,7 +243,8 @@ shirt, **Pants of Everything** pants and dance, all auto-equipped) plus the
 
 Level cards carry the **🎮 INSIDE THE GAME** badge plus the usual feature badges
 (portals, ziplines, boosts, archers, moon gravity, climbs/drops, caches...). For your own
-maker levels, the Level Maker still has optional **👾 Glitchbug**, **★ Bonus Block** and
+maker levels, the Level Maker has the **🕳️ Black hole** tool (place it, then slide
+its pull size/strength/core size) and still has optional **👾 Glitchbug**, **★ Bonus Block** and
 **🪙 Coin** tools, a “Platform look” picker (ground / pixel blocks / data tube / blocks),
 and a ready-made **🎮 Inside the Game course** template — but the built-in levels don't
 use the glitchbugs, Bonus Blocks or loose coins.
