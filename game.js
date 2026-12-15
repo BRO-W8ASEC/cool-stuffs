@@ -3292,7 +3292,20 @@ function stepPhysics(sim, level, input, dt) {
   }
 
   if (sim.grounded) {
-    sim.vx = input.move * (mushroomRules ? S.gameRunSpeed : S.runSpeed);
+    const targetVx = input.move * (mushroomRules ? S.gameRunSpeed : S.runSpeed);
+    if (mushroomRules) {
+      // Game World levels are swinging courses now: landing on an island
+      // with swing/boost speed must not snap it away instantly. Bleed the
+      // extra speed off smoothly (fast when speeding up or turning,
+      // gentle when running faster than the run cap or rolling to a stop).
+      let rate = 14;
+      if (targetVx === 0) rate = 5;
+      else if (Math.sign(sim.vx) === Math.sign(targetVx) && Math.abs(sim.vx) > Math.abs(targetVx)) rate = 3.5;
+      else if (Math.sign(sim.vx) !== Math.sign(targetVx)) rate = 10;
+      sim.vx += (targetVx - sim.vx) * (1 - Math.exp(-rate * dt));
+    } else {
+      sim.vx = targetVx;
+    }
   } else if (sim.hook >= 0 && sim.taut) {
     // Swinging: push along the arc.
     const a = anchorAt(level.anchors[sim.hook], sim.t, anchorNow);
@@ -3304,10 +3317,14 @@ function stepPhysics(sim, level, input, dt) {
   } else {
     const airPush = mushroomRules ? S.gameAirAccel : S.airAccel;
     sim.vx += input.move * airPush * dt; // flying/jumping: a little steering
-    // A Mushroom jump keeps running speed — holding → must not rocket away.
-    // BUT a fresh swing release keeps its hard-earned momentum for 2 seconds
-    // (that's the whole point of swinging!), then running rules take over.
-    if (jumpOnly || (level.mushroom && sim.sinceRelease > 2)) sim.vx = clamp(sim.vx, -S.gameRunSpeed, S.gameRunSpeed);
+    // Only the old jumpOnly maker templates cap air speed (they have no
+    // hooks). Game World levels used to cap horizontal speed 2 seconds
+    // after a swing release — players felt that as randomly losing all
+    // their momentum mid-flight (it also fired during slack-rope moments
+    // of a swing, since grabbing does not reset sinceRelease). Removed:
+    // momentum now lasts until you land, slow-mo/portal/etc. ends, or the
+    // global speed limit applies — same as every other level.
+    if (jumpOnly) sim.vx = clamp(sim.vx, -S.gameRunSpeed, S.gameRunSpeed);
   }
 
   // --- Move ---
@@ -6802,8 +6819,10 @@ function updateStickman(dt) {
     pose.angle = angleTowards(pose.angle, 0, 1 - Math.exp(-14 * dt));
     pose.spinAngle = pose.angle;
     pose.spin = 0;
-  } else if ((level.jumpOnly || level.mushroom) && !sim.grounded && sim.hook < 0) {
-    // Mushroom jump (not swinging): stay upright, arms up, legs split — no tumbling tumble-dive.
+  } else if (level.jumpOnly && !sim.grounded && sim.hook < 0) {
+    // jumpOnly maker-template jump only: stay upright, arms up, legs split.
+    // Game World levels use the original flying animation below (tumble
+    // into a head-first dive), exactly like every other level.
     armL = 2.6; armR = -0.7;
     legL = 0.65; legR = -0.35;
     pose.angle = angleTowards(pose.angle, 0, 1 - Math.exp(-14 * dt));
