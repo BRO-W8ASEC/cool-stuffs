@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b2a6b">
 <title>Stickman Swing</title>
 <link rel="icon" href="data:,">
 <style>
@@ -35,6 +39,23 @@
   #potion-status.hidden { display: none; }
   @keyframes potion-hud-pulse { to { transform: scale(1.06); filter: brightness(1.2); } }
   @keyframes lava-danger { to { transform: scale(1.08); filter: brightness(1.4); } }
+  /* Touch controls (D-pad + joystick + HOOK/JUMP buttons): for phones, tablets and handhelds. */
+  #touch-controls { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); pointer-events: none; }
+  #touch-controls.hidden { display: none; }
+  .touch-cluster { display: flex; align-items: center; gap: 10px; }
+  .touch-btn { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; display: flex; align-items: center; justify-content: center; font-family: inherit; font-weight: 900; color: #fff; background: rgba(27, 42, 107, 0.55); border: 3px solid rgba(255, 255, 255, 0.8); border-radius: 50%; box-shadow: 0 4px 0 rgba(16, 29, 81, 0.6); text-shadow: 0 2px 0 rgba(16, 29, 81, 0.5); }
+  .touch-btn.active { background: rgba(255, 209, 31, 0.9); color: #1b2a6b; text-shadow: none; }
+  #touch-left, #touch-right { width: 62px; height: 62px; font-size: 25px; }
+  #touch-stick { position: relative; width: 102px; height: 102px; border-radius: 50%; background: rgba(27, 42, 107, 0.4); border: 3px solid rgba(255, 255, 255, 0.65); pointer-events: auto; touch-action: none; }
+  #touch-stick-knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255, 255, 255, 0.8); border: 3px solid #1b2a6b; box-shadow: 0 3px 0 rgba(16, 29, 81, 0.55); }
+  #touch-actions { gap: 14px; }
+  #touch-jump { width: 70px; height: 70px; font-size: 15px; background: rgba(46, 184, 92, 0.65); }
+  #touch-hook { width: 84px; height: 84px; font-size: 17px; background: rgba(232, 89, 12, 0.68); }
+  #touch-toggle { position: absolute; left: 12px; top: 56px; min-height: 40px; padding: 6px 12px; font-family: inherit; font-size: 14px; font-weight: 900; color: #fff; background: rgba(27, 42, 107, 0.55); border: 2px solid rgba(255, 255, 255, 0.6); border-radius: 20px; pointer-events: auto; cursor: pointer; }
+  #touch-toggle.off { opacity: 0.55; }
+  body.touch-on #speedo { display: none; }
+  body.touch-on #hint { bottom: 128px; }
+  .gamepad-focus { outline: 4px solid #ffe45c !important; outline-offset: 2px; filter: brightness(1.15); }
   #best { position: absolute; top: 20px; right: 22px; font-size: 20px; font-weight: 800; color: #ffe45c; }
   .coin { display: inline-block; box-sizing: border-box; width: 0.85em; height: 0.85em; margin-right: 0.25em; border-radius: 50%; border: 0.12em solid #1b2a6b; background: radial-gradient(circle at 35% 35%, #fff6b0, #ffc21a 60%, #d99400); vertical-align: -0.08em; }
   #coins { position: absolute; top: 54px; right: 22px; font-size: 22px; font-weight: 900; color: #ffe45c; }
@@ -68,7 +89,7 @@
   #level-select p { font-size: 22px; font-weight: 800; margin: 5px 0; max-width: 92vw; }
   #level-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin: 16px 0 8px; max-width: 94vw; }
   .level-world-heading { flex-basis: 100%; font-size: 30px; font-weight: 900; color: #fff; background: linear-gradient(#4158a8, #1b2a6b); border: 4px solid #ffe45c; border-radius: 16px; padding: 10px 18px; box-shadow: 0 6px 0 #1b2a6b; }
-  .level-world-heading.mario-heading { background: linear-gradient(90deg, #e52521 0 33%, #f8a020 33% 66%, #2fae4a 66%); color: #fff; text-shadow: 2px 2px 0 #1b2a6b; }
+  .level-world-heading.game-heading { background: linear-gradient(90deg, #e52521 0 33%, #f8a020 33% 66%, #2fae4a 66%); color: #fff; text-shadow: 2px 2px 0 #1b2a6b; }
   .level-card { box-sizing: border-box; width: 220px; padding: 14px 12px 12px; border-radius: 18px; border: 4px solid #1b2a6b; background: linear-gradient(#ffe45c, #ffb21f); color: #1b2a6b; text-shadow: none; font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; box-shadow: 0 8px 0 #1b2a6b; }
   .level-card:hover { transform: translateY(-3px); }
   .level-card:active { transform: translateY(4px); box-shadow: 0 3px 0 #1b2a6b; }
@@ -164,15 +185,12 @@
   .mini-stick .accessory-horns::before { left: 0; transform: rotate(-25deg); }
   .mini-stick .accessory-horns::after { right: 0; transform: rotate(25deg); }
   .mini-stick .accessory-crystal { left: 12px; top: -12px; width: 31px; height: 25px; background: linear-gradient(90deg, #75dfff, #fff, #8f7bff); clip-path: polygon(0 100%, 8% 35%, 30% 68%, 50% 0, 70% 68%, 92% 35%, 100% 100%); filter: drop-shadow(0 0 4px #75dfff); }
-  .mini-stick .accessory-mario, .mini-stick .accessory-luigi { left: 12px; top: -4px; width: 31px; height: 15px; border-radius: 16px 16px 3px 3px; }
-  .mini-stick .accessory-mario { background: #e52521; }
-  .mini-stick .accessory-luigi { background: #2fae4a; }
-  .mini-stick .accessory-mario::before, .mini-stick .accessory-luigi::before { content: ''; left: 11px; top: 2px; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
-  .mini-stick .accessory-mario::after, .mini-stick .accessory-luigi::after { content: ''; left: 5px; top: 26px; width: 21px; height: 5px; border-radius: 3px; background: #6b4423; }
-  .mini-stick.skin-mario .head, .mini-stick.skin-luigi .head { background: #ffcc99; }
-  .mini-stick.skin-mario .body { background: linear-gradient(#e52521 0 45%, #273bce 45%); }
-  .mini-stick.skin-luigi .body { background: linear-gradient(#2fae4a 0 45%, #273bce 45%); }
-  .mini-stick.skin-mario .leg, .mini-stick.skin-luigi .leg { background: #273bce; }
+  .mini-stick .accessory-game-person { left: 8px; top: -6px; width: 39px; height: 19px; border-radius: 4px; background: #8f3fe8; }
+  .mini-stick .accessory-game-person::before { content: ''; right: -9px; bottom: 2px; width: 17px; height: 6px; border-radius: 3px; background: #ff4fd8; }
+  .mini-stick .accessory-game-person::after { content: ''; left: 15px; top: 5px; width: 8px; height: 8px; background: #36ffe1; box-shadow: -11px 0 #36ffe1, 11px 1px #ffe14d; }
+  .mini-stick.skin-game-person .head { background: #1b1b3a; }
+  .mini-stick.skin-game-person .head::after { content: '••'; position: absolute; inset: 4px 0 auto; color: #36ffe1; background: transparent; font-size: 12px; line-height: 12px; text-align: center; letter-spacing: 3px; }
+  .mini-stick.skin-game-person .body { background: linear-gradient(#36a8e0 0 55%, #23233a 55%); }
   .mini-stick .accessory-wings { left: -16px; top: 12px; width: 86px; height: 48px; background: transparent; z-index: 0; }
   .mini-stick .accessory-wings::before, .mini-stick .accessory-wings::after { content: ''; position: absolute; top: 0; width: 44px; height: 44px; background: linear-gradient(160deg, #ffe45c, #ff9d2e 70%, #ff4fd8); clip-path: polygon(0 85%, 18% 38%, 48% 58%, 58% 4%, 100% 0, 72% 58%, 96% 72%, 42% 96%); filter: drop-shadow(0 0 4px #ffd21f); }
   .mini-stick .accessory-wings::before { left: 0; transform: scaleX(-1); animation: wing-flap-left 0.7s ease-in-out infinite alternate; transform-origin: 100% 80%; }
@@ -198,13 +216,33 @@
   .mini-stick .shirt-space::after { content: '••'; position: absolute; left: 1px; top: 3px; width: 12px; color: #36ffe1; background: #286cb5; font-size: 10px; line-height: 9px; text-align: center; }
   .mini-stick .shirt-rainbowtee { background: linear-gradient(#ef4756 0 17%, #ff8a36 17% 34%, #ffe14d 34% 50%, #63c74d 50% 67%, #36a8e0 67% 84%, #8f7bff 84%); }
   .mini-stick .shirt-shroomtee { background: #fff3d8; }
-  .mini-stick .shirt-shroomtee::after { content: '🍄'; position: absolute; inset: 2px 0 auto; font-size: 11px; text-align: center; background: transparent; }
+  .mini-stick .shirt-shroomtee::after { content: '★'; position: absolute; inset: 2px 0 auto; color: #ffb400; font-size: 12px; text-align: center; background: transparent; }
   .mini-stick .shirt-bolttee { background: #23233a; }
   .mini-stick .shirt-bolttee::after { content: '⚡'; position: absolute; inset: 1px 0 auto; color: #ffe14d; background: transparent; font-size: 14px; text-align: center; }
   .mini-stick .shirt-cosmiccape { background: linear-gradient(135deg, #35245f, #241547); border-top: 3px solid #b9f6ff; box-shadow: -5px 5px 0 #241547, 5px 5px 0 #241547; }
   .mini-stick .shirt-cosmiccape::after { content: '✦'; position: absolute; inset: 3px 0 auto; color: #b9f6ff; background: transparent; font-size: 11px; text-align: center; }
   .mini-stick .shirt-omni-regalia { background: linear-gradient(#ef4756 0 17%, #ff8a36 17% 34%, #ffe14d 34% 50%, #63c74d 50% 67%, #36a8e0 67% 84%, #8f7bff 84%); border: 2px solid #ffd21f; box-sizing: border-box; box-shadow: -5px 5px 0 #8a1e6b, 5px 5px 0 #8a1e6b; animation: prism-colors 3s linear infinite; }
   .mini-stick .shirt-omni-regalia::after { content: '★'; position: absolute; inset: 4px 0 auto; color: #fff; background: transparent; font-size: 13px; text-align: center; }
+  /* Pants: a block over the hips plus coloured legs (shorts leave the legs bare below). */
+  .mini-stick .pants { display: none; left: 20px; top: 43px; width: 14px; height: 11px; border-radius: 3px; z-index: 2; }
+  .mini-stick.pants-jeans .pants { display: block; background: #2861cf; }
+  .mini-stick.pants-jeans .leg { background: #2861cf; }
+  .mini-stick.pants-redshorts .pants { display: block; background: #ef4756; }
+  .mini-stick.pants-camo .pants { display: block; background: #4a7a3a repeating-linear-gradient(45deg, transparent 0 4px, #2e5a26 4px 7px); }
+  .mini-stick.pants-camo .leg { background: #4a7a3a; }
+  .mini-stick.pants-sporty .pants { display: block; background: #23233a; border-bottom: 3px solid #ff4fd8; box-sizing: border-box; }
+  .mini-stick.pants-rainbowpants .pants { display: block; background: linear-gradient(#ef4756 0 20%, #ff8a36 20% 40%, #ffe14d 40% 60%, #63c74d 60% 80%, #36a8e0 80%); }
+  .mini-stick.pants-rainbowpants .leg { background: linear-gradient(#8f7bff, #36a8e0); }
+  .mini-stick.pants-knightlegs .pants { display: block; background: #9aa8be; }
+  .mini-stick.pants-knightlegs .leg { background: #9aa8be; }
+  .mini-stick.pants-starrys .pants { display: block; background: #35245f; }
+  .mini-stick.pants-starrys .leg { background: #35245f; }
+  .mini-stick.pants-astropants .pants { display: block; background: #f4f7ff; border-bottom: 3px solid #ff8a36; box-sizing: border-box; }
+  .mini-stick.pants-astropants .leg { background: #f4f7ff; }
+  .mini-stick.pants-goldpants .pants { display: block; background: #ffc21a; }
+  .mini-stick.pants-goldpants .leg { background: #ffc21a; }
+  .mini-stick.pants-omni-pants .pants { display: block; background: linear-gradient(#ef4756 0 25%, #63c74d 25% 50%, #36a8e0 50% 75%, #ff4fd8 75%); border: 2px solid #ffd21f; box-sizing: border-box; animation: prism-colors 3s linear infinite; }
+  .mini-stick.pants-omni-pants .leg { background: linear-gradient(#ef4756, #ffe14d, #63c74d, #36a8e0, #ff4fd8); }
   .mini-stick .hat { z-index: 4; background: transparent; }
   .mini-stick .hat::before, .mini-stick .hat::after { content: ''; position: absolute; display: block; }
   .mini-stick .hat-cap { left: 12px; top: -4px; width: 31px; height: 15px; border-radius: 16px 16px 3px 3px; background: #ef4756; }
@@ -238,7 +276,7 @@
   .mini-stick .hat-omni-crown { left: 8px; top: -13px; width: 39px; height: 24px; background: #ffd21f; clip-path: polygon(0 100%, 0 25%, 18% 62%, 38% 8%, 50% 55%, 62% 8%, 82% 62%, 100% 25%, 100% 100%); filter: drop-shadow(0 0 6px #ffd21f); }
   .mini-stick .hat-omni-crown::after { content: '◆◆◆'; left: 2px; bottom: 1px; width: 35px; color: #ff4b4b; background: transparent; font-size: 9px; text-align: center; letter-spacing: 2px; }
   @keyframes mini-propeller { to { transform: rotate(360deg); } }
-  .mini-stick .skin-neon, .mini-stick .skin-galaxy, .mini-stick .skin-diamond, .mini-stick .skin-frost, .mini-stick .skin-void, .mini-stick .skin-prism, .mini-stick .skin-legend50, .mini-stick .skin-legend100, .mini-stick .skin-legend150, .mini-stick .skin-legend200, .mini-stick .skin-solar-titan, .mini-stick .skin-void-emperor, .mini-stick .skin-crystal-sovereign, .mini-stick .skin-neon-overlord, .mini-stick .skin-diamond-empress, .mini-stick .skin-shroom-hero, .mini-stick .skin-bubblegum-pop, .mini-stick .skin-toxic-venom, .mini-stick .skin-inferno-knight, .mini-stick .skin-omni-king { filter: drop-shadow(0 0 9px var(--scarf)); }
+  .mini-stick .skin-neon, .mini-stick .skin-galaxy, .mini-stick .skin-diamond, .mini-stick .skin-frost, .mini-stick .skin-void, .mini-stick .skin-prism, .mini-stick .skin-legend50, .mini-stick .skin-legend100, .mini-stick .skin-legend150, .mini-stick .skin-legend200, .mini-stick .skin-solar-titan, .mini-stick .skin-void-emperor, .mini-stick .skin-crystal-sovereign, .mini-stick .skin-neon-overlord, .mini-stick .skin-diamond-empress, .mini-stick .skin-shroom-hero, .mini-stick .skin-game-person, .mini-stick .skin-bubblegum-pop, .mini-stick .skin-toxic-venom, .mini-stick .skin-inferno-knight, .mini-stick .skin-omni-king { filter: drop-shadow(0 0 9px var(--scarf)); }
   .mini-stick.skin-prism .head, .mini-stick.skin-prism .body, .mini-stick.skin-legend50 .head, .mini-stick.skin-legend50 .body, .mini-stick.skin-legend150 .head, .mini-stick.skin-legend150 .body, .mini-stick.skin-legend200 .head, .mini-stick.skin-legend200 .body, .mini-stick.skin-solar-titan .head, .mini-stick.skin-solar-titan .body, .mini-stick.skin-void-emperor .head, .mini-stick.skin-void-emperor .body, .mini-stick.skin-crystal-sovereign .head, .mini-stick.skin-crystal-sovereign .body, .mini-stick.skin-neon-overlord .head, .mini-stick.skin-neon-overlord .body, .mini-stick.skin-diamond-empress .head, .mini-stick.skin-diamond-empress .body, .mini-stick.skin-omni-king .head, .mini-stick.skin-omni-king .body { animation: prism-colors 3s linear infinite; }
   @keyframes prism-colors { to { filter: hue-rotate(360deg); } }
   .dance-cheer .arm-left { animation: cheer-left 0.6s ease-in-out infinite alternate; }
@@ -436,6 +474,18 @@
     <div id="speedo-number">0</div>
     <div id="speedo-unit">km/h</div>
   </div>
+  <div id="touch-controls" class="hidden" aria-label="Touch controls">
+    <div class="touch-cluster" aria-label="Steering: D-pad and joystick">
+      <button id="touch-left" class="touch-btn" type="button" aria-label="Move left">◀</button>
+      <div id="touch-stick" aria-label="Joystick: drag left or right to steer"><div id="touch-stick-knob"></div></div>
+      <button id="touch-right" class="touch-btn" type="button" aria-label="Move right">▶</button>
+    </div>
+    <div class="touch-cluster" id="touch-actions" aria-label="Action buttons">
+      <button id="touch-jump" class="touch-btn" type="button" aria-label="Jump">JUMP<br>↓</button>
+      <button id="touch-hook" class="touch-btn" type="button" aria-label="Hold to hook and swing">HOOK</button>
+    </div>
+  </div>
+  <button id="touch-toggle" type="button">🎮 Touch: ON</button>
   <div id="overlay" class="hidden">
     <h1 id="overlay-title"></h1>
     <p id="overlay-text"></p>
@@ -446,14 +496,14 @@
   <div id="level-select" class="hidden">
     <h1>STICKMAN SWING</h1>
     <p>Hold <span class="key">SPACE</span> or the mouse button to throw your hook. Let go to fly!</p>
-    <p>🍄 <b>Mushroom World</b> (levels 201–251) is part of the same adventure now: one unlock chain, and you can <b>run, jump AND swing</b> — gold ◆ anchors float over every Mushroom course! Stomp grumblyshrooms, headbutt ? blocks, or just swing over everything. The last level, 👑 The Everything Fortress, has EVERYTHING — beat it for the ultimate outfit + achievement!</p>
+    <p>🎮 <b>Inside the Game</b> (levels 201–251) is part of the same adventure now: one unlock chain, and you can <b>run, jump AND swing</b> — gold ◆ anchors float over every course inside the video game! Swing like the other levels — hardly any land, up-and-down courses, ziplines, portals, boosts, wind currents and moon gravity! The last level, 👑 The Everything Fortress, has EVERYTHING — beat it for the ultimate outfit + achievement!</p>
     <p>Finish quickly to earn coins for skins, clothes and victory dances!</p>
     <div id="level-list"></div>
     <p id="level-select-message"></p>
     <p id="menu-actions"><button id="shop-button" class="big-button">Shop</button><button id="maker-button" class="big-button" type="button">Level Maker</button><button id="published-button" class="big-button" type="button">🌍 Published Levels</button><button id="save-button" class="big-button" type="button">Save</button><button id="credits-button" class="big-button" type="button">Credits</button><button id="hardcore-toggle" class="big-button" aria-pressed="false">Hardcore: OFF</button><span id="menu-coins"><span class="coin"></span><span id="menu-coins-number">0</span></span></p>
     <p id="hardcore-help">Want a bigger challenge? Outrun the lava for 50% more coins. Press H to toggle.</p>
     <p id="milestone-help"></p>
-    <p id="level-select-keys"><span class="key">A</span> <span class="key">D</span> push left / right &nbsp;·&nbsp; <span class="key">↓</span> jump &nbsp;·&nbsp; <span class="key">F</span> flight potion &nbsp;·&nbsp; <span class="key">R</span> restart &nbsp;·&nbsp; <span class="key">L</span> levels &nbsp;·&nbsp; <span class="key">S</span> shop &nbsp;·&nbsp; <span class="key">H</span> hardcore &nbsp;·&nbsp; <span class="key">N</span> music &nbsp;·&nbsp; <span class="key">M</span> mute</p>
+    <p id="level-select-keys"><span class="key">A</span> <span class="key">D</span> push left / right &nbsp;·&nbsp; <span class="key">↓</span> jump &nbsp;·&nbsp; <span class="key">F</span> flight potion &nbsp;·&nbsp; <span class="key">R</span> restart &nbsp;·&nbsp; <span class="key">L</span> levels &nbsp;·&nbsp; <span class="key">S</span> shop &nbsp;·&nbsp; <span class="key">H</span> hardcore &nbsp;·&nbsp; <span class="key">N</span> music &nbsp;·&nbsp; <span class="key">M</span> mute &nbsp;·&nbsp; 🎮 gamepad (A=hook, B/X/Y=jump, D-pad/stick=steer) &amp; touch controls supported</p>
   </div>
   <div id="shop" class="hidden">
     <h1>SHOP</h1>
@@ -501,6 +551,8 @@
     <div id="shop-hats" class="shop-row"></div>
     <h2>Shirts · flowing capes, dragon armor & space gear</h2>
     <div id="shop-shirts" class="shop-row"></div>
+    <h2>Pants · jeans, shorts, rainbow trousers & more for your legs</h2>
+    <div id="shop-pants" class="shop-row"></div>
     <h2>Victory dances · show off at the finish</h2>
     <div id="shop-dances" class="shop-row"></div>
     <p id="shop-message"></p>
@@ -566,7 +618,7 @@
         <h2>Start a new level from…</h2>
         <div>
           <button class="maker-btn" type="button" data-maker-template="starter">Starter course</button>
-          <button class="maker-btn" type="button" data-maker-template="mushroom">🍄 Mushroom course</button>
+          <button class="maker-btn" type="button" data-maker-template="mushroom">🎮 Inside the Game course</button>
           <button class="maker-btn" type="button" data-maker-template="tower">⬆ Upward tower</button>
           <button class="maker-btn" type="button" data-maker-template="drop">⬇ Downhill drop</button>
           <button class="maker-btn" type="button" data-maker-template="blank">Blank</button>
@@ -582,7 +634,7 @@
         <button id="maker-publish" class="maker-btn big" type="button">🚀 Publish to everyone</button>
         <p id="maker-publish-status" class="maker-prop-note"></p>
         <h2>How to build</h2>
-        <p class="maker-prop-note">1. Pick a tool, then click the grid to place things (ziplines and portal ring pairs need two clicks).<br>2. Drag empty space to pan. Scroll to zoom.<br>3. Gold ◆ anchors are what your hook grabs — make a trail of them from START to FINISH! FINISH can also be <b>above</b> START (climb up!) or <b>below</b> it (drop down!) — it just needs to be at least 15 spaces away.<br>3c. 🍄 Mushroom tools: place 🍄 Grumblyshrooms ON platform tops (stomp their caps!), ? Blocks pay out when headbutted from below, and 🪙 Coins are collectibles — and selected Platforms have a “Platform look” picker (ground, brick, pipe, blocks).<br>3b. 🔮 Portals come in pairs: click once for one ring, again for its twin — flying into a ring pops you out of the other. 🏰 Tick “castle level” for stone islands, towers and torches.<br>4. Press ▶ Playtest to try it, 💾 Save to keep it forever. Saved levels appear at the end of the level select.<br>5. Delete key removes the selected thing. Your work-in-progress saves itself as you go.<br>Custom levels are just for fun — they don't count toward milestone skins and give no shop coins.</p>
+        <p class="maker-prop-note">1. Pick a tool, then click the grid to place things (ziplines and portal ring pairs need two clicks).<br>2. Drag empty space to pan. Scroll to zoom.<br>3. Gold ◆ anchors are what your hook grabs — make a trail of them from START to FINISH! FINISH can also be <b>above</b> START (climb up!) or <b>below</b> it (drop down!) — it just needs to be at least 15 spaces away.<br>3c. 🎮 Maker tools (only for your own levels): place 👾 Glitchbugs ON platform tops (stomp their backs!), ★ Bonus Blocks pay out when bonked from below, and 🪙 Coins are collectibles — and selected Platforms have a “Platform look” picker (ground, pixel blocks, data tube, blocks).<br>3b. 🔮 Portals come in pairs: click once for one ring, again for its twin — flying into a ring pops you out of the other. 🏰 Tick “castle level” for stone islands, towers and torches.<br>4. Press ▶ Playtest to try it, 💾 Save to keep it forever. Saved levels appear at the end of the level select.<br>5. Delete key removes the selected thing. Your work-in-progress saves itself as you go.<br>Custom levels are just for fun — they don't count toward milestone skins and give no shop coins.</p>
       </div>
     </div>
   </div>

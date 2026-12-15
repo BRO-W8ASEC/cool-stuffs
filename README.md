@@ -54,6 +54,8 @@ do not change the live game.
 | `1`, `2`, ... | Pick that level (locked levels say no) |
 | `N` | Music on / off |
 | `M` | Mute all sound |
+| **Touch controls** | On phones/tablets/handhelds: **◀ ▶ D-pad** and a draggable **joystick** (bottom-left) steer, **HOOK** (bottom-right, hold) swings, **JUMP ↓** jumps. Tap the 🎮 button (top-left) to show/hide them. Touching the screen elsewhere also hooks. |
+| **Gamepad** (incl. Anbernic & other handhelds) | A trusted gamepad works in any browser: hold **A / RB / RT** to hook, **B / X / Y** or D-pad Down to jump, **D-pad ←/→** or the **left stick** to steer, **Start** for menus/next level, **Select** for the shop. In menus the D-pad/stick moves a gold highlight and **A** picks, **B** goes back. |
 
 ## Levels
 
@@ -192,36 +194,48 @@ island high in the sky, odd ones soar over a **high peak then plunge** back down
 bigger swings, weaker gravity (22%), faster sliders and sparser rescues throughout (look for
 the **⬆ CLIMBS UP** / **⬆⬇ UP & DOWN** badges).
 
-## Mushroom Kingdom (Levels 201–251)
+## Inside the Game (Levels 201–251)
 
-Fifty-one bright, blocky platformer-style courses from **Toadstool Meadows** to **Grand Mushroom
-Finale** — plus **40 brand-new extremely-hard levels** (tiny landings, racing grumblyshrooms,
-tall and double pipes, archers, moon-gravity valleys and slow-motion pockets) and one final
-boss course. They are part of the main adventure — same unlock chain as every other level — and
-you can **run, jump and swing** in them: gold anchors float over each whole course, so mix
-running, stomping and swinging freely. They add three interactive toys:
+Fifty-one bright courses set **inside a video game** — from **Press Start Plains** to
+**Grand Game Finale**, plus **40 brand-new extremely-hard levels** and one final boss course.
+The ground is a pixel circuit, and giant game props (pixel cubes, joysticks and cartridges)
+drift in the background.
 
-- **🍄 Grumblyshroom walkers** patrol the ground platforms. Land on a cap to stomp it flat and
-  bounce (holding the hook button bounces higher, and stomps pay coins) — but touching its side
-  ends the run, so give them room or fly over.
-- **? blocks**: headbutt one from below — jump from a platform or swing up beneath it — and it
-  bonks you back down while paying out coins, Mario-style.
-- **Loose coins** trail along the swinging route and over the grounds; flying through one
-  collects it (1 shop coin each in built-in levels).
+They play **like the other swinging levels**: part of the main adventure (same unlock chain,
+saved best times carried over under the old level names), with gold anchors over the whole
+course and **way less land** — just the start island, a few small mid islands and
+pixel-block stepping stones, sparse trampolines underneath, and the finish island. The
+**FINISH sign hangs near the far end of the finish island**, at the very end of the level.
+Like levels 1–200, there are no walkers, no coin blocks and no loose coins scattered on the
+ground — coins come from finishing fast and from treasure chests.
+
+Courses go **up and down**: rolling waves, climbs UP to a sky-high finish, drops DOWN to a
+low finish, big swooping waves, and peak-then-plunge levels. The usual gadgets join in
+gradually, the same way they do in the main adventure:
+
+- **Boost rings** (from level 204), **magic portals** and **archers** (from 205),
+  **ziplines** and **moon gravity** (from 207/208), **wind currents** (from 209) and
+  **slow zones** (from 210) — plus trampolines and coin caches floating along the route
+  in almost every level. The extreme half of the set mixes them all harder.
+- **Jump is the same as every other level:** ↓ (or the on-screen/gamepad jump button)
+  jumps — on the ground, off a swing/zipline, or once in mid-air — and holding
+  SPACE/mouse/touch grabs hooks. No special jump rules in the Game World.
 
 ### 👑 The Everything Fortress (Level 251)
 
-The last Mushroom level throws **everything** in at once: pipes, bricks, trampolines, stomps,
-? blocks, archers shooting from both directions, moon gravity, slow-motion, a wind current, a
-magic portal and boost rings. It is the hardest level in the game — but beating it grants the
-ultimate unbuyable outfit (**KING OF EVERYTHING** skin, **Crown of Everything** hat, **Regalia
-of Everything** shirt and dance, all auto-equipped) plus the **👑 EVERYTHING CONQUERED**
-achievement. The shop also gained new buyable skins, hats, shirts and dances with the expansion.
+The last Game World level throws **everything** in at once: a zipline, portals, boost rings,
+wind currents, moon gravity, slow zones, eight archers, trampolines and eight treasure
+chests. It is the hardest level in the game — but beating it grants the ultimate unbuyable
+outfit (**KING OF EVERYTHING** skin, **Crown of Everything** hat, **Regalia of Everything**
+shirt, **Pants of Everything** pants and dance, all auto-equipped) plus the
+**👑 EVERYTHING CONQUERED** achievement.
 
-Giant spotted mushrooms dot the background hills. Level cards carry **🍄 MUSHROOM** and
-**STOMPERS** badges. All of it is in the Level Maker too: **🍄 Grumblyshroom**, **? Block** and
-**🪙 Coin** tools, a “Platform look” picker (ground / brick / pipe / blocks) for selected
-platforms, and a ready-made **🍄 Mushroom course** template — and published levels keep them.
+Level cards carry the **🎮 INSIDE THE GAME** badge plus the usual feature badges
+(portals, ziplines, boosts, archers, moon gravity, climbs/drops, caches...). For your own
+maker levels, the Level Maker still has optional **👾 Glitchbug**, **★ Bonus Block** and
+**🪙 Coin** tools, a “Platform look” picker (ground / pixel blocks / data tube / blocks),
+and a ready-made **🎮 Inside the Game course** template — but the built-in levels don't
+use the glitchbugs, Bonus Blocks or loose coins.
 
 ## Boost Rings
 
@@ -355,13 +369,13 @@ The shop has a **search box**, **All / Owned ✓ / Not owned** filters, and **so
 price either way, or name). The header shows your **collection progress** (`🏆 Collection: X/Y`)
 with a progress bar, cards you cannot afford yet say how many coins you still need, and the
 **🎲 Surprise me!** button equips a random outfit from everything you own.
-There are **22 skins, 10 hat choices, 10 shirt choices, and 9 dances**—51 cosmetic items, plus the
+There are **28 skins, 15 hat choices, 15 shirt choices, 11 pants choices, and 14 dances**—83 cosmetic items, plus the
 consumable Flight Potion—with
 common, rare, epic, legendary, mythic, and milestone rarities. The shop has large animated previews, NEW badges, and
 glowing legendary cards. Wearable gear includes a wizard hat, Viking helmet, transparent space
 helmet, flowing royal cape, dragon armor, and astro suit. Clothes are real low-poly 3D models and
-move with the stickman; hats and shirts can be mixed with any skin. Choose **No Hat** or **No Shirt**
-to take clothing off. A hat replaces a skin's headgear (crown, halo, horns, crystal), but the
+move with the stickman; hats, shirts and pants can be mixed with any skin. Choose **No Hat**, **No Shirt** or **No Pants**
+to take clothing off. The **Video Game Person** skin dresses you as a hero from inside a video game. A hat replaces a skin's headgear (crown, halo, horns, crystal), but the
 **Space Helmet and every other hat can be worn with the milestone Legend skins** — their wings sit
 on your back, so the wings (and the Shadow Ninja/Neon Rider visors) stay on when you put a hat on. Premium skins add glowing colors, accessories, or particle trails. Frost Spirit
 has an ice crown, Voidwalker has a dark halo, and Prism Legend animates through rainbow colors.

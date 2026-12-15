@@ -31,8 +31,8 @@ const SETTINGS = {
   pumpAccel: 16,        // push from A/D while swinging
   airAccel: 9,          // push from A/D while flying
   runSpeed: 7,          // A/D speed on the ground
-  marioRunSpeed: 11.5,  // faster running in the jump-only Mario levels
-  marioAirAccel: 16,    // snappier steering in mid-jump in Mario levels
+  gameRunSpeed: 11.5,  // faster running in the jump-only Game World levels
+  gameAirAccel: 16,    // snappier steering in mid-jump in Game World levels
   jumpSpeed: 18,        // upward speed of a jump with the bottom arrow key (↓)
   airJumpSpeed: 15,     // upward speed of the one bonus mid-air jump (↓ again)
   padBounce: 27,        // upward speed from a trampoline
@@ -41,9 +41,9 @@ const SETTINGS = {
 
 // Hardcore mode: after the first hook, this lava wall advances at a steady
 // speed. It starts just beyond the left edge of the opening camera view.
-const HARDCORE = { lavaSpeed: 31.0, lavaSpeedMario: 12.5, startBehind: 22, touchRadius: 0.55, coinMultiplier: 1.5 };
+const HARDCORE = { lavaSpeed: 31.0, lavaSpeedGame: 12.5, startBehind: 22, touchRadius: 0.55, coinMultiplier: 1.5 };
 // (Mushroom levels mostly run on foot, so their Hardcore lava creeps at
-// lavaSpeedMario — just a little faster than a Mushroom run — instead of
+// lavaSpeedGame — just a little faster than a Game World run — instead of
 // the full swinging speed. Swing to stay ahead!)
 
 // Archers give a visible warning while drawing, then fire a straight arrow.
@@ -88,10 +88,10 @@ const SKINS = [
   { id: 'frost', name: 'Frost Spirit', price: 550, color: 0x75dfff, scarf: 0xffffff, accessory: 'crystal', glow: 0x164f78, trail: [0xffffff, 0x75dfff, 0x8f7bff], rarity: 'epic', isNew: true, desc: 'Ice crystals and a freezing trail' },
   { id: 'void', name: 'Voidwalker', price: 1000, color: 0x171329, scarf: 0xc368ff, accessory: 'halo', glow: 0x3d1464, trail: [0xc368ff, 0x5b2cff, 0x36ffe1], rarity: 'legendary', isNew: true, desc: 'A dark halo and dimensional energy' },
   { id: 'prism', name: 'Prism Legend', price: 1500, color: 0xff4fd8, scarf: 0xffffff, accessory: 'gem', glow: 0x4a147a, trail: [0xff4fd8, 0xffe14d, 0x36ffe1, 0x8f7bff], rarity: 'legendary', isNew: true, desc: 'Animated rainbow armor and four-color trail' },
-  // The famous brothers! Red-cap Mario and green-cap Luigi: cap, moustache,
-  // peach face and blue overalls all come from their accessory (see MODELS).
-  { id: 'mario', name: 'Mario', price: 800, color: 0xe52521, scarf: 0x273bce, accessory: 'mario', trail: [0xe52521, 0xffd21f, 0xffffff], rarity: 'legendary', isNew: true, desc: 'Red cap, moustache and blue overalls — here we go!' },
-  { id: 'luigi', name: 'Luigi', price: 800, color: 0x2fae4a, scarf: 0x273bce, accessory: 'luigi', trail: [0x2fae4a, 0xffd21f, 0xffffff], rarity: 'legendary', isNew: true, desc: 'Green cap, moustache and blue overalls — Luigi time!' },
+  // The Video Game Person: a hero who stepped straight out of a video game —
+  // boxy pixel cap, a glowing screen face and a game controller on the chest
+  // (all from their accessory, see MODELS).
+  { id: 'game-person', name: 'Video Game Person', price: 800, color: 0x36a8e0, scarf: 0xff4fd8, accessory: 'game-person', trail: [0x36a8e0, 0xff4fd8, 0xffe14d], rarity: 'legendary', isNew: true, desc: 'A real video game person! Pixel cap, screen face and a controller on the chest — press Start!' },
   // Mythic skins: the five ultimate flexes. Each costs 10,000 coins — or type
   // the secret code in the shop to win ONE of them at random, for free.
   { id: 'solar-titan', name: 'Solar Titan', price: MYTHIC_SKIN_PRICE, color: 0xffb300, scarf: 0xff5a36, accessory: 'wings', wingColor: 0xffd21f, glow: 0x8a5200, trail: [0xffd21f, 0xff8a36, 0xffffff, 0xff4fd8, 0x36ffe1], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'Living sunlight with blazing wings and a five-colour fire trail!' },
@@ -99,8 +99,8 @@ const SKINS = [
   { id: 'crystal-sovereign', name: 'Crystal Sovereign', price: MYTHIC_SKIN_PRICE, color: 0x75dfff, scarf: 0x8f7bff, accessory: 'crystal', glow: 0x164f78, trail: [0x75dfff, 0xffffff, 0x8f7bff, 0xff4fd8, 0xffe14d], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'A floating mega-crystal crown and a sparkling rainbow-crystal trail!' },
   { id: 'neon-overlord', name: 'Neon Overlord', price: MYTHIC_SKIN_PRICE, color: 0x0b1026, scarf: 0x36ffe1, accessory: 'visor', glow: 0x063d50, trail: [0x36ffe1, 0xff4fd8, 0xff9d6c, 0xffe14d, 0xffffff], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'A glowing cyber visor and a neon trail faster than the eye!' },
   { id: 'diamond-empress', name: 'Diamond Empress', price: MYTHIC_SKIN_PRICE, color: 0xe8fbff, scarf: 0xffffff, accessory: 'gem', glow: 0x267a99, trail: [0xffffff, 0x8eeeff, 0xffe14d, 0xff4fd8, 0x8f7bff], rarity: 'mythic', mythic: true, animated: true, isNew: true, desc: 'The hardest shine in the sky, with a gem that sparkles like fireworks!' },
-  // New shop skins from the great Mushroom World expansion:
-  { id: 'shroom-hero', name: 'Shroom Hero', price: 700, color: 0xd94f3d, scarf: 0xffffff, accessory: 'crown', trail: [0xd94f3d, 0xffffff, 0xffd21f], rarity: 'epic', isNew: true, desc: 'A brave mushroom adventurer, ready to stomp anything!' },
+  // New shop skins from the great Game World expansion:
+  { id: 'shroom-hero', name: 'Pixel Hero', price: 700, color: 0xd94f3d, scarf: 0xffffff, accessory: 'crown', trail: [0xd94f3d, 0xffffff, 0xffd21f], rarity: 'epic', isNew: true, desc: 'A brave pixel adventurer, ready to stomp any glitchbug!' },
   { id: 'bubblegum-pop', name: 'Bubblegum Pop', price: 650, color: 0xff8ad8, scarf: 0x36ffe1, accessory: 'halo', glow: 0x8a2a6b, trail: [0xff8ad8, 0x36ffe1, 0xffffff], rarity: 'epic', isNew: true, desc: 'Sweet pink energy with a bubble halo' },
   { id: 'toxic-venom', name: 'Toxic Venom', price: 1250, color: 0x5aa832, scarf: 0xc368ff, accessory: 'horns', glow: 0x1e4d00, trail: [0x7dff4d, 0xc368ff, 0xffffff], rarity: 'legendary', isNew: true, desc: 'Poison-green horns and a fizzing venom trail' },
   { id: 'inferno-knight', name: 'Inferno Knight', price: 1800, color: 0x8a2015, scarf: 0xffb21f, accessory: 'wings', wingColor: 0xff6a00, glow: 0x5a1008, trail: [0xff5a36, 0xffc21a, 0xffffff], rarity: 'legendary', isNew: true, desc: 'Blazing dragon wings for the bravest knights' },
@@ -144,10 +144,25 @@ const SHIRTS = [
   { id: 'armor', name: 'Dragon Armor', price: 600, rarity: 'legendary', isNew: true, desc: 'Spiked shoulders and a dragon emblem' },
   { id: 'space', name: 'Astro Suit', price: 700, rarity: 'legendary', isNew: true, desc: 'A control panel and oxygen backpack' },
   { id: 'rainbowtee', name: 'Rainbow Tee', price: 260, rarity: 'rare', isNew: true, desc: 'Six stripes of pure speed' },
-  { id: 'shroomtee', name: 'Shroom Tee', price: 380, rarity: 'epic', isNew: true, desc: 'A lucky mushroom on your chest' },
+  { id: 'shroomtee', name: 'Pixel Tee', price: 380, rarity: 'epic', isNew: true, desc: 'A lucky pixel heart on your chest' },
   { id: 'bolttee', name: 'Lightning Tee', price: 420, rarity: 'epic', isNew: true, desc: 'A crackling bolt, worn proudly' },
   { id: 'cosmiccape', name: 'Cosmic Cape', price: 850, rarity: 'legendary', isNew: true, desc: 'A starry cape from deep space' },
   { id: 'omni-regalia', name: 'Regalia of Everything', price: 0, rarity: 'final', finalReward: true, isNew: true, desc: 'Rainbow armour, gold trim, a royal cape and the Star of Everything — beat The Everything Fortress to wear it!' },
+];
+// Pants are a clothing slot of their own, just like hats and shirts: pick a
+// pair (or No Pants) and it shows up as real 3D trousers on the stickman.
+const PANTS = [
+  { id: 'none', name: 'No Pants', price: 0, rarity: 'common', desc: 'Bare stick legs — pure swinging!' },
+  { id: 'jeans', name: 'Blue Jeans', price: 60, rarity: 'common', desc: 'Classic blue jeans for every swing' },
+  { id: 'redshorts', name: 'Red Shorts', price: 90, rarity: 'common', desc: 'Short, sporty and speedy' },
+  { id: 'camo', name: 'Camo Pants', price: 160, rarity: 'rare', desc: 'Blend in with the trees (not really)' },
+  { id: 'sporty', name: 'Sporty Shorts', price: 180, rarity: 'rare', desc: 'With a go-fast stripe down the side' },
+  { id: 'rainbowpants', name: 'Rainbow Pants', price: 350, rarity: 'epic', isNew: true, desc: 'Every colour of the rainbow, on your legs' },
+  { id: 'knightlegs', name: 'Knight Leggings', price: 380, rarity: 'epic', isNew: true, desc: 'Steel leggings fit for a champion' },
+  { id: 'starrys', name: 'Starry Pants', price: 480, rarity: 'epic', isNew: true, desc: 'A deep-space sky, worn like trousers' },
+  { id: 'astropants', name: 'Astro Pants', price: 520, rarity: 'legendary', isNew: true, desc: 'A space suit for your legs' },
+  { id: 'goldpants', name: 'Gold Pants', price: 420, rarity: 'legendary', isNew: true, desc: 'Shiny golden legs of glory' },
+  { id: 'omni-pants', name: 'Pants of Everything', price: 0, rarity: 'final', finalReward: true, isNew: true, desc: 'Rainbow pants with gold trim — beat The Everything Fortress to wear them!' },
 ];
 const DANCES = [
   { id: 'cheer', name: 'Cheer', price: 0, rarity: 'common', desc: 'Jump for joy!' },
@@ -170,6 +185,7 @@ const SHOP_TYPES = {
   Skins: { items: SKINS, owned: 'ownedSkins', selected: 'selectedSkin' },
   Hats: { items: HATS, owned: 'ownedHats', selected: 'selectedHat' },
   Shirts: { items: SHIRTS, owned: 'ownedShirts', selected: 'selectedShirt' },
+  Pants: { items: PANTS, owned: 'ownedPants', selected: 'selectedPants' },
   Dances: { items: DANCES, owned: 'ownedDances', selected: 'selectedDance' },
 };
 
@@ -177,7 +193,7 @@ const SHOP_TYPES = {
 // something amazing. Right now there is one, and it is the hardest of all:
 // beat the final Mushroom level, The Everything Fortress.
 const ACHIEVEMENTS = [
-  { id: 'everything-conquered', name: 'EVERYTHING CONQUERED', desc: 'Beat The Everything Fortress — every pipe, walker, portal and archer in the Mushroom World — and lived to tell the tale!' },
+  { id: 'everything-conquered', name: 'EVERYTHING CONQUERED', desc: 'Beat The Everything Fortress — every data tube, portal and archer in the Game World — and lived to tell the tale!' },
 ];
 const FINAL_LEVEL_FLAG = 'finalMushroom';   // the level property marking the one true final level
 
@@ -2404,18 +2420,71 @@ function makeSpaceLevels() {
 }
 LEVELS.push(...makeSpaceLevels());
 
-// Levels 201–251 are the MUSHROOM WORLD: part of the main adventure now —
-// same unlock chain as every other level, and you can BOTH run/jump AND
-// swing here (gold anchors float over the whole course — see the anchors
-// built at the end of makeMushroomLevels). You run with A/D, jump with
-// ↓, SPACE, the mouse button or a tap, and HOLD to grapple a gold anchor
-// and swing. The toys are pure platformer classics:
-// 🍄 grumblyshroom walkers to STOMP on the cap (hold the button while
-// landing on one to bounce extra high), ? blocks to headbutt from below for
-// coins, loose coin trails, brick rows and green pipes you jump onto.
+// Levels 201-251 are the GAME WORLD (inside a video game): part of the main
+// adventure now — same unlock chain as every other level, and you can BOTH
+// run/jump AND swing here (gold anchors float over the whole course — see
+// the anchors built at the end of makeMushroomLevels). You run with A/D,
+// jump with ↓, SPACE, the mouse button or a tap, and HOLD to grapple a gold
+// anchor and swing. The toys are pure platformer classics, game-style:
+// swing. Like the other swinging levels there are no walkers, coin blocks
+// or loose coins here — just grounds, pixel block rows, glowing data tubes
+// you jump onto, trampolines, and (in the hardest levels) archers.
 // Every gap is sized — and checked — for ONE running jump, and the anchor
 // trail gives you a second, swinging way through everything.
-const MUSHROOM_LEVEL_NAMES = [
+// Their old Mushroom names are kept in GAME_WORLD_SAVE_KEYS further below
+// so saved best times and Hardcore wins still match after the rename.
+// (The internal names `mushroom`, `makeMushroomLevels`, `questionBlocks`
+// and platform kinds 'pipe'/'brick' are kept on purpose: old maker levels
+// and saves already use them, and players never see them.)
+const GAME_LEVEL_NAMES = [
+  'Press Start Plains', 'Pixel Meadows', 'Code Block Boulevard', 'Star Circuit Ridge',
+  'Pixel Canyon Run', 'Circuit Causeway', 'Boost Ring Plunge', 'Bounce Blockworks',
+  'Turbo Circuit Speedway', 'Grand Game Finale',
+  'Pixel Dash Sprint',        // 11
+  'Portal Panic Alley',      // 12
+  'Pixel Wall Rush',            // 13
+  'Leap-and-Swing Canyon',       // 14
+  'Moon Pixel Ridge',           // 15
+  'Pixel Gauntlet',         // 16
+  'Circuit Chaos',          // 17
+  'Trampoline Terror',          // 18
+  'Dataworks Nightmare',        // 19
+  'Skyhighway Run',          // 20
+  'Windy Trouble',        // 21
+  'Archer Pixel Ambush',          // 22
+  'Swing Speedway X',           // 23
+  'Circuit Blitz',          // 24
+  'Pixel Maze Mayhem',          // 25
+  'Pixel Graveyard Shift',  // 26
+  'Moon-Bounce Madness',        // 27
+  'Summit Swing Sprint',        // 28
+  'Pixel Skyway Horror',        // 29
+  'Dataworks Pressure Cooker',  // 30
+  'Turbo-Trampoline Trail',     // 31
+  'Archer Alley Ambush',        // 32
+  'Moonlight Panic',       // 33
+  'Swing Chain Challenge',      // 34
+  'Circuit Bonanza Blitz',  // 35
+  'Pixel Rush Hour',        // 36
+  'Pixel Staircase of Doom',    // 37
+  'Moon Pixel Marathon',        // 38
+  'Dataworks Pandemonium',      // 39
+  'Codework Breakdown',         // 40
+  'Swing-Or-Fall Speedway',     // 41
+  'Archer Crossfire Canyon',    // 42
+  'Circuit Rush Hour',      // 43
+  'Moon-Gravity Grind',         // 44
+  'Trampoline Terror Tower',    // 45
+  'Pixel Gauntlet X',       // 46
+  'Dataworks Final Exam',       // 47
+  'Sky Battlefield',      // 48
+  'The Last Swing Sprint',      // 49
+  'Pixel Fortress Gates',   // 50
+  // -- THE final level (index 50): absolutely everything, hardest ever --
+  'The Everything Fortress',
+];
+// Old names, ONLY used as save keys (bestKey) so nobody loses their times.
+const GAME_WORLD_SAVE_KEYS = [
   'Toadstool Meadows', 'Pipe Dream Plains', 'Brick Boulevard', 'Question Block Ridge',
   'Grumblyshroom Gully', 'Coin-Cloud Causeway', 'Pipeworks Plunge', 'Bounce Brickworks',
   'Shroom-Stomp Speedway', 'Grand Mushroom Finale',
@@ -2463,318 +2532,270 @@ const MUSHROOM_LEVEL_NAMES = [
   // —— THE final level (index 50): absolutely everything, hardest ever ——
   'The Everything Fortress',
 ];
+// Inside-the-game skies: start-screen blue, arcade sunset, circuit mint,
+// candy arcade pink, and deep midnight-game purple.
 const MUSHROOM_THEMES = [
-  { skyTop: 0x2f7fe8, skyMid: 0x6fc3ff, horizon: 0xcdeeff, sea: 0x7ec8f7, cloud: 0xffffff, mountainA: 0x3da33f, mountainB: 0x57bd4a, snow: 0xd8ffd0 },
-  { skyTop: 0x3a5fe8, skyMid: 0xff9d5c, horizon: 0xffe0b8, sea: 0xf7b87e, cloud: 0xffffff, mountainA: 0x4a8a3a, mountainB: 0x6aa84a, snow: 0xfff0d0 },
-  { skyTop: 0x1f9d8a, skyMid: 0x6fe8c8, horizon: 0xd8fff0, sea: 0x8af7d8, cloud: 0xffffff, mountainA: 0x2a9d6e, mountainB: 0x3fbd8a, snow: 0xe8fff8 },
-  { skyTop: 0xe86fa8, skyMid: 0xffb8d8, horizon: 0xffe8f4, sea: 0xf7a8c8, cloud: 0xffffff, mountainA: 0x9d4a7a, mountainB: 0xbd6fa0, snow: 0xfff0f8 },
-  { skyTop: 0x1a0f2e, skyMid: 0x33205a, horizon: 0x5a3a7a, sea: 0x2e1c4d, cloud: 0x8a70b0, mountainA: 0x3d2c6e, mountainB: 0x2c2050, snow: 0xd9c8ff },
+  { skyTop: 0x2438d8, skyMid: 0x36a8ff, horizon: 0x9fe8ff, sea: 0x36ffe1, cloud: 0xffffff, mountainA: 0x5a3df0, mountainB: 0x36a8e0, snow: 0xd8ffd0 },
+  { skyTop: 0x3a1c8a, skyMid: 0xff5a8a, horizon: 0xffc21a, sea: 0xff9d5c, cloud: 0xffe8f4, mountainA: 0x8a2a6b, mountainB: 0x5a3df0, snow: 0xfff0d0 },
+  { skyTop: 0x0f7a6e, skyMid: 0x2ee8a8, horizon: 0xc8ffe8, sea: 0x7dffc8, cloud: 0xffffff, mountainA: 0x1a8a5a, mountainB: 0x0f9d8a, snow: 0xe8fff8 },
+  { skyTop: 0xd82a8a, skyMid: 0xff8ad8, horizon: 0xffe0f4, sea: 0xffb8e8, cloud: 0xffffff, mountainA: 0x9d2a7a, mountainB: 0xff5aa8, snow: 0xfff0f8 },
+  { skyTop: 0x12082e, skyMid: 0x2a1464, horizon: 0x5a3a9d, sea: 0x1e0f45, cloud: 0x9d8aff, mountainA: 0x3d2c7a, mountainB: 0x2a1c5a, snow: 0xd9c8ff },
 ];
 for (const theme of MUSHROOM_THEMES) theme.mushroom = true;
 
 function makeMushroomLevels() {
-  return MUSHROOM_LEVEL_NAMES.map((name, index) => {
+  // Inside-the-game levels now play like the other swinging levels: way less
+  // land (start island, a few small mid islands, finish island), big swings
+  // between anchors, up-and-down courses, and the usual gadgets — boost
+  // rings, portals, ziplines, wind currents, moon gravity, slow zones,
+  // archers, trampolines and coin caches. No walkers, Bonus Blocks or loose
+  // coins. (The function keeps its old name on purpose: see the header.)
+  return GAME_LEVEL_NAMES.map((name, index) => {
     let seed = 90210 + index * 6151;
     const rnd = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
     };
     const round1 = (v) => Math.round(v * 10) / 10;
-    // The first 10 Mushroom levels keep their original difficulty curve, so
-    // their saved best times still make sense. Levels 11–50 are the NEW
-    // extremely-hard set: `extreme` runs 0 → 1 across them (the very last
-    // level, index 50, is the final Everything Fortress).
-    const isFinalLevel = index === MUSHROOM_LEVEL_NAMES.length - 1;
+    const isFinalLevel = index === GAME_LEVEL_NAMES.length - 1;
     const isExtremeSet = index >= 10;
-    const extreme = isExtremeSet ? (index - 10) / (MUSHROOM_LEVEL_NAMES.length - 11) : 0;   // 0 → 1
-    const difficulty = index < 10 ? index / 9 : 0.7 + 0.3 * extreme;
+    const extreme = isExtremeSet ? (index - 10) / (GAME_LEVEL_NAMES.length - 11) : 0;   // 0 → 1
+    const difficulty = index < 10 ? (index / 9) * 0.55 : 0.55 + 0.45 * extreme;          // 0 → 1 overall
 
-    // How far one full-speed running jump carries you before you fall back to
-    // a platform dy higher than take-off (dy negative = landing lower).
-    // Jump velocity 18, gravity 38: falling time t = (18 + sqrt(324 - 76*dy)) / 38.
-    const landDist = (dy) => SETTINGS.marioRunSpeed * (18 + Math.sqrt(Math.max(0, 324 - 76 * dy))) / 38;
+    // Course shape: anchor count and spacing like the castle/space sets.
+    const count = isFinalLevel ? 56
+      : isExtremeSet ? 38 + Math.round(extreme * 16)
+        : 26 + index * 2;                                                              // gentle set: 26–44 anchors
+    const spacing = 11.6 + difficulty * 2.4;
+    const pattern = index % 5;   // 0 rolling waves, 1 climbs UP, 2 drops DOWN, 3 big waves, 4 peak then plunge
+    const climbsUp = pattern === 1;
+    const dropsDown = pattern === 2;
+    const vertical = climbsUp || dropsDown || pattern === 4;
+    const finishY = climbsUp ? 16 + Math.round(difficulty * 18)
+      : dropsDown ? Math.max(2, 6 - Math.round(difficulty * 4))
+        : Math.round(8 + Math.sin(index * 0.9) * 3 + difficulty * 6);
 
-    // A chain of ground chunks with jumpable gaps between them. The last chunk
-    // is the big finish island.
-    const platforms = [{ x: -3, y: 0, w: 14, kind: 'ground' }];
-    const grounds = [platforms[0]];
-    const gaps = [];
-    let edgeX = 4, prevY = 0;
-    const segmentCount = isExtremeSet ? 16 + Math.round(extreme * 14) : 12 + index * 2;   // old: 12–30 chunks; extreme: 16–30
-    // In the extreme set the safety margin shrinks from 2.2 units to just
-    // 0.9 — jumps must land near the very start of the next chunk. Hard,
-    // but the landDist check below still guarantees every jump is POSSIBLE.
-    const landMargin = isExtremeSet ? 2.2 - extreme * 1.3 : 2.2;
-    const dropLimit = isExtremeSet ? -3.4 : -2.6;
-    for (let s = 0; s < segmentCount; s++) {
-      const last = s === segmentCount - 1;
-      let gap = 4 + difficulty * 3.2 + rnd() * 1.4 + (isExtremeSet ? extreme * 1.2 : 0);      // up to ~9.8 in the hardest levels
-      let dy = last ? 0 : (rnd() - 0.5) * 4.6;           // rise or dip to the next chunk
-      if (isExtremeSet && rnd() < extreme * 0.35) dy += 1.2;   // nastier climbs near the end of the set
-      dy = clamp(dy, dropLimit, 1.6 + difficulty * 1.1);
-      // Never ask for a jump the stickman cannot make: lower the target (or
-      // shrink the gap) until the jump lands well inside the next chunk.
-      while (dy > dropLimit && landDist(dy) < gap + landMargin) dy -= 0.4;
-      if (landDist(dy) < gap + landMargin) gap = Math.max(3.5, landDist(dy) - landMargin);
-      const y = clamp(round1(prevY + dy), -2, 9);
-      const w = last ? 32 : Math.max(isExtremeSet ? 7 : 10, round1(13 + rnd() * 9 - difficulty * 2 - (isExtremeSet ? extreme * 3 : 0) + (s < 2 && !isExtremeSet ? 8 : 0)));   // first grounds are extra long: safe stomping school
-      const gp = { x: round1(edgeX + gap + w / 2), y, w, kind: 'ground' };
-      platforms.push(gp);
-      grounds.push(gp);
-      gaps.push({ fromX: edgeX, toX: round1(edgeX + gap), fromY: prevY, toY: y });
-      edgeX = round1(edgeX + gap + w);
-      prevY = y;
-    }
-    const finishLine = round1(edgeX - 24);               // a line over the finish island
-    const finishY = prevY;
-
-    // 🧱 Brick rows float over some grounds: run underneath (brick bottoms are
-    // 2.1 above the ground, heads clear them) or jump up and run along the top.
-    const bricks = [];
-    grounds.forEach((gp, gi) => {
-      if (gi >= 1 && gi % 3 === 1 && gp.w >= 19) {   // long grounds only: brick must end well before the ground does
-        const b = { x: round1(gp.x - gp.w / 6), y: gp.y + 3.6, w: 9, kind: 'brick' };
-        platforms.push(b);
-        bricks.push(b);
-      }
-    });
-    // Stepping-stone bricks over some of the wider gaps (later levels only).
-    // In the extreme set they appear more often — and shrink to width 5:
-    // a tiny island to land on in the middle of nowhere.
-    if (index >= 4) {
-      gaps.forEach((g, gi) => {
-        const every = isExtremeSet ? 3 : 4;
-        if (gi % every !== 2) return;
-        platforms.push({
-          x: round1((g.fromX + g.toX) / 2), y: round1(Math.max(g.fromY, g.toY) + 1.6), w: isExtremeSet && extreme > 0.5 ? 5 : 7, kind: 'brick',
-        });
-      });
-    }
-
-    // 🟢 Pipes sit in the MIDDLE of long grounds (from the 3rd Mario level):
-    // jump on top of one, or clear right over it and land beyond it. Centered
-    // pipes always leave a full landing strip on both sides. Their sides are
-    // solid — see stepPhysics.
-    const pipeGrounds = new Set();
-    // Extreme pipes grow taller (up to 3.5 — nearly a full jump high, so you
-    // MUST land on top) and sometimes come as a PAIR you must bounce across.
-    const pipeH = isExtremeSet ? 3 + extreme * 0.5 : 3;
-    grounds.forEach((gp, gi) => {
-      // Extreme grounds are shorter, so pipes fit on narrower ones (13 wide
-      // still leaves a 4-unit landing strip on each side of a 5-wide pipe).
-      if (index >= 2 && gp.w >= (isExtremeSet ? 13 : 16) && gi % 3 === 2) {
-        // Double pipes come as a centered PAIR: bounce pipe → pipe → ground.
-        const isDoublePipe = isExtremeSet && extreme > 0.4 && gi % 6 === 5 && gp.w >= 17;
-        if (isDoublePipe) {
-          platforms.push({ x: round1(gp.x - 3), y: round1(gp.y + pipeH), w: 5, kind: 'pipe', baseY: gp.y });
-          platforms.push({ x: round1(gp.x + 3), y: round1(gp.y + pipeH), w: 5, kind: 'pipe', baseY: gp.y });
-        } else {
-          platforms.push({ x: round1(gp.x), y: round1(gp.y + pipeH), w: 5, kind: 'pipe', baseY: gp.y });
-        }
-        pipeGrounds.add(gi);
-      }
-    });
-
-    // 🍄 Grumblyshroom walkers patrolling the early grounds (never on a pipe
-    // ground, so nobody walks through a pipe!). More of them as levels advance.
-    const walkerColors = [0xb5651d, 0xd94f3d, 0x8a5fb8];
-    const walkers = [];
-    grounds.forEach((gp, gi) => {
-      if (gi < 1 || gi > 2 + index || gi >= grounds.length - 1 || pipeGrounds.has(gi)) return;
-      // Patrol ends at least a full jump (10 units) before the right edge —
-      // so jumping OVER a walker at its rightmost point still lands safely on
-      // the same ground — and starts clear of the landing zone at the left
-      // edge, so nobody lands from a gap jump right next to a walker.
-      // Extreme levels: walkers patrol the MIDDLE of the ground and race
-      // along much faster. The patrol always starts at least 4.5 units after
-      // the left edge (your landing zone!) and ends at least 4.5 units
-      // before the right edge (so a jump over it still lands safely).
-      let range, center;
-      if (isExtremeSet) {
-        range = round1(Math.min(4 + extreme * 2, gp.w / 2 - 4.5));
-        if (range < 1.6) return;    // ground too short to patrol safely: no walker
-        center = gp.x;
-      } else {
-        range = round1(Math.min(5, gp.w * 0.75 - 10, gp.w - 18));
-        if (range < 1.8) return;    // ground too short to patrol safely: no walker
-        center = round1(gp.x + gp.w / 2 - 10 - range);
-      }
-      walkers.push({
-        x: center, y: gp.y, range,
-        speed: 3 + difficulty * 2.4 + (gi % 3) * 0.3 + (isExtremeSet ? extreme * 2.2 : 0),
-        direction: gi % 2 ? 1 : -1, color: walkerColors[gi % walkerColors.length], value: 5,
-      });
-    });
-
-    // ? blocks: over the grounds (jump and headbutt from below!) and over the
-    // brick rows (stand on the bricks, then bonk). Never both on one ground.
-    const questionBlocks = [];
-    grounds.forEach((gp, gi) => {
-      // (never on a pipe ground: a ? block right where you jump for the pipe would bonk you back down!)
-      if (gi >= 1 && gi % 2 === 0 && gi % 3 !== 1 && !pipeGrounds.has(gi)) {
-        questionBlocks.push({ x: round1(gp.x - 3), y: gp.y + 4.3, w: 2.3, h: 2.3, value: 5 });
-      }
-    });
-    bricks.forEach((b, bi) => {
-      if (bi % 2 === 0) questionBlocks.push({ x: round1(b.x + 2), y: b.y + 4.3, w: 2.3, h: 2.3, value: 5 });
-    });
-
-    // Loose coins: arcs over every gap plus lines you run through on the grounds.
-    const coins = [];
-    for (const g of gaps) {
-      for (const t of [0.25, 0.5, 0.75]) {
-        coins.push({
-          x: round1(g.fromX + (g.toX - g.fromX) * t),
-          y: round1(g.fromY + (g.toY - g.fromY) * t + Math.sin(t * Math.PI) * 1.6 + 1.2),
-          value: 1,
-        });
-      }
-    }
-    grounds.forEach((gp, gi) => {
-      if (gi < 1 || gi >= grounds.length - 1) return;
-      for (let x = gp.x - gp.w / 2 + 2.5; x < gp.x + gp.w / 2 - 2; x += 3) {
-        coins.push({ x: round1(x), y: gp.y + 1.9, value: 1 });
-      }
-    });
-
-    // Springy pads bounce you up to the ? blocks (later levels only).
-    const pads = [];
-    if (index >= 5) {
-      grounds.forEach((gp, gi) => {
-        if (gi >= 2 && gi < grounds.length - 1 && (gi % 4 === 2 || (isExtremeSet && gi % 3 === 1))) {
-          pads.push({ x: round1(gp.x - gp.w / 4), y: gp.y, w: 6 });
-        }
-      });
-    }
-
-    // Treasure chests along the running route.
-    const coinCaches = [];
-    const cacheCount = isExtremeSet ? 4 + Math.floor(extreme * 4) : 2 + Math.floor(index / 4);
-    for (let i = 0; i < cacheCount; i++) {
-      const gp = grounds[2 + Math.floor((i + 1) * (grounds.length - 3) / (cacheCount + 1))];
-      coinCaches.push({ x: round1(gp.x + gp.w / 2 - 3), y: gp.y + 2, value: 25 + index * 2 });
-    }
-
-    // 🏹 Archers join the extreme set from halfway (they shoot at you while
-    // you run!). They stand at the far end of a ground and shoot left, so
-    // keep moving — a moving target is a hard target.
-    const archers = [];
-    const archerGrounds = new Set();
-    if (isExtremeSet && extreme >= 0.25) {
-      grounds.forEach((gp, gi) => {
-        if (gi < 2 || gi >= grounds.length - 1 || gi % 5 !== 3 || pipeGrounds.has(gi)) return;
-        archers.push({ x: round1(gp.x + gp.w / 2 - 2.5), y: gp.y, direction: -1, range: 27, delay: 1.2, interval: round1(3.4 - extreme), speed: round1(23 + extreme * 3), aimLead: 0.72 });
-        archerGrounds.add(gi);
-      });
-    }
-
-    // 🌙 A moon-gravity valley over the middle third of the hardest levels:
-    // jumps float enormous distances — brake in the air to land on short grounds!
-    const moonZones = [];
-    if (isExtremeSet && extreme >= 0.6) {
-      const ma = grounds[Math.floor(grounds.length / 3)];
-      const mb = grounds[Math.floor((grounds.length * 2) / 3)];
-      moonZones.push({ x: round1((ma.x + mb.x) / 2), y: round1((ma.y + mb.y) / 2 + 7), w: round1(mb.x - ma.x + 20), h: 28, scale: round1(0.38 - extreme * 0.08) });
-    }
-
-    // 🐌 A slow-motion pocket over an archer section near the end of the set.
-    const slowZones = [];
-    if (isExtremeSet && extreme >= 0.85) {
-      const sg = grounds[Math.floor(grounds.length * 0.6)];
-      slowZones.push({ x: sg.x, y: round1(sg.y + 8), w: 80, h: 30, scale: 0.45 });
-    }
-
-    // 👑 THE FINAL LEVEL gets absolutely everything: a wind current over a
-    // gap (with a stepping-brick safety net), a magic portal shortcut,
-    // boost rings over the pads, AND archers shooting from behind you too.
-    const windZones = [];
-    const portals = [];
-    const boosts = [];
-    if (isFinalLevel) {
-      const windGap = gaps[Math.min(gaps.length - 2, Math.floor(gaps.length * 0.8))];
-      const windLand = grounds[gaps.indexOf(windGap) + 1];
-      if (windLand) windLand.w = Math.max(windLand.w, 20);   // a long landing runway after the wind
-      const windTopY = Math.max(windGap.fromY, windGap.toY);
-      windZones.push({ x: round1((windGap.fromX + windGap.toX) / 2 + 3), y: round1(windTopY + 6), w: 26, h: 26, forceX: 5, forceY: 46 });
-      platforms.push({ x: round1((windGap.fromX + windGap.toX) / 2), y: round1(windTopY + 1.4), w: 6, kind: 'brick' });
-      const portalGap = gaps[Math.floor(gaps.length * 0.35)];
-      const portalLand = grounds[Math.min(grounds.length - 2, Math.floor(gaps.length * 0.35) + 3)];
-      portals.push({
-        a: { x: round1((portalGap.fromX + portalGap.toX) / 2), y: round1(Math.max(portalGap.fromY, portalGap.toY) + 3.4) },
-        b: { x: portalLand.x, y: round1(portalLand.y + 4.5) },
-      });
-      pads.slice(0, 2).forEach((pad) => boosts.push({ x: pad.x, y: round1(pad.y + 7.5), vx: 30, vy: 15, radius: 2.3 }));
-      // Guarantee the finale is FULL of pipes and walkers, whatever the dice rolled:
-      if (!platforms.some((p) => p.kind === 'pipe')) {
-        const host = grounds.slice(1, -1).reduce((a, b) => (b.w > a.w ? b : a), grounds[1]);
-        platforms.push({ x: round1(host.x), y: round1(host.y + pipeH), w: 5, kind: 'pipe', baseY: host.y });
-        pipeGrounds.add(grounds.indexOf(host));
-      }
-      for (let gi = 1; gi < grounds.length - 1 && walkers.length < 10; gi++) {
-        const gp = grounds[gi];
-        if (pipeGrounds.has(gi) || gp.w < 12) continue;
-        if (walkers.some((w) => Math.abs(w.y - gp.y) < 0.1 && w.x > gp.x - gp.w / 2 && w.x < gp.x + gp.w / 2)) continue;
-        const range = round1(Math.min(4, gp.w / 2 - 4.5));
-        if (range < 1.6) continue;
-        const center = gp.x;
-        walkers.push({ x: center, y: gp.y, range, speed: 7, direction: gi % 2 ? 1 : -1, color: walkerColors[gi % walkerColors.length], value: 5 });
-      }
-      grounds.forEach((gp, gi) => {
-        if (gi < 2 || gi >= grounds.length - 1 || gi % 4 !== 0 || archerGrounds.has(gi) || pipeGrounds.has(gi)) return;
-        archers.push({ x: round1(gp.x - gp.w / 2 + 2.5), y: gp.y, direction: 1, range: 26, delay: 1.4, interval: 3.2, speed: 24, aimLead: 0.75 });
-        archerGrounds.add(gi);
-      });
-    }
-
-    // 🔗 Gold grappling anchors over the whole course: one above every
-    // ground chunk and one over every gap, so you can swing from anchor to
-    // anchor building momentum — or ignore them and run/jump the old way.
-    // Every anchor sits about 10–11 units above the ground, inside hook
-    // range (13) of a runner, a jumper, or a flyer coming off the last swing.
     const anchors = [];
-    grounds.forEach((gp, gi) => {
-      if (gi >= grounds.length - 1) return;             // no anchor needed over the finish island
-      anchors.push({ x: round1(gp.x), y: round1(gp.y + 10) });
-    });
-    gaps.forEach((g) => {
-      anchors.push({ x: round1((g.fromX + g.toX) / 2), y: round1(Math.max(g.fromY, g.toY) + 11) });
-    });
-    anchors.sort((a, b) => a.x - b.x);
-    const swingAnchors = anchors.filter((a, i) => i === 0 || a.x - anchors[i - 1].x >= 5);
+    let ax = 5;
+    for (let i = 0; i < count; i++) {
+      if (i > 0) ax += spacing + (rnd() - 0.5) * 3;
+      const progress = i / (count - 1);
+      const amp = 1.2 + difficulty * 0.7;
+      let normalY;
+      if (pattern === 0) normalY = 10 + Math.sin(i * 0.7) * 3 * amp + Math.sin(progress * Math.PI) * difficulty * 6;
+      else if (pattern === 1) normalY = 10 + progress * (finishY - 8) + Math.sin(i * 0.6) * 1.5 * amp;
+      else if (pattern === 2) normalY = 12 + Math.sin(Math.min(1, progress * 1.35) * Math.PI) * (12 + difficulty * 10) + Math.sin(i * 0.6) * 1.5 * amp - progress * 6;
+      else if (pattern === 3) normalY = 11 + Math.sin(i * 0.45) * 5 * amp + Math.sin(progress * Math.PI) * difficulty * 5;
+      else normalY = 11 + Math.sin(progress * Math.PI) * (10 + difficulty * 12) + Math.sin(i * 0.8) * 2.5 * amp;
+      normalY += (rnd() - 0.5) * 2;
+      const finalBlend = Math.max(0, (progress - 0.82) / 0.18);
+      const y = normalY * (1 - finalBlend) + (finishY + 8) * finalBlend;
+      const anchor = { x: round1(ax), y: Math.max(7.5, Math.round(y * 2) / 2) };
+      // Moving anchors join in from the 3rd level of the set, like the other sets.
+      const moveEvery = index < 12 ? 3 : 2;
+      if (index >= 2 && i > 3 && i < count - 2 && i % moveEvery === 0) {
+        anchor.move = index % 2
+          ? { dx: 1.9 + difficulty * 1.6, dy: 0, seconds: Math.max(2, 3.4 - difficulty * 1.3), start: i * 0.4 }
+          : { dx: 0, dy: 1.6 + difficulty * 1.3, seconds: Math.max(2.2, 3.6 - difficulty * 1.3), start: i * 0.35 };
+      }
+      anchors.push(anchor);
+    }
+    const finishLine = anchors[anchors.length - 1].x + 11.5;
+    const gateX = round1(finishLine + 20);   // the FINISH sign sits near the far end of the finish island
 
-    const gold = Math.round(9 + finishLine / 9.5);
+    // WAY LESS LAND: the start island, a few small mid islands to land on,
+    // the odd floating pixel-block stepping stone, and the finish island
+    // LAST (buildLevel puts the gate on the last platform).
+    const platforms = [{ x: -3, y: 0, w: 12, kind: 'ground' }];
+    for (let i = 6; i < count - 4; i += 9 + Math.floor(difficulty * 3)) {
+      const a = anchors[i];
+      platforms.push({ x: round1(a.x + 4), y: Math.max(-2, round1(a.y - 13)), w: 9 + Math.floor(rnd() * 4), kind: 'ground' });
+    }
+    for (let i = 4; i < count - 5; i += 13) {
+      const a = anchors[i];
+      platforms.push({ x: round1(a.x + 6), y: Math.max(0, round1(a.y - 9)), w: 6, kind: 'brick' });
+    }
+    platforms.push({ x: round1(finishLine + 13), y: finishY, w: 26, kind: 'ground' });
+
+    // Trampolines float under the route as a sparse safety net, like other levels.
+    const pads = [];
+    for (let i = 6; i < anchors.length - 2; i += 7 + Math.floor(difficulty * 4)) {
+      pads.push({ x: anchors[i].x + 5, y: Math.max(-2, anchors[i].y - 15), w: 8 });
+    }
+
+    // Boost rings from the 4th level on.
+    const boosts = [];
+    if (index >= 3) {
+      for (let i = 6; i < anchors.length - 3; i += 9) {
+        boosts.push({ x: anchors[i].x + 6, y: round1((anchors[i].y + anchors[i + 1].y) / 2 - 3), vx: 27 + difficulty * 5, vy: 13 + difficulty * 3, radius: 2.3 });
+      }
+    }
+
+    // Magic portals from the 5th level on, at swing bottoms ahead of the route.
+    const portals = [];
+    if (index >= 4) {
+      const pairCount = 1 + Math.floor(difficulty * 2);   // 1 early, up to 3 in the finale
+      const spanBase = 3 + Math.floor(difficulty * 2);
+      const swingBottom = (a, b) => ({
+        x: round1((a.x + b.x) / 2),
+        y: Math.max(4, round1((a.y + b.y) / 2 - 6)),
+      });
+      for (let k = 0; k < pairCount; k++) {
+        const enterIdx = Math.floor(3 + k * (count - 10) / pairCount);
+        const span = Math.min(spanBase + (k % 2), count - 3 - enterIdx);
+        if (span < 2 || enterIdx + span + 1 >= count) continue;
+        portals.push({
+          a: swingBottom(anchors[enterIdx], anchors[enterIdx + 1]),
+          b: swingBottom(anchors[enterIdx + span], anchors[enterIdx + span + 1]),
+          radius: 2.8,
+        });
+      }
+    }
+
+    // Golden ziplines: a high cable between two anchors, threaded clear of
+    // every portal ring so a ride never teleports halfway.
+    const ziplines = [];
+    if (index >= 6) {   // every later level tries for a cable; placement retries keep portals clear
+      const distToSeg = (px, py, x1, y1, x2, y2) => {
+        const dx = x2 - x1, dy = y2 - y1;
+        const t = Math.min(1, Math.max(0, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+      };
+      const spanBase = 12 + Math.floor(difficulty * 8);
+      const preferred = 2 + ((index * 7) % 8);
+      let cable = null;
+      for (let attempt = 0; attempt < 40 && !cable; attempt++) {
+        const startIdx = 2 + ((preferred + attempt * 2) % Math.max(1, count - 16));
+        for (const span of [spanBase, spanBase + 2, spanBase - 2, spanBase + 4]) {
+          const endIdx = startIdx + span;
+          if (endIdx >= count - 2) continue;
+          const a = anchors[startIdx], b = anchors[endIdx];
+          const start = { x: a.x, y: round1(a.y - 0.5) };
+          const end = { x: b.x, y: round1(b.y - 0.5) };
+          if (end.y >= start.y - 2) continue;   // cables run downhill
+          let clear = true;
+          for (const p of portals) {
+            for (const pt of [p.a, p.b]) {
+              if (distToSeg(pt.x, pt.y, start.x, start.y - 1, end.x, end.y - 1) < 4.2) { clear = false; break; }
+            }
+            if (!clear) break;
+          }
+          if (!clear) continue;
+          cable = {
+            start, end,
+            startBaseY: Math.max(-2, round1(start.y - 14)),
+            endBaseY: Math.max(-2, round1(end.y - 12)),
+            radius: round1(5.6 - difficulty * 0.8),
+          };
+          break;
+        }
+      }
+      if (cable) ziplines.push(cable);
+    }
+
+    // Wind currents lift and push you through stretches of the course.
+    const windZones = [];
+    if (index >= 8) {
+      for (let x = 48, n = 0; x < finishLine - 40; x += 122, n++) {
+        const near = anchors[Math.min(anchors.length - 1, Math.max(0, Math.round((x - anchors[0].x) / spacing)))];
+        windZones.push({ x, y: Math.max(12, near.y - 1), w: n % 2 ? 17 : 20, h: 30, forceX: 6 + difficulty * 6, forceY: 42 + (n % 3) * 3 });
+      }
+    }
+
+    // Moon gravity bubbles: floaty stretches where swings hang in the air.
+    const moonZones = [];
+    if (index >= 7) {
+      for (let startIdx = 3; startIdx < count - 4; startIdx += 12) {
+        const a = anchors[startIdx], b = anchors[Math.min(count - 1, startIdx + 3)];
+        moonZones.push({
+          x: round1((a.x + b.x) / 2),
+          y: round1((a.y + b.y) / 2 - 3),
+          w: round1(38 + difficulty * 8), h: 27,
+          scale: difficulty > 0.9 ? 0.24 : index < 16 ? 0.34 : 0.27,
+        });
+      }
+    }
+
+    // Slow-motion zones near the middle stretches of the course.
+    const slowZones = [];
+    if (index >= 9) {
+      const slowCount = isFinalLevel ? 3 : 1 + Math.floor(difficulty * 2);
+      for (let k = 0; k < slowCount; k++) {
+        const a = anchors[Math.floor((k + 1) * (count - 4) / (slowCount + 1)) + 1];
+        if (a) slowZones.push({ x: a.x, y: round1(a.y - 2), w: 26, h: 31, scale: 0.5 });
+      }
+    }
+
+    // Archers on little towers under the route, from the 5th level on.
+    const archers = [];
+    if (index >= 4) {
+      const archerCount = isFinalLevel ? 8 : 2 + Math.floor(difficulty * 5);
+      for (let i = 0; i < archerCount; i++) {
+        const a = anchors[2 + Math.floor((i + 1) * (count - 4) / (archerCount + 1))];
+        archers.push({
+          x: round1(a.x - 2), y: Math.max(-1, round1(a.y - 13)),
+          range: round1(27 + difficulty * 6), delay: round1(1.7 - difficulty * 0.5),
+          interval: round1(3.8 - difficulty * 1.2), speed: round1(23 + difficulty * 5),
+          aimLead: 0.7, direction: i % 4 === 3 ? 1 : -1,
+        });
+      }
+    }
+
+    // Treasure chests float along the swinging route, like other levels.
+    const coinCaches = [];
+    const cacheCount = isFinalLevel ? 8 : 3 + Math.floor(difficulty * 4);
+    for (let i = 0; i < cacheCount; i++) {
+      const a = anchors[Math.floor((i + 1) * (anchors.length - 2) / (cacheCount + 1))];
+      coinCaches.push({ x: round1(a.x + 3), y: round1(a.y - 7), value: 25 + Math.floor(difficulty * 6) * 5 });
+    }
+
+    const gold = Math.round(26 + finishLine / 6.2);
     return {
       name,
-      tip: index === 0
-        ? '🍄 MUSHROOM WORLD! Run with A/D and JUMP with ↓, SPACE, click or tap — or HOLD to swing from the gold ◆ anchors overhead! Mix both: jump, grab a swing, fly over a gap! Stomp grumblyshrooms on their caps (hold the button while you land on one to bounce higher — never touch their sides!) and headbutt ? blocks from below!'
-        : isFinalLevel
-          ? '👑 THE EVERYTHING FORTRESS! Pipes, bricks, trampolines, stomps, ? blocks, ARCHERS, moon gravity, slow-motion, WIND, a magic portal and boost rings — EVERYTHING at once! Beat it and win the KING OF EVERYTHING skin, Crown of Everything hat, Regalia shirt, special dance AND the Everything Conquered achievement!'
-          : index === 9
-            ? 'GRAND MARIO FINALE! Pipes, bricks, stomps and ? blocks everywhere. Hold the jump button on every stomp to bounce extra high!'
-            : isExtremeSet && extreme >= 0.85
-              ? 'EXTREME MODE! Tiny landings, racing grumblyshrooms, tall pipes — and archers! Keep moving and never stop to think!'
-              : isExtremeSet
-                ? 'EXTREME Mushroom World! Landings are tiny and the grumblyshrooms are FAST. Swing from the gold anchors to skip the nastiest gaps — or HOLD the button when you stomp to bounce extra high!'
-                : index % 3 === 1
-            ? 'Tip: your HEAD bonks a ? block from below and coins pop out. Jump right underneath it!'
-            : index % 3 === 2
-              ? 'Tip: stomp a grumblyshroom and HOLD the jump button to bounce extra high.'
-              : undefined,
-      mushroom: true,                                    // ← Mushroom World rules in stepPhysics: fast running, sticky landings, solid pipes — PLUS normal jumping and full swinging!
+      bestKey: GAME_WORLD_SAVE_KEYS[index],   // old name, so saved times survive the rename
+      tip: isFinalLevel
+        ? '👑 THE EVERYTHING FORTRESS! Ziplines, portals, boosts, wind, moon gravity, slow zones, archers and trampolines — EVERYTHING at once! Beat it and win the KING OF EVERYTHING skin, Crown of Everything hat, Regalia shirt, Pants of Everything, special dance AND the Everything Conquered achievement!'
+        : index === 0
+          ? '🎮 INSIDE THE GAME! Swing from gold anchor to gold anchor — there is hardly any land now! HOLD to hook, let go to fly, bounce on trampolines, and land on the few islands. Press ↓ to jump! (On touch screens use the JUMP button; on a gamepad use B/X/Y.)'
+          : climbsUp
+            ? '⬆ CLIMBS UP! This one rises into the sky — swing higher and higher to the finish island at the top!'
+            : dropsDown
+              ? '⬇ DROPS DOWN! This one starts high and plunges — ride the swings down, and grab a boost ring or portal to skip ahead!'
+              : index === 3
+                ? 'Tip: fly through a glowing BOOST RING to get a big forward launch across the gaps!'
+                : index === 4
+                  ? 'NEW: fly into a MAGIC PORTAL ring and pop out of its twin further ahead — it keeps your speed and works both ways! Mind the archers below!'
+                  : index === 6
+                    ? 'Hold SPACE and swing through the golden ZIPLINE handle to grab on and ride. Let go or press ↓ to jump off early!'
+                    : index === 7
+                      ? '🌙 MOON GRAVITY zones: gravity is weak inside the purple bubbles, so you float and drift. Swing gently and fly far!'
+                      : index === 8
+                        ? 'Glowing WIND CURRENTS push you forward and lift you up. Ride a strong gust, then fly out at the top!'
+                        : index === 9
+                          ? 'Blue SLOW ZONES slow time down — great for aiming past the archers below!'
+                          : pattern === 4
+                            ? '⬆⬇ UP AND DOWN! Over the big peak, then a glorious plunge back down. Let go at the top of your swing to fly!'
+                            : isExtremeSet && difficulty > 0.85
+                              ? 'EXTREME MODE! Fast sliders, archers, portals and ziplines everywhere. Keep moving and never stop to think!'
+                              : index % 10 === 0
+                                ? 'Tip: trampolines bounce you back up if you fall — but the islands are few, so keep swinging!'
+                                : undefined,
+      mushroom: true,                                    // ← Game World rules in stepPhysics: fast running, sticky landings, solid pipes — PLUS normal jumping and full swinging!
       theme: MUSHROOM_THEMES[index % MUSHROOM_THEMES.length],
-      camMinY: 4,
+      camMinY: 8,
       start: { x: -2, y: 0 },
       platforms,
-      anchors: swingAnchors,                             // gold grappling hooks all the way across
-      walkers, questionBlocks, coins, pads, coinCaches,
-      archers, moonZones, slowZones, windZones, portals, boosts,
+      anchors, pads, boosts, portals, ziplines, windZones, moonZones, slowZones, archers, coinCaches,
+      finishGateX: gateX,                                // FINISH sign near the far end of the finish island
+      ...(vertical ? { finishPoint: { x: gateX, y: finishY + 1.5 }, finishRadius: 5, vertical: true } : {}),
       ...(isFinalLevel ? { finalMushroom: true } : {}),   // 👑 beating THIS level grants the ultimate rewards
-      finishX: finishLine,
+      finishX: gateX,
       finishY,
       coinTimes: { gold, silver: Math.round(gold * 1.35) },
     };
   });
 }
+
 LEVELS.push(...makeMushroomLevels());
 
 // ============================================================
@@ -3108,13 +3129,16 @@ function stepPhysics(sim, level, input, dt) {
   // and jumping is back to normal — a ground jump plus the one bonus
   // mid-air jump, like everywhere else. They ALSO have grappling hooks —
   // run, jump and swing all in the same breath. Old jumpOnly levels (maker templates)
-  // still get the no-hook rules. SPACE / mouse / touch also jump here
-  // (there is no ↓ key on a phone!): the first step that sees the button go
-  // down counts as a jump press. Holding it still gives the higher stomp
-  // bounce, because stepWalkers reads input.hold as before.
+  // still get the no-hook rules. Jump controls are identical everywhere:
+  // ↓ / on-screen JUMP / gamepad jump button jumps; SPACE / mouse / touch
+  // hold grabs hooks (and, in jumpOnly templates only, a fresh hold jumps).
   const jumpOnly = Boolean(level.jumpOnly);
   const mushroomRules = jumpOnly || Boolean(level.mushroom);
   if (jumpOnly) sim.flightTime = 0;
+  // Jump is the SAME in every level now: ↓ (or the on-screen/gamepad jump
+  // button) jumps, and SPACE/mouse/touch hold grabs hooks. The only place a
+  // fresh hold counts as a jump is the old jumpOnly maker templates, which
+  // have no hooks at all.
   const holdJump = jumpOnly && input.hold && !sim._holdWasDown;
   sim._holdWasDown = Boolean(input.hold);
   const jumpWasPressed = jumpPressed || holdJump;
@@ -3209,7 +3233,7 @@ function stepPhysics(sim, level, input, dt) {
       return;
     }
   }
-  sim.target = !jumpOnly && sim.hook < 0 ? findAnchor(sim, level) : -1;   // no hook target in Mario World
+  sim.target = !jumpOnly && sim.hook < 0 ? findAnchor(sim, level) : -1;   // no hook target in Game World
 
   // --- Hook on, let go, or jump off with ↓ ---
   if (!jumpOnly && jumpPressed && !jumped && sim.hook >= 0) {
@@ -3268,7 +3292,7 @@ function stepPhysics(sim, level, input, dt) {
   }
 
   if (sim.grounded) {
-    sim.vx = input.move * (mushroomRules ? S.marioRunSpeed : S.runSpeed);
+    sim.vx = input.move * (mushroomRules ? S.gameRunSpeed : S.runSpeed);
   } else if (sim.hook >= 0 && sim.taut) {
     // Swinging: push along the arc.
     const a = anchorAt(level.anchors[sim.hook], sim.t, anchorNow);
@@ -3278,12 +3302,12 @@ function stepPhysics(sim, level, input, dt) {
     sim.vx += tx * push * dt;
     sim.vy += ty * push * dt;
   } else {
-    const airPush = mushroomRules ? S.marioAirAccel : S.airAccel;
+    const airPush = mushroomRules ? S.gameAirAccel : S.airAccel;
     sim.vx += input.move * airPush * dt; // flying/jumping: a little steering
     // A Mushroom jump keeps running speed — holding → must not rocket away.
     // BUT a fresh swing release keeps its hard-earned momentum for 2 seconds
     // (that's the whole point of swinging!), then running rules take over.
-    if (jumpOnly || (level.mushroom && sim.sinceRelease > 2)) sim.vx = clamp(sim.vx, -S.marioRunSpeed, S.marioRunSpeed);
+    if (jumpOnly || (level.mushroom && sim.sinceRelease > 2)) sim.vx = clamp(sim.vx, -S.gameRunSpeed, S.gameRunSpeed);
   }
 
   // --- Move ---
@@ -3615,17 +3639,35 @@ function buildScenery(xFrom, xTo, seaY, theme = {}) {
     sceneryGroup.add(cap);
   }
 
-  // Giant background mushrooms for the mushroom-kingdom levels.
+  // Giant background video-game props for the Game World levels: floating
+  // pixel cubes, joysticks and game cartridges drifting behind the course.
   if (theme.mushroom) {
-    const mushroomColors = [0xd94f3d, 0xb5651d, 0x8a5fb8];
-    for (let i = 0; i < 8; i++) {
+    const propColors = [0xff4fd8, 0x36ffe1, 0x8f7bff, 0xffc21a];
+    for (let i = 0; i < 9; i++) {
       const giant = new THREE.Group();
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.8, 6, 7), mat(0xf3e5c8));
-      stem.position.y = 3;
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(3.4, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(mushroomColors[i % mushroomColors.length]));
-      cap.position.y = 5.6;
-      cap.scale.set(1.15, 0.55, 1.05);
-      giant.add(stem, cap);
+      const kind = i % 3;
+      if (kind === 0) {          // a chunky pixel cube
+        const cube = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.6, 3.6), mat(propColors[i % propColors.length]));
+        cube.position.y = 3;
+        cube.rotation.set(0.4, 0.6, 0.2);
+        giant.add(cube);
+      } else if (kind === 1) {   // a giant joystick
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 4.4, 6), mat(0x2a2d45));
+        stem.position.y = 2.2;
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(1.25, 8, 6), mat(propColors[i % propColors.length]));
+        ball.position.y = 4.9;
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.2, 0.7, 8), mat(0x23233a));
+        base.position.y = 0.35;
+        giant.add(stem, ball, base);
+      } else {                   // a game cartridge
+        const cart = new THREE.Mesh(new THREE.BoxGeometry(4.4, 5.6, 0.9), mat(0x35355c));
+        cart.position.y = 3;
+        const label = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.2, 0.2), mat(propColors[i % propColors.length]));
+        label.position.set(0, 2.4, 0.55);
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.7, 0.2), mat(0xffffff));
+        stripe.position.set(0, 4.4, 0.55);
+        giant.add(cart, label, stripe);
+      }
       giant.position.set(range(rnd, xFrom - 60, xTo + 60), seaY + 1, range(rnd, -150, -70));
       giant.scale.setScalar(range(rnd, 0.8, 1.6));
       sceneryGroup.add(giant);
@@ -3766,7 +3808,7 @@ function makeIsland(width, depth = 8, seed = 1, snowy = false, castle = false, s
   const rnd = makeRandom(seed);
   const g = new THREE.Group();
 
-  const side = mat(space ? 0x8f8fb5 : castle ? 0x8b93a8 : snowy ? 0xa8dcf2 : ground ? 0xb85c28 : 0x4cc733);
+  const side = mat(space ? 0x8f8fb5 : castle ? 0x8b93a8 : snowy ? 0xa8dcf2 : ground ? 0x5a3df0 : 0x4cc733);
   const top = texturedMat(space
     ? checkerTexture('#d5d5ec', '#a5a5c9', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
     : castle
@@ -3774,18 +3816,18 @@ function makeIsland(width, depth = 8, seed = 1, snowy = false, castle = false, s
     : snowy
       ? checkerTexture('#ffffff', '#d9f2ff', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
       : ground
-        ? checkerTexture('#d88a3a', '#a85a24', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))
+        ? checkerTexture('#39d0d8', '#277fb8', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4)))   // pixel-circuit ground
         : checkerTexture('#62dc46', '#4fcb35', 2, 2, Math.max(1, Math.round(width / 2.4)), Math.max(1, Math.round(depth / 2.4))));
   const grass = new THREE.Mesh(new THREE.BoxGeometry(width, 0.7, depth), [side, side, top, side, side, side]);
   grass.position.y = -0.35;                                   // the top surface sits exactly at y = 0
   g.add(grass);
 
-  const dirt = new THREE.Mesh(new THREE.BoxGeometry(width * 0.97, 1.0, depth * 0.97), mat(space ? 0x55517a : castle ? 0x6e6878 : snowy ? 0x9db8c8 : ground ? 0x8a4a20 : 0xc98b4a));
+  const dirt = new THREE.Mesh(new THREE.BoxGeometry(width * 0.97, 1.0, depth * 0.97), mat(space ? 0x55517a : castle ? 0x6e6878 : snowy ? 0x9db8c8 : ground ? 0x3a2a8a : 0xc98b4a));
   dirt.position.y = -1.2;
   g.add(dirt);
 
   const rockHeight = Math.min(width, 16) * 0.5;
-  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(space ? 0x6b6794 : castle ? 0x5c5666 : snowy ? 0x8fa8bc : ground ? 0x7d4a26 : 0x9b5d34));
+  const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 1, 7, 1), mat(space ? 0x6b6794 : castle ? 0x5c5666 : snowy ? 0x8fa8bc : ground ? 0x2a1c6e : 0x9b5d34));
   rock.scale.set(width * 0.9, rockHeight, depth * 0.9);
   rock.position.y = -1.7 - rockHeight / 2;
   rock.rotation.y = Math.PI / 7;
@@ -3866,7 +3908,7 @@ function makeIsland(width, depth = 8, seed = 1, snowy = false, castle = false, s
       g.add(crystal);
     }
   } else if (ground) {
-    // Plain mushroom-kingdom ground blocks: no trees or flowers.
+    // Plain Game World ground blocks: no trees or flowers.
   } else {
     const flowerColors = [0xff5a5a, 0xffe14d, 0xffffff, 0xff8ad8, 0xffa53a];
     const flowerCount = Math.round(width * 0.8);
@@ -4239,22 +4281,22 @@ function makeWindZone(zone) {
   return { group, panel, edges, streaks, arrows, ux, uy };
 }
 
-// --- Mushroom-kingdom props: ? blocks, coins, grumblyshroom walkers, pipes ---
-function makeQuestionTexture() {
+// --- Game World props: Bonus Blocks, coins, glitchbug walkers, data tubes ---
+function makeQuestionTexture() {   // a golden Bonus Block with a big star on it
   return makeTexture(64, 64, (g, w, h) => {
-    g.fillStyle = '#f8a020'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#7a3c00'; g.lineWidth = 5; g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#ffb400'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#8a5200'; g.lineWidth = 5; g.strokeRect(4, 4, w - 8, h - 8);
     g.fillStyle = '#ffe9b0';
     for (const [x, y] of [[11, 11], [53, 11], [11, 53], [53, 53]]) { g.beginPath(); g.arc(x, y, 3.2, 0, Math.PI * 2); g.fill(); }
-    g.font = '900 42px "Trebuchet MS", Arial, sans-serif';
+    g.font = '900 40px "Trebuchet MS", Arial, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#7a3c00'; g.fillText('?', 32, 37);
-    g.fillStyle = '#fff6e0'; g.fillText('?', 30, 34);
+    g.fillStyle = '#8a5200'; g.fillText('\u2605', 32, 37);
+    g.fillStyle = '#fff6e0'; g.fillText('\u2605', 30, 34);
   });
 }
 let usedBlockMaterialCache = null;
 function usedBlockMaterial() {
-  if (!usedBlockMaterialCache) usedBlockMaterialCache = mat(0x9a7b5a);
+  if (!usedBlockMaterialCache) usedBlockMaterialCache = mat(0x6e6e8f);
   return usedBlockMaterialCache;
 }
 function makeQuestionBlock(block) {
@@ -4263,7 +4305,7 @@ function makeQuestionBlock(block) {
   group.add(mesh);
   const edges = new THREE.LineSegments(
     new THREE.EdgesGeometry(mesh.geometry),
-    new THREE.LineBasicMaterial({ color: 0x7a3c00, transparent: true, opacity: 0.8 }),
+    new THREE.LineBasicMaterial({ color: 0x8a5200, transparent: true, opacity: 0.8 }),
   );
   group.add(edges);
   let used = false;
@@ -4282,56 +4324,76 @@ function makeCoin() {
   return group;
 }
 function makeWalker(walker, i) {
+  // A glitchbug: a blocky angry computer bug. Squash its back to stomp it;
+  // its top sits at about y=1.25, exactly where the stomp rules expect it.
   const group = new THREE.Group();
-  const capColors = [0xb5651d, 0xd94f3d, 0x8a5fb8];
-  const capColor = walker.color ?? capColors[i % capColors.length];
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.66, 0.85, 7), mat(0xf3e5c8));
-  stem.position.y = 0.42;
-  group.add(stem);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(1.02, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(capColor));
-  cap.position.y = 0.68;
-  cap.scale.set(1.15, 0.6, 1.05);
-  group.add(cap);
-  for (const [x, y, z] of [[-0.45, 1.12, 0.45], [0.15, 1.26, 0.5], [0.55, 1.02, 0.55]]) {
-    const spot = new THREE.Mesh(new THREE.SphereGeometry(0.17, 6, 4), mat(0xffffff));
-    spot.position.set(x, y, z);
-    spot.scale.set(1, 0.7, 0.35);
-    group.add(spot);
+  const shellColors = [0xff4fd8, 0xff8a36, 0x8f7bff];
+  const shellColor = walker.color ?? shellColors[i % shellColors.length];
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.85, 1.35), mat(shellColor));
+  body.position.y = 0.75;
+  group.add(body);
+  const backPlate = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 1.0), mat(0x2a2d45));
+  backPlate.position.y = 1.22;             // the flat back you stomp on
+  group.add(backPlate);
+  for (const [x, z, c] of [[-0.5, 0.3, 0xffffff], [0.1, -0.25, 0xffe14d], [0.55, 0.2, 0xffffff]]) {
+    const pixel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.22), mat(c));
+    pixel.position.set(x, 1.34, z);        // little glitch pixels on its back
+    group.add(pixel);
   }
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.26, 0.06), mat(0x2a2d45));
-    eye.position.set(side * 0.24, 0.55, 0.58);
+  for (const side of [-1, 1]) {            // big white eyes with angry brows, facing the camera
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 0.08), mat(0xffffff));
+    eye.position.set(side * 0.42, 0.82, 0.7);
     group.add(eye);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.06), mat(0x2a2d45));
-    brow.position.set(side * 0.25, 0.76, 0.6);
-    brow.rotation.z = -side * 0.5;   // angled-in angry brows
+    const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.06), mat(0x2a2d45));
+    pupil.position.set(side * 0.42, 0.8, 0.76);
+    group.add(pupil);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.08), mat(0x2a2d45));
+    brow.position.set(side * 0.42, 1.08, 0.72);
+    brow.rotation.z = -side * 0.45;        // angled-in angry brows
     group.add(brow);
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 4), mat(0x2a2d45));
+    antenna.position.set(side * 0.6, 1.45, 0);
+    antenna.rotation.z = -side * 0.35;
+    group.add(antenna);
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), mat(0xffe14d));
+    tip.position.set(side * 0.72, 1.72, 0);
+    group.add(tip);
   }
-  const feetL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.42), mat(0x6b4423));
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.08), mat(0x2a2d45));
+  mouth.position.set(0, 0.42, 0.7);
+  group.add(mouth);
+  const feetL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.42), mat(0x2a2d45));
   feetL.position.set(-0.38, 0.09, 0.22);
-  const feetR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.42), mat(0x6b4423));
+  const feetR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.42), mat(0x2a2d45));
   feetR.position.set(0.38, 0.09, 0.22);
   group.add(feetL, feetR);
   return { group, feetL, feetR };
 }
 function makePipe(p) {
+  // A data tube: a chunky glowing pillar from inside the game. Stand on top
+  // of it, or jump right over it. Same solid shape as the old pipe.
   const group = new THREE.Group();
   const height = Math.max(2, p.y - (p.baseY ?? p.y - 5));
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, height, 10), mat(0x2fae4a));
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, height, 10), mat(0x18b8c9));
   body.position.y = -height / 2;
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 1.1, 10), mat(0x46d065));
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 1.1, 10), mat(0xff4fd8));
   cap.position.y = -0.55;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.14, 5, 14), mat(0x1e7d34));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.14, 5, 14), mat(0xffe14d));
   rim.rotation.x = Math.PI / 2;
   rim.position.y = -1.12;
   group.add(body, cap, rim);
+  for (const angle of [0.5, 2.2]) {        // glowing data stripes running down the tube
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.18, Math.max(0.5, height - 1.4), 0.18), new THREE.MeshBasicMaterial({ color: 0x9ffff3, fog: false }));
+    stripe.position.set(Math.cos(angle) * 1.92, -height / 2 - 0.2, Math.sin(angle) * 1.92);
+    group.add(stripe);
+  }
   return group;
 }
 function makeBrickPlatform(p) {
   const group = new THREE.Group();
   const top = new THREE.Mesh(
     new THREE.BoxGeometry(p.w, 1.5, 6),
-    texturedMat(checkerTexture('#c65a32', '#8f3a20', 3, 1, Math.max(1, Math.round(p.w / 2.4)), 1)),
+    texturedMat(checkerTexture('#7a5cff', '#5533cc', 3, 1, Math.max(1, Math.round(p.w / 2.4)), 1)),
   );
   top.position.y = -0.75;
   group.add(top);
@@ -4347,7 +4409,7 @@ function makeBlockPlatform(p) {
   const group = new THREE.Group();
   const n = Math.max(1, Math.round(p.w / 2.3));
   const blockW = p.w / n;
-  const blockMat = texturedMat(checkerTexture('#e89a3a', '#c9742a', 2, 1, 1, 1));
+  const blockMat = texturedMat(checkerTexture('#ff8ad8', '#d84fa8', 2, 1, 1, 1));
   for (let i = 0; i < n; i++) {
     const block = new THREE.Mesh(new THREE.BoxGeometry(blockW - 0.08, 1.15, 5), blockMat);
     block.position.set(-p.w / 2 + blockW * (i + 0.5), -0.58, 0);
@@ -4596,7 +4658,7 @@ function buildLevel(level) {
     arrowViews.push(view);
   }
   const last = level.platforms[level.platforms.length - 1];
-  const gate = makeFinishGate(last.x - last.w / 2 + 9, last.y);
+  const gate = makeFinishGate(level.finishGateX ?? last.x - last.w / 2 + 9, last.y);   // levels may put the sign at the end of their finish island
   levelGroup.add(gate.group);
   starView = gate.star;
   starBaseY = starView.position.y;
@@ -4675,40 +4737,49 @@ function buildStickman() {
   crystalBand.position.y = 1.24;
   crystalBand.rotation.x = Math.PI / 2;
   crystal.add(crystalBand);
-  // Mario & Luigi: cap with a white badge, a peach face on the camera side,
-  // a brown moustache, and blue overalls panels on the torso. The body's own
-  // colour is the shirt (red for Mario, green for Luigi).
-  function makePlumberAccessory(name, capColor) {
-    const group = makeAccessory(name);
-    const face = new THREE.Mesh(new THREE.SphereGeometry(0.305, 8, 6), mat(0xffcc99));
-    face.position.set(0.06, 0.94, 0.1);            // peeks out of the front/camera side of the head
-    group.add(face);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), mat(0xffcc99));
-    nose.position.set(0.24, 0.9, 0.2);
-    group.add(nose);
-    const stache = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.08), mat(0x6b4423));
-    stache.position.set(0.12, 0.8, 0.28);          // the famous moustache, facing the camera
-    stache.rotation.z = -0.08;
-    group.add(stache);
-    const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat(capColor));
-    capDome.position.y = 1.08;
-    group.add(capDome);
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.36), mat(capColor));
-    brim.position.set(0.3, 1.1, 0.05);             // brim points the way you travel (+X)
+  // The Video Game Person: a boxy pixel cap, a dark screen face with glowing
+  // eyes on the camera side, and a little game controller panel on the chest.
+  function makeGamePersonAccessory() {
+    const group = makeAccessory('game-person');
+    const capTop = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.2, 0.64), mat(0x8f3fe8));
+    capTop.position.y = 1.26;
+    group.add(capTop);
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.44), mat(0xff4fd8));
+    brim.position.set(0.42, 1.18, 0);            // brim points the way you travel (+X)
     group.add(brim);
-    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 10), mat(0xffffff));
-    badge.rotation.x = Math.PI / 2;
-    badge.position.set(0.04, 1.2, 0.32);           // white badge on the front of the cap
-    group.add(badge);
-    for (const side of [1, -1]) {                  // blue overalls panels, front and back
-      const bib = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.06), mat(0x273bce));
-      bib.position.set(0, 0.32, side * 0.17);
-      group.add(bib);
+    for (const [x, y, z] of [[0.18, 1.32, 0.33], [-0.14, 1.32, 0.33], [0.02, 1.2, 0.33]]) {
+      const dot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.04), mat(0x36ffe1));
+      dot.position.set(x, y, z);                 // glowing pixels on the front of the cap
+      group.add(dot);
+    }
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.44, 0.1), mat(0x1b1b3a));
+    screen.position.set(0.03, 0.93, 0.24);       // the screen face, towards the camera
+    group.add(screen);
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.16, 0.04), mat(0x36ffe1));
+      eye.position.set(side * 0.13, 0.98, 0.3);
+      group.add(eye);
+    }
+    const smile = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.04), mat(0xffe14d));
+    smile.position.set(0.03, 0.82, 0.3);
+    group.add(smile);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.07), mat(0x23233a));
+    panel.position.set(0, 0.34, 0.2);            // mini controller on the chest
+    group.add(panel);
+    const dpadV = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.04), mat(0xffffff));
+    dpadV.position.set(-0.09, 0.34, 0.25);
+    const dpadH = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.04), mat(0xffffff));
+    dpadH.position.set(-0.09, 0.34, 0.25);
+    group.add(dpadV, dpadH);
+    for (const [x, c] of [[0.08, 0xff4fd8], [0.16, 0xffe14d]]) {
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 8), mat(c));
+      btn.rotation.x = Math.PI / 2;
+      btn.position.set(x, c === 0xff4fd8 ? 0.4 : 0.28, 0.25);
+      group.add(btn);
     }
     return group;
   }
-  makePlumberAccessory('mario', 0xe52521);
-  makePlumberAccessory('luigi', 0x2fae4a);
+  makeGamePersonAccessory();
   // Milestone skins wear big flapping wings. Each wing is its own pivot at the
   // shoulder, so updateStickman can flap them; the feather boxes fan out and
   // step down like a low-poly bird wing (N64 style, no smooth curves).
@@ -4967,11 +5038,13 @@ function buildStickman() {
     part(rainbowtee, new THREE.CylinderGeometry(0.197 - i * 0.004, 0.197 - i * 0.004, 0.085, 6), c, 0, 0.13 + i * 0.095);
   });
 
-  const shroomtee = makeShirt('shroomtee', 0xfff3d8);
-  const shroomCap = part(shroomtee, new THREE.SphereGeometry(0.12, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0xe52521, 0.18, 0.36, 0);
-  shroomCap.scale.set(0.45, 1, 1);    // flattened onto the chest (+X side)
-  part(shroomtee, new THREE.BoxGeometry(0.05, 0.1, 0.1), 0xffe8c8, 0.19, 0.28, 0);
-  for (const [y, z] of [[0.44, -0.05], [0.42, 0.06], [0.38, 0]]) part(shroomtee, new THREE.IcosahedronGeometry(0.025, 0), 0xffffff, 0.24, y, z);
+  const shroomtee = makeShirt('shroomtee', 0xfff3d8);   // the Pixel Tee (id kept so old saves still work)
+  const pixelHeart = makeStar();
+  pixelHeart.scale.setScalar(0.16);
+  pixelHeart.position.set(0.2, 0.38, 0);
+  pixelHeart.rotation.y = Math.PI / 2;    // a golden pixel star on the chest (+X side)
+  shroomtee.add(pixelHeart);
+  for (const [y, z] of [[0.44, -0.05], [0.42, 0.06], [0.38, 0]]) part(shroomtee, new THREE.IcosahedronGeometry(0.025, 0), 0xff8ad8, 0.24, y, z);
 
   const bolttee = makeShirt('bolttee', 0x23233a);
   const boltSegs = [[0.5, 0.05, 0.5], [0.36, -0.03, -0.5], [0.22, 0.04, 0.5]];
@@ -5012,6 +5085,80 @@ function buildStickman() {
     part(omniCloth, new THREE.OctahedronGeometry(0.065, 0), c, -0.12, y, z);
   }
 
+  // Pants: real trousers around the hips and legs. The hip part lives in the
+  // body group; the leg parts are children of the leg pivots, so they
+  // follow the legs when the stickman runs, swings or dances.
+  const pantsGroups = {};
+  const pantsLegs = {};
+  for (const pants of PANTS) {
+    const group = new THREE.Group();
+    group.visible = false;
+    body.add(group);
+    pantsGroups[pants.id] = group;
+    pantsLegs[pants.id] = [];
+  }
+  function makePants(id, color, legLength = 0.62, beltColor = 0x2a2d45) {
+    const group = pantsGroups[id];
+    part(group, new THREE.CylinderGeometry(0.19, 0.17, 0.26, 6), color, 0, 0.05);        // hips
+    part(group, new THREE.CylinderGeometry(0.195, 0.195, 0.08, 6), beltColor, 0, 0.19);   // waistband
+    for (const leg of [legL, legR]) {
+      const cuff = part(leg, new THREE.CylinderGeometry(0.108, 0.102, legLength, 6), color, 0, -legLength / 2 - 0.02);
+      pantsLegs[id].push(cuff);
+    }
+    return group;
+  }
+  const jeans = makePants('jeans', 0x2861cf);
+  part(jeans, new THREE.BoxGeometry(0.05, 0.06, 0.05), 0xffd21f, 0.19, 0.19, 0);   // buckle
+  const redshorts = makePants('redshorts', 0xef4756, 0.3);
+  for (const leg of [legL, legR]) {
+    const trim = part(leg, new THREE.CylinderGeometry(0.112, 0.112, 0.06, 6), 0xffffff, 0, -0.3);
+    pantsLegs.redshorts.push(trim);
+  }
+  const camo = makePants('camo', 0x4a7a3a);
+  for (const leg of [legL, legR]) for (const y of [-0.2, -0.45]) {
+    const patch = part(leg, new THREE.BoxGeometry(0.05, 0.16, 0.12), 0x2e5a26, 0.1, y, 0.02);
+    pantsLegs.camo.push(patch);
+  }
+  const sporty = makePants('sporty', 0x23233a, 0.3, 0x36ffe1);
+  for (const leg of [legL, legR]) {
+    const stripe = part(leg, new THREE.BoxGeometry(0.05, 0.3, 0.06), 0xff4fd8, 0.1, -0.17, 0);
+    pantsLegs.sporty.push(stripe);
+  }
+  const rainbowPants = makePants('rainbowpants', 0x8f7bff, 0.62, 0xffd21f);
+  [0xef4756, 0xff8a36, 0xffe14d, 0x63c74d, 0x36a8e0].forEach((c, i) => {
+    for (const leg of [legL, legR]) {
+      const band = part(leg, new THREE.CylinderGeometry(0.115, 0.115, 0.09, 6), c, 0, -0.14 - i * 0.11);
+      pantsLegs.rainbowpants.push(band);
+    }
+  });
+  const knightlegs = makePants('knightlegs', 0x9aa8be, 0.66, 0x75819b);
+  for (const leg of [legL, legR]) {
+    const knee = part(leg, new THREE.ConeGeometry(0.09, 0.24, 5), 0xffd21f, 0.14, -0.36, 0);
+    knee.rotation.z = -Math.PI / 2;       // knee spike points forwards (+X)
+    pantsLegs.knightlegs.push(knee);
+  }
+  const starrys = makePants('starrys', 0x35245f, 0.62, 0xb9f6ff);
+  for (const leg of [legL, legR]) for (const y of [-0.22, -0.48]) {
+    const starBit = part(leg, new THREE.OctahedronGeometry(0.07, 0), 0xffe14d, 0.11, y, 0.03);
+    starBit.scale.set(0.5, 1, 1);
+    pantsLegs.starrys.push(starBit);
+  }
+  const astropants = makePants('astropants', 0xf4f7ff, 0.62, 0xff8a36);
+  for (const leg of [legL, legR]) {
+    const stripe = part(leg, new THREE.BoxGeometry(0.05, 0.55, 0.07), 0xff8a36, 0.1, -0.32, 0);
+    pantsLegs.astropants.push(stripe);
+  }
+  const goldpants = makePants('goldpants', 0xffc21a, 0.62, 0x8a5200);
+  part(goldpants, new THREE.OctahedronGeometry(0.09, 0), 0xffe98a, 0.19, 0.1, 0);
+  const omniPants = makePants('omni-pants', 0xffffff, 0.62, 0xffd21f);
+  [0xef4756, 0x63c74d, 0x36a8e0, 0xff4fd8].forEach((c, i) => {
+    for (const leg of [legL, legR]) {
+      const band = part(leg, new THREE.CylinderGeometry(0.115, 0.115, 0.1, 6), c, 0, -0.16 - i * 0.13);
+      pantsLegs['omni-pants'].push(band);
+    }
+  });
+  part(omniPants, new THREE.CylinderGeometry(0.2, 0.2, 0.06, 6), 0xffd21f, 0, -0.06);   // gold hem at the hips
+
   // Scarf: a chain of little boxes trailing from the neck.
   const scarf = new THREE.Group();
   scarf.position.set(0, 0.66, 0);
@@ -5032,7 +5179,7 @@ function buildStickman() {
   }
 
   scene.add(root);
-  return { root, body, armL, armR, legL, legR, scarf, scarfParts, skinParts, scarfMeshes, accessories, visorMesh, haloMesh, gemMesh, wingL: wingPivots.wingL, wingR: wingPivots.wingR, wingMeshes, hatGroups, shirtGroups, shirtSleeves, propellerBlades, capeCloth };
+  return { root, body, armL, armR, legL, legR, scarf, scarfParts, skinParts, scarfMeshes, accessories, visorMesh, haloMesh, gemMesh, wingL: wingPivots.wingL, wingR: wingPivots.wingR, wingMeshes, hatGroups, shirtGroups, shirtSleeves, pantsGroups, pantsLegs, propellerBlades, capeCloth };
 }
 const stickman = buildStickman();
 
@@ -5358,14 +5505,150 @@ const NO_INPUT = { hold: false, move: 0, jumpPressed: false };
 const keys = { hook: new Set(), left: new Set(), right: new Set(), jump: new Set() };
 let pointerHeld = false;
 let inputBlocked = false;        // true right after a restart, until the button is let go
+const touch = { left: false, right: false, hook: false, stick: 0 };   // on-screen controls
+const padState = { hook: false, left: false, right: false };          // physical gamepad (Anbernic etc.)
+const pad = { prev: [], dirHeld: null, dirNextAt: 0 };
+let padFocusEl = null;
+let touchUiOn = false;
+let touchUiManual = false;
+let touchUiShown = false;
+const touchControlsEl = document.getElementById('touch-controls');
+const touchToggleEl = document.getElementById('touch-toggle');
+
+// Gamepad buttons use the standard mapping (works on Anbernic/Linux/Android
+// handhelds and desktop pads): A(0)/RB(5)/RT(7) hold = hook, B(1)/X(2)/Y(3)
+// or D-pad Down(13) = jump (the ↓ jump), D-pad Left/Right (14/15) or the
+// left stick = steer, Start(9) = menu/confirm, Select(8) = shop.
+// In menus, the D-pad / left stick moves a gold highlight and A picks.
+function pollGamepad() {
+  padState.hook = padState.left = padState.right = false;
+  let gp = null;
+  try {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const p of pads) if (p && p.connected) { gp = p; break; }
+  } catch { /* no gamepad API: keyboard/touch still work */ }
+  if (!gp) { pad.prev = []; pad.dirHeld = null; return; }
+  const btn = (i) => Boolean(gp.buttons[i] && gp.buttons[i].pressed);
+  const pressed = [];
+  for (let i = 0; i < gp.buttons.length; i++) pressed[i] = btn(i);
+  const edge = (i) => Boolean(pressed[i] && !pad.prev[i]);
+  const axisX = gp.axes[0] || 0;
+  const axisY = gp.axes[1] || 0;
+  padState.left = btn(14) || axisX < -0.3;
+  padState.right = btn(15) || axisX > 0.3;
+  padState.hook = btn(0) || btn(5) || btn(7);   // A / RB / RT held = hook & swing
+
+  if (edge(0) || edge(5) || edge(7)) {
+    wakeAudio();
+    if (state === 'playing' || state === 'dead' || state === 'won') pressHookButton();
+  }
+  if (edge(1) || edge(2) || edge(3) || btn(13)) {
+    // B / X / Y = jump (edge). D-pad Down is also the ↓ jump while playing.
+    if (state === 'playing' && (edge(1) || edge(2) || edge(3) || edge(13))) { wakeAudio(); input.jumpPressed = true; }
+  }
+  if (edge(9)) {   // Start
+    wakeAudio();
+    if (state === 'won') nextLevel();
+    else if (state === 'playing') showLevelSelect();
+    else if (state === 'shop') closeShop();
+    else if (state !== 'maker') activatePadFocus();
+  }
+  if (edge(8)) {   // Select = shop toggle, like S
+    wakeAudio();
+    if (state === 'shop') closeShop();
+    else if (state === 'menu' || state === 'playing') showShop();
+  }
+
+  if (state === 'playing') {
+    if (padFocusEl) setPadFocus(null);
+  } else if (state !== 'maker') {
+    // Menu navigation: D-pad or left stick moves the gold highlight, A picks, B goes back.
+    let dx = 0, dy = 0;
+    if (btn(14) || axisX < -0.5) dx = -1;
+    if (btn(15) || axisX > 0.5) dx = 1;
+    if (btn(12) || axisY < -0.5) dy = -1;
+    if (btn(13) || axisY > 0.5) dy = 1;
+    const dirKey = (dx || dy) ? dx + ',' + dy : null;
+    const now = performance.now();
+    if (dirKey) {
+      if (pad.dirHeld !== dirKey) { movePadFocus(dx, dy); pad.dirHeld = dirKey; pad.dirNextAt = now + 380; }
+      else if (now >= pad.dirNextAt) { movePadFocus(dx, dy); pad.dirNextAt = now + 140; }
+    } else pad.dirHeld = null;
+    if (edge(0)) activatePadFocus();
+    if (edge(1)) {   // B = back, like Esc
+      if (state === 'shop') closeShop();
+      else if (state !== 'menu') showLevelSelect();
+    }
+  }
+  pad.prev = pressed;
+}
+
+function padFocusables() {
+  const all = document.querySelectorAll('#level-select button, #level-list .level-card, #shop button:not([disabled]), #shop input:not([disabled]), #shop select, #published button:not([disabled]), #overlay button:not(.hidden), #level-maker button:not([disabled])');
+  return [...all].filter((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+  });
+}
+
+function setPadFocus(el) {
+  if (padFocusEl) padFocusEl.classList.remove('gamepad-focus');
+  padFocusEl = el && document.contains(el) ? el : null;
+  if (padFocusEl) {
+    padFocusEl.classList.add('gamepad-focus');
+    padFocusEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+}
+
+function movePadFocus(dx, dy) {
+  const items = padFocusables();
+  if (!items.length) return;
+  const current = padFocusEl && document.contains(padFocusEl) && items.includes(padFocusEl) ? padFocusEl : null;
+  if (!current) {
+    setPadFocus(dy < 0 ? items[items.length - 1] : items[0]);
+    return;
+  }
+  const from = current.getBoundingClientRect();
+  const cx = from.left + from.width / 2, cy = from.top + from.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const el of items) {
+    if (el === current) continue;
+    const r = el.getBoundingClientRect();
+    const ex = r.left + r.width / 2 - cx, ey = r.top + r.height / 2 - cy;
+    const primary = dx !== 0 ? ex * dx : ey * dy;
+    if (primary <= 8) continue;   // must be in the direction pressed
+    const score = primary + Math.abs(dx !== 0 ? ey : ex) * 2.5;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (best) setPadFocus(best);
+}
+
+function activatePadFocus() {
+  wakeAudio();
+  const items = padFocusables();
+  const el = padFocusEl && document.contains(padFocusEl) && items.includes(padFocusEl) ? padFocusEl : items[0];
+  if (!el) return;
+  if (!padFocusEl || padFocusEl !== el) { setPadFocus(el); return; }   // first press highlights, second picks
+  if (el.tagName === 'INPUT' || el.tagName === 'SELECT') el.focus();
+  else el.click();
+}
+
+window.addEventListener('gamepadconnected', (e) => {
+  wakeAudio();
+  showNotice('🎮 Gamepad connected: hold A to hook, B/X/Y to jump, D-pad/stick to steer, Start for menus!', 4);
+});
 
 function readInput() {
-  const held = keys.hook.size > 0 || pointerHeld;
+  pollGamepad();
+  const held = keys.hook.size > 0 || pointerHeld || touch.hook || padState.hook;
   if (!held) inputBlocked = false;
   input.hold = held && !inputBlocked;
-  input.move = (keys.right.size > 0 ? 1 : 0) - (keys.left.size > 0 ? 1 : 0);
+  const goLeft = keys.left.size > 0 || touch.left || touch.stick < -0.35 || padState.left;
+  const goRight = keys.right.size > 0 || touch.right || touch.stick > 0.35 || padState.right;
+  input.move = (goRight ? 1 : 0) - (goLeft ? 1 : 0);
   if (state !== 'playing') input.jumpPressed = false;  // a ↓ tap on a menu/retry screen must not jump after the (re)start
 }
+
 
 function wakeAudio() {           // browsers only allow sound after the player does something
   initAudio();
@@ -5449,8 +5732,79 @@ window.addEventListener('blur', () => {                               // never l
   keys.jump.clear();
   input.jumpPressed = false;
   pointerHeld = false;
+  touch.left = touch.right = touch.hook = false;
+  touch.stick = 0;
 });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// --- On-screen touch controls: D-pad + joystick (left), JUMP + HOOK (right) ---
+function setTouchUi(on) {
+  touchUiOn = Boolean(on);
+  document.body.classList.toggle('touch-on', touchUiOn);
+  if (touchToggleEl) {
+    touchToggleEl.textContent = touchUiOn ? '🎮 Touch: ON' : '🎮 Touch: OFF';
+    touchToggleEl.classList.toggle('off', !touchUiOn);
+  }
+  if (!touchUiOn) {
+    touch.left = touch.right = touch.hook = false;
+    touch.stick = 0;
+    const knob = document.getElementById('touch-stick-knob');
+    if (knob) knob.style.transform = '';
+  }
+}
+if (touchToggleEl) {
+  touchToggleEl.addEventListener('click', () => { wakeAudio(); touchUiManual = true; setTouchUi(!touchUiOn); });
+  // Touch devices get the controls straight away; desktops start with them off.
+  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  setTouchUi(Boolean(coarse || 'ontouchstart' in window));
+}
+window.addEventListener('touchstart', () => { if (!touchUiManual && !touchUiOn) setTouchUi(true); }, { passive: true });
+
+function bindHoldButton(el, setHeld, onDown) {
+  if (!el) return;
+  const down = (e) => {
+    e.preventDefault();
+    wakeAudio();
+    el.classList.add('active');
+    try { el.setPointerCapture(e.pointerId); } catch { /* synthetic pointer: fine */ }
+    setHeld(true);
+    if (onDown) onDown();
+  };
+  const up = () => { el.classList.remove('active'); setHeld(false); };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('lostpointercapture', up);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+bindHoldButton(document.getElementById('touch-left'), (v) => { touch.left = v; });
+bindHoldButton(document.getElementById('touch-right'), (v) => { touch.right = v; });
+bindHoldButton(document.getElementById('touch-hook'), (v) => { touch.hook = v; }, () => pressHookButton());
+bindHoldButton(document.getElementById('touch-jump'), () => {}, () => { if (state === 'playing') input.jumpPressed = true; });
+
+// The joystick: drag the knob left/right to steer (same as the D-pad).
+const stickEl = document.getElementById('touch-stick');
+const stickKnobEl = document.getElementById('touch-stick-knob');
+if (stickEl && stickKnobEl) {
+  let stickPointerId = null;
+  const stickMove = (e) => {
+    const r = stickEl.getBoundingClientRect();
+    const max = Math.max(10, r.width / 2 - 8);
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy);
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    stickKnobEl.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+    touch.stick = dx / max;
+  };
+  const stickEnd = () => { stickPointerId = null; touch.stick = 0; stickKnobEl.style.transform = ''; };
+  stickEl.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); stickPointerId = e.pointerId; try { stickEl.setPointerCapture(e.pointerId); } catch {} stickMove(e); });
+  stickEl.addEventListener('pointermove', (e) => { if (e.pointerId === stickPointerId) stickMove(e); });
+  stickEl.addEventListener('pointerup', stickEnd);
+  stickEl.addEventListener('pointercancel', stickEnd);
+  stickEl.addEventListener('lostpointercapture', stickEnd);
+  stickEl.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 
 // ============================================================
 // 8. GAME LOOP
@@ -5476,6 +5830,7 @@ const hud = {
   shopSkins: document.getElementById('shop-skins'),
   shopHats: document.getElementById('shop-hats'),
   shopShirts: document.getElementById('shop-shirts'),
+  shopPants: document.getElementById('shop-pants'),
   shopDances: document.getElementById('shop-dances'),
   shopMessage: document.getElementById('shop-message'),
   shopSearch: document.getElementById('shop-search'),
@@ -5618,8 +5973,8 @@ function loadProfile() {
   const profile = {
     coins: 0,
     flightPotion: 0,
-    ownedSkins: ['classic'], ownedHats: ['none'], ownedShirts: ['none'], ownedDances: ['cheer'],
-    selectedSkin: 'classic', selectedHat: 'none', selectedShirt: 'none', selectedDance: 'cheer',
+    ownedSkins: ['classic'], ownedHats: ['none'], ownedShirts: ['none'], ownedPants: ['none'], ownedDances: ['cheer'],
+    selectedSkin: 'classic', selectedHat: 'none', selectedShirt: 'none', selectedPants: 'none', selectedDance: 'cheer',
     achievements: [],                                     // trophy ids you have earned (never bought!)
     secretCodeRedeemed: false, secretCodeReward: null,   // the secret code works once, ever
   };
@@ -5715,7 +6070,7 @@ function grantFinalRewards() {
     }
   }
   if (granted.length || achievement) {
-    if (granted.some((item) => SKINS.includes(item) || HATS.includes(item) || SHIRTS.includes(item))) applySkin();
+    if (granted.some((item) => SKINS.includes(item) || HATS.includes(item) || SHIRTS.includes(item) || PANTS.includes(item))) applySkin();
     saveProfile();
   }
   return { items: granted, achievement };
@@ -5773,7 +6128,7 @@ function buyFlightPotion() {
 
 function activateFlightPotion() {
   if (state !== 'playing') return;
-  if (level.jumpOnly) { showNotice('No flying in this level — just running, jumping and swinging! 🍄', 2); sounds.no(); return; }
+  if (level.jumpOnly) { showNotice('No flying in this level — just running, jumping and swinging! 🎮', 2); sounds.no(); return; }
   wakeAudio();
   if (sim.flightTime > 0) { showNotice('Flight Potion is already active!', 1); return; }
   if (profile.flightPotion < 1) { showNotice('No Flight Potion. Buy one or find one rarely in caches!', 2); sounds.no(); return; }
@@ -5809,6 +6164,10 @@ function applySkin() {
   for (const [id, sleeves] of Object.entries(stickman.shirtSleeves)) {
     for (const sleeve of sleeves) sleeve.visible = profile.selectedShirt === id;
   }
+  for (const [id, group] of Object.entries(stickman.pantsGroups)) group.visible = profile.selectedPants === id;
+  for (const [id, parts] of Object.entries(stickman.pantsLegs)) {
+    for (const part of parts) part.visible = profile.selectedPants === id;
+  }
   stickman.visorMesh.material = mat(skin.scarf);
   // Milestone wings have their own colour (gold, fiery orange, cyan...) and
   // glow softly, so each milestone skin has its own wing colour.
@@ -5835,7 +6194,7 @@ function rewardForTime(time, lv = level) {
 
 const CREDITS_HTML = `<span class="credits"><span class="credits-title">CREDITS</span>`
   + `<span class="credit-name">Thurston Beers</span><span class="credit-name">Jacob Beers</span>`
-  + `<span class="made-with">Made with AI</span><span class="made-with">Inspired by Stickman Hook</span><span class="made-with">Inspired by Mario</span></span>`;
+  + `<span class="made-with">Made with AI</span><span class="made-with">Inspired by Stickman Hook</span></span>`;
 
 function showOverlay(title, text, sub, coinText = '') {
   hud.overlayTitle.textContent = title;
@@ -5923,8 +6282,8 @@ function renderLevelCards() {
       + (lv.archers?.length ? `<span class="mechanic">${lv.archers.length} ARCHER${lv.archers.length === 1 ? '' : 'S'}</span>` : '')
       + (lv.moonZones?.length ? `<span class="mechanic">🌙 MOON GRAVITY</span>` : '')
       + (lv[FINAL_LEVEL_FLAG] ? '<span class="mechanic">👑 FINAL LEVEL · EVERYTHING · BEAT IT FOR THE ULTIMATE OUTFIT + ACHIEVEMENT</span>' : '')
-      + (lv.jumpOnly ? '<span class="mechanic">🍄 JUMPING ONLY</span>' : lv.mushroom ? '<span class="mechanic">🍄 MUSHROOM · RUN + JUMP + SWING</span>' : '')
-      + (lv.walkers?.length ? `<span class="mechanic">${lv.walkers.length} STOMPER${lv.walkers.length === 1 ? '' : 'S'}</span>` : '')
+      + (lv.jumpOnly ? '<span class="mechanic">🎮 JUMPING ONLY</span>' : lv.mushroom ? '<span class="mechanic">🎮 INSIDE THE GAME · RUN + JUMP + SWING</span>' : '')
+      + (lv.walkers?.length ? `<span class="mechanic">${lv.walkers.length} GLITCHBUG${lv.walkers.length === 1 ? '' : 'S'}</span>` : '')
       + (lv.slowZones?.length ? `<span class="mechanic">${lv.slowZones.length} SLOW ZONE${lv.slowZones.length === 1 ? '' : 'S'}</span>` : '')
       + (lv.windZones?.length ? `<span class="mechanic">WIND CURRENTS</span>` : '')
       + (lv.coinCaches?.length ? `<span class="mechanic">${lv.coinCaches.length} COIN CACHE${lv.coinCaches.length === 1 ? '' : 'S'}</span>` : '')
@@ -6111,13 +6470,13 @@ function die(reason = 'fall') {
   burst(sim.x, sim.y + 0.8, lavaDeath ? 0xff6a00 : arrowDeath ? 0xff4b4b : walkerDeath ? 0xd94f3d : 0xffffff, 12, 7, 0.6);
   if (lavaDeath || arrowDeath || walkerDeath) burst(sim.x, sim.y + 0.8, 0xffe14d, 10, 9, 0.7);
   showOverlay(
-    lavaDeath ? 'LAVA!' : arrowDeath ? 'ARROW HIT!' : walkerDeath ? 'GRUMBLYSHROOM!' : 'WHOOPS!',
+    lavaDeath ? 'LAVA!' : arrowDeath ? 'ARROW HIT!' : walkerDeath ? 'GLITCHBUG!' : 'WHOOPS!',
     lavaDeath
       ? 'The lava caught you. Keep moving to stay ahead!'
       : arrowDeath
         ? 'An archer caught you. Keep moving or change height to dodge!'
         : walkerDeath
-          ? 'You bumped a grumblyshroom’s side! Stomp it on the cap from above instead.'
+          ? 'You bumped a glitchbug’s side! Stomp it on the back from above instead.'
           : 'You fell into the clouds.',
     `Press ${KEY('SPACE')} or click to try again &nbsp;·&nbsp; ${KEY('L')} levels`,
   );
@@ -6188,7 +6547,7 @@ function handleEvents() {
       if (questionViews[i]) { questionViews[i].bump = 1; questionViews[i].setUsed(); }
       if (b && !level.custom) { profile.coins = clamp(profile.coins + (b.value || 5), 0, 999999); saveProfile(); updateCoinLabels(); }
       if (b) burst(b.x, b.y + 1.4, 0xffd21f, 10, 7, 0.5);
-      showNotice(b && !level.custom ? `? BLOCK! +${b.value || 5} coins` : '? BLOCK!', 1.6);
+      showNotice(b && !level.custom ? `BONUS BLOCK! +${b.value || 5} coins` : 'BONUS BLOCK!', 1.6);
       sounds.bump();
       sounds.coin();
     } else if (e.startsWith('stomp:')) {
@@ -6278,7 +6637,7 @@ function stepGame(dt) {
       runTime += dt;
       // Hardcore lava shares the zone's time scale, so it cannot gain an unfair
       // advantage while the player is in slow motion. The run timer stays real-time.
-      if (hardcoreMode) lavaX += ((level.jumpOnly || level.mushroom) ? HARDCORE.lavaSpeedMario : HARDCORE.lavaSpeed) * dt * sim.timeScale;
+      if (hardcoreMode) lavaX += ((level.jumpOnly || level.mushroom) ? HARDCORE.lavaSpeedGame : HARDCORE.lavaSpeed) * dt * sim.timeScale;
     }
     if (reachedFinish()) win();
     else if (hardcoreMode && sim.x - HARDCORE.touchRadius <= lavaX) die('lava');
@@ -6778,6 +7137,10 @@ function frame(now) {
   lastFrame = now;
   clock += elapsed;
   readInput();
+  if (touchControlsEl) {   // on-screen controls only while playing (menus stay clickable)
+    const showTouch = touchUiOn && (state === 'playing' || state === 'dead' || state === 'won');
+    if (showTouch !== touchUiShown) { touchUiShown = showTouch; touchControlsEl.classList.toggle('hidden', !showTouch); }
+  }
 
   timeLeft += elapsed;
   while (timeLeft >= STEP) {
@@ -6852,13 +7215,13 @@ function frame(now) {
 // --- Shop screen ---
 function colorCss(color) { return '#' + color.toString(16).padStart(6, '0'); }
 
-function miniStick(skin, danceId = '', hatId = 'none', shirtId = 'none') {
+function miniStick(skin, danceId = '', hatId = 'none', shirtId = 'none', pantsId = 'none') {
   const style = `--skin:${colorCss(skin.color)};--scarf:${colorCss(skin.scarf)}`;
   const showAccessory = skin.accessory && (hatId === 'none' || skin.accessory === 'visor' || skin.accessory === 'wings');   // wings + visors work with hats
   const accessory = showAccessory ? `<i class="accessory accessory-${skin.accessory}"></i>` : '';
-  return `<span class="mini-stick skin-${skin.id} ${danceId ? 'dance-' + danceId : ''}" style="${style}" aria-hidden="true">`
+  return `<span class="mini-stick skin-${skin.id} pants-${pantsId} ${danceId ? 'dance-' + danceId : ''}" style="${style}" aria-hidden="true">`
     + '<i class="head"></i><i class="body"></i>'
-    + `<i class="shirt shirt-${shirtId}"></i><i class="scarf"></i>`
+    + `<i class="shirt shirt-${shirtId}"></i><i class="pants"></i><i class="scarf"></i>`
     + '<i class="arm arm-left"></i><i class="arm arm-right"></i>'
     + '<i class="leg leg-left"></i><i class="leg leg-right"></i>' + accessory
     + `<i class="hat hat-${hatId}"></i></span>`;
@@ -6908,6 +7271,7 @@ function renderShop() {
     { ...SHOP_TYPES.Skins, kind: 'Skins', parent: hud.shopSkins },
     { ...SHOP_TYPES.Hats, kind: 'Hats', parent: hud.shopHats },
     { ...SHOP_TYPES.Shirts, kind: 'Shirts', parent: hud.shopShirts },
+    { ...SHOP_TYPES.Pants, kind: 'Pants', parent: hud.shopPants },
     { ...SHOP_TYPES.Dances, kind: 'Dances', parent: hud.shopDances },
   ];
   for (const group of groups) {
@@ -6933,10 +7297,11 @@ function renderShop() {
       const rarity = item.rarity || 'common';
       card.className = `shop-item rarity-${rarity}` + (equipped ? ' equipped' : '') + (locked ? ' locked' : '');
       let preview;
-      if (group.kind === 'Skins') preview = miniStick(item, '', profile.selectedHat, profile.selectedShirt);
-      else if (group.kind === 'Hats') preview = miniStick(selectedSkin, '', item.id, profile.selectedShirt);
-      else if (group.kind === 'Shirts') preview = miniStick(selectedSkin, '', profile.selectedHat, item.id);
-      else preview = miniStick(selectedSkin, item.id, profile.selectedHat, profile.selectedShirt);
+      if (group.kind === 'Skins') preview = miniStick(item, '', profile.selectedHat, profile.selectedShirt, profile.selectedPants);
+      else if (group.kind === 'Hats') preview = miniStick(selectedSkin, '', item.id, profile.selectedShirt, profile.selectedPants);
+      else if (group.kind === 'Shirts') preview = miniStick(selectedSkin, '', profile.selectedHat, item.id, profile.selectedPants);
+      else if (group.kind === 'Pants') preview = miniStick(selectedSkin, '', profile.selectedHat, profile.selectedShirt, item.id);
+      else preview = miniStick(selectedSkin, item.id, profile.selectedHat, profile.selectedShirt, profile.selectedPants);
       const affordNote = !owned && !locked && item.price && profile.coins < item.price ? ` · need ${(item.price - profile.coins).toLocaleString()} more` : '';
       const rarityLabel = item.requiredLevels ? `${item.requiredLevels}-LEVEL MILESTONE`
         : item.finalReward ? '👑 FINAL LEVEL REWARD' : rarity;
@@ -6979,7 +7344,7 @@ function buyOrEquip(kind, id) {
   if (!item) return;
   const owned = profile[type.owned].includes(id);
   if (!owned && item.finalReward) {                    // safety net: the button is disabled too
-    hud.shopMessage.textContent = `👑 ${item.name} cannot be bought! Beat The Everything Fortress (the very last Mushroom level) to earn it forever!`;
+    hud.shopMessage.textContent = `👑 ${item.name} cannot be bought! Beat The Everything Fortress (the very last Game World level) to earn it forever!`;
     sounds.no();
     return;
   }
@@ -7239,10 +7604,10 @@ function starterDraft(kind = 'starter') {
     });
   }
   if (kind === 'mushroom') {
-    // A ready-made mushroom course: ground patios with walkers, brick rows,
-    // ? blocks to headbutt and a trail of coins under the anchors.
+    // A ready-made Game World course: ground patios, pixel block rows and a
+    // trail of gold anchors — no walkers, Bonus Blocks or loose coins.
     return normalizeDraft({
-      ...base, name: 'Mushroom Maker', finish: { x: 150, y: 10 },
+      ...base, name: 'Game World Maker', finish: { x: 150, y: 10 },
       platforms: [
         { x: 26, y: 0, w: 24, kind: 'ground' }, { x: 58, y: 12, w: 10, kind: 'brick' },
         { x: 92, y: 2, w: 24, kind: 'ground' }, { x: 122, y: 14, w: 10, kind: 'brick' },
@@ -7250,20 +7615,6 @@ function starterDraft(kind = 'starter') {
       anchors: [
         { x: 10, y: 13 }, { x: 23, y: 16 }, { x: 36, y: 14 }, { x: 49, y: 17 }, { x: 62, y: 15 },
         { x: 75, y: 18 }, { x: 88, y: 16 }, { x: 101, y: 19 }, { x: 114, y: 17 }, { x: 127, y: 20 }, { x: 140, y: 18 },
-      ],
-      walkers: [
-        { x: 24, y: 0, range: 8, speed: 3, direction: -1 },
-        { x: 94, y: 2, range: 9, speed: 3.6, direction: 1 },
-      ],
-      questionBlocks: [
-        { x: 30, y: 4.3, w: 2.3, h: 2.3, value: 5 },
-        { x: 55, y: 13.2, w: 2.3, h: 2.3, value: 5 },
-        { x: 96, y: 6.3, w: 2.3, h: 2.3, value: 5 },
-      ],
-      coins: [
-        { x: 18, y: 1.9 }, { x: 22, y: 1.9 }, { x: 26, y: 1.9 }, { x: 30, y: 1.9 },
-        { x: 68, y: 10 }, { x: 72, y: 9 }, { x: 76, y: 10 },
-        { x: 86, y: 3.9 }, { x: 90, y: 3.9 }, { x: 94, y: 3.9 }, { x: 98, y: 3.9 },
       ],
       pads: [{ x: 92, y: 2, w: 9 }],
     });
@@ -7326,7 +7677,7 @@ function draftToLevel(draftRaw, publishedInfo = null) {
         : rises ? 'This level climbs UP! Swing anchor to anchor into the sky and reach the FINISH high above!'
           : drops ? 'This level drops DOWN! Dive from anchor to anchor and swoop into the FINISH far below!'
             : d.moonZones.length ? 'My level has 🌙 MOON GRAVITY zones! Inside them gravity is weak — you float!'
-            : (d.walkers.length || d.questionBlocks.length) ? 'My mushroom level! Stomp grumblyshrooms on their caps, headbutt ? blocks and grab the coins!'
+            : (d.walkers.length || d.questionBlocks.length) ? 'My Game World level! Stomp glitchbugs on their backs, bonk Bonus Blocks from below and grab the coins!'
             : d.portals.length ? 'My level has MAGIC PORTALS! Fly into a ring, pop out of its twin!'
               : 'My own level! Swing from the gold anchors to FINISH!',
     castle: d.castle, snowy: d.snowy, snowDensity: d.snowy ? 0.75 : 0, theme,
@@ -7642,19 +7993,23 @@ function drawMaker() {
     ctx.fillText('?', r.x + r.w / 2, r.y + r.h / 2 + 1);
     ctx.textBaseline = 'alphabetic';
   }
-  // grumblyshroom walkers (with their patrol faded in underneath)
+  // glitchbug walkers (with their patrol faded in underneath)
   makerDraft.walkers.forEach((w, wi) => {
-    const capColors = ['#b5651d', '#d94f3d', '#8a5fb8'];
+    const shellColors = ['#ff4fd8', '#ff8a36', '#8f7bff'];
     const a1 = makerWorldToScreen(w.x - w.range, w.y), a2 = makerWorldToScreen(w.x + w.range, w.y);
     ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(a1.x, a1.y + 3); ctx.lineTo(a2.x, a2.y + 3); ctx.stroke();
     const p = makerWorldToScreen(w.x, w.y);
-    ctx.fillStyle = '#f3e5c8'; ctx.fillRect(p.x - 0.5 * s, p.y - 0.85 * s, 1 * s, 0.85 * s);
-    ctx.fillStyle = capColors[wi % capColors.length];
-    ctx.beginPath(); ctx.arc(p.x, p.y - 0.85 * s, 0.95 * s, Math.PI, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(p.x - 0.3 * s, p.y - 1.25 * s, Math.max(2, 0.16 * s), 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(p.x + 0.35 * s, p.y - 1.05 * s, Math.max(2, 0.13 * s), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = shellColors[wi % shellColors.length];
+    ctx.fillRect(p.x - 0.95 * s, p.y - 1.2 * s, 1.9 * s, 1.05 * s);   // boxy bug body
+    ctx.fillStyle = '#2a2d45';
+    ctx.fillRect(p.x - 0.75 * s, p.y - 1.35 * s, 1.5 * s, 0.18 * s);  // dark back plate
+    ctx.fillStyle = '#ffffff';                                       // big eyes
+    ctx.beginPath(); ctx.arc(p.x - 0.42 * s, p.y - 0.72 * s, Math.max(2, 0.2 * s), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x + 0.42 * s, p.y - 0.72 * s, Math.max(2, 0.2 * s), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#2a2d45'; ctx.lineWidth = 2;                  // antennae
+    ctx.beginPath(); ctx.moveTo(p.x - 0.6 * s, p.y - 1.35 * s); ctx.lineTo(p.x - 0.8 * s, p.y - 1.7 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.x + 0.6 * s, p.y - 1.35 * s); ctx.lineTo(p.x + 0.8 * s, p.y - 1.7 * s); ctx.stroke();
   });
   // archers
   for (const a of makerDraft.archers) {
@@ -7873,7 +8228,7 @@ function refreshMakerProps() {
     makerPropsEl.innerHTML = '<p class="maker-prop-note">Click something with the ✋ Select tool to move it or change its settings here.</p>';
     return;
   }
-  const names = { start: 'START flag', finish: 'FINISH gate', anchor: 'Anchor ◆', platform: 'Platform', pad: 'Trampoline', boost: 'Boost ring', wind: 'Wind zone', slow: 'Slow-mo zone', moon: 'Moon gravity 🌙', cache: 'Coin cache', archer: 'Archer', zipline: 'Zipline', portal: 'Magic portal 🔮', walker: 'Grumblyshroom 🍄', coin: 'Coin', question: '? Block' };
+  const names = { start: 'START flag', finish: 'FINISH gate', anchor: 'Anchor ◆', platform: 'Platform', pad: 'Trampoline', boost: 'Boost ring', wind: 'Wind zone', slow: 'Slow-mo zone', moon: 'Moon gravity 🌙', cache: 'Coin cache', archer: 'Archer', zipline: 'Zipline', portal: 'Magic portal 🔮', walker: 'Glitchbug 👾', coin: 'Coin', question: 'Bonus Block ★' };
   let html = `<p class="maker-prop-note"><b style="color:#ffe45c">${names[makerSel.type]}</b> — drag it to move it.</p>`;
   if (makerSel.type === 'zipline') {
     const len = Math.round(Math.hypot(obj.end.x - obj.start.x, obj.end.y - obj.start.y));
@@ -7892,8 +8247,8 @@ function refreshMakerProps() {
     html += '<label>Platform look</label><select data-field="kind">'
       + `<option value="normal" ${kindValue === 'normal' ? 'selected' : ''}>🌿 Normal island</option>`
       + `<option value="ground" ${kindValue === 'ground' ? 'selected' : ''}>🟧 Ground block</option>`
-      + `<option value="brick" ${kindValue === 'brick' ? 'selected' : ''}>🧱 Brick row</option>`
-      + `<option value="pipe" ${kindValue === 'pipe' ? 'selected' : ''}>🟢 Pipe (about 5 wide looks best)</option>`
+      + `<option value="brick" ${kindValue === 'brick' ? 'selected' : ''}>🟪 Pixel block row</option>`
+      + `<option value="pipe" ${kindValue === 'pipe' ? 'selected' : ''}>🛢️ Data tube (about 5 wide looks best)</option>`
       + `<option value="block" ${kindValue === 'block' ? 'selected' : ''}>🟨 Solid blocks</option></select>`;
   }
   if (makerSel.type === 'pad') html += makerRangeRow('How wide?', 'w', 3, 20, 1, obj.w);
@@ -7916,7 +8271,7 @@ function refreshMakerProps() {
       + `<option value="1" ${obj.direction === 1 ? 'selected' : ''}>Right →</option></select>`
       + makerRangeRow('Patrol range (each way)', 'range', 1, 24, 0.5, obj.range)
       + makerRangeRow('Walking speed', 'speed', 0.5, 9, 0.1, obj.speed)
-      + '<p class="maker-prop-note">Place it ON a platform top. Stomp its cap to bounce (holding SPACE bounces higher); its sides end the run!</p>';
+      + '<p class="maker-prop-note">Place it ON a platform top. Stomp its back to bounce (holding SPACE bounces higher); its sides end the run!</p>';
   }
   if (makerSel.type === 'question') html += makerRangeRow('Coins inside', 'value', 1, 50, 1, obj.value) + '<p class="maker-prop-note">Headbutt it from below to collect!</p>';
   if (makerSel.type === 'coin') html += '<p class="maker-prop-note">A loose coin worth 1. Fly through it to collect!</p>';
@@ -8206,7 +8561,7 @@ function publishedBadges(draft) {
   if (draft.windZones?.length) badges.push('WIND CURRENTS');
   if (draft.slowZones?.length) badges.push(`${draft.slowZones.length} SLOW ZONE${draft.slowZones.length === 1 ? '' : 'S'}`);
   if (draft.moonZones?.length) badges.push('🌙 MOON GRAVITY');
-  if (draft.walkers?.length) badges.push(`🍄 ${draft.walkers.length} STOMPER${draft.walkers.length === 1 ? '' : 'S'}`);
+  if (draft.walkers?.length) badges.push(`👾 ${draft.walkers.length} GLITCHBUG${draft.walkers.length === 1 ? '' : 'S'}`);
   if (draft.questionBlocks?.length) badges.push(`? ${draft.questionBlocks.length} BLOCK${draft.questionBlocks.length === 1 ? '' : 'S'}`);
   if (draft.coins?.length) badges.push(`🪙 ${draft.coins.length} COINS`);
   if (draft.archers?.length) badges.push(`${draft.archers.length} ARCHER${draft.archers.length === 1 ? '' : 'S'}`);
