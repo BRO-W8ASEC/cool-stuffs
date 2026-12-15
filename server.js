@@ -106,6 +106,7 @@ function cleanDraft(input) {
     windZones: list('windZones', (z) => ({ x: num(z.x, 0), y: num(z.y, 12), w: clampNum(z.w, 20, 4, 60), h: clampNum(z.h, 30, 4, 60), forceX: num(z.forceX, 8), forceY: num(z.forceY, 52) })),
     slowZones: list('slowZones', (z) => ({ x: num(z.x, 0), y: num(z.y, 12), w: clampNum(z.w, 26, 4, 60), h: clampNum(z.h, 32, 4, 60), scale: clampNum(z.scale, 0.45, 0.1, 1) })),
     moonZones: list('moonZones', (z) => ({ x: num(z.x, 0), y: num(z.y, 12), w: clampNum(z.w, 30, 4, 60), h: clampNum(z.h, 26, 4, 60), scale: clampNum(z.scale, 0.32, 0.08, 1) })),
+    blackHoles: list('blackHoles', (h) => ({ x: num(h.x, 0), y: num(h.y, 12), radius: clampNum(h.radius, 20, 6, 40), core: clampNum(h.core, 2.1, 1, 5), strength: clampNum(h.strength, 120, 20, 300) })),
     coinCaches: list('coinCaches', (c) => ({ x: num(c.x, 0), y: num(c.y, 0), value: clampNum(num(c.value, 25), 25, 0, 999) })),
     walkers: list('walkers', (w) => ({ x: num(w.x, 0), y: num(w.y, 0), range: clampNum(w.range, 6, 1, 30), speed: clampNum(w.speed, 3.2, 0.5, 10), direction: w.direction === 1 ? 1 : -1, value: 5 })),
     coins: list('coins', (c) => ({ x: num(c.x, 0), y: num(c.y, 2), value: 1 })),

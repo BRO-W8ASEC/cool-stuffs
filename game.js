@@ -7801,7 +7801,7 @@ function makerPoint(p, fallback) { return { x: makerNum(p && p.x, fallback.x), y
 const MAKER_LISTS = {
   anchor: 'anchors', platform: 'platforms', pad: 'pads', boost: 'boosts',
   wind: 'windZones', slow: 'slowZones', moon: 'moonZones', cache: 'coinCaches', archer: 'archers', zipline: 'ziplines', portal: 'portals',
-  walker: 'walkers', coin: 'coins', question: 'questionBlocks',
+  walker: 'walkers', coin: 'coins', question: 'questionBlocks', blackhole: 'blackHoles',
 };
 
 // Clean up any draft (from a save file or a template) so every field exists
@@ -7832,6 +7832,7 @@ function normalizeDraft(input) {
     windZones: list('windZones', (z) => ({ x: makerNum(z.x, 0), y: makerNum(z.y, 12), w: clamp(makerNum(z.w, 20), 4, 60), h: clamp(makerNum(z.h, 30), 4, 60), forceX: makerNum(z.forceX, 8), forceY: makerNum(z.forceY, 52) })),
     slowZones: list('slowZones', (z) => ({ x: makerNum(z.x, 0), y: makerNum(z.y, 12), w: clamp(makerNum(z.w, 26), 4, 60), h: clamp(makerNum(z.h, 32), 4, 60), scale: clamp(makerNum(z.scale, 0.45), 0.1, 1) })),
     moonZones: list('moonZones', (z) => ({ x: makerNum(z.x, 0), y: makerNum(z.y, 12), w: clamp(makerNum(z.w, 30), 4, 60), h: clamp(makerNum(z.h, 26), 4, 60), scale: clamp(makerNum(z.scale, 0.32), 0.08, 1) })),
+    blackHoles: list('blackHoles', (h) => ({ x: makerNum(h.x, 0), y: makerNum(h.y, 12), radius: clamp(makerNum(h.radius, 20), 6, 40), core: clamp(makerNum(h.core, 2.1), 1, 5), strength: clamp(makerNum(h.strength, 120), 20, 300) })),
     coinCaches: list('coinCaches', (c) => ({ x: makerNum(c.x, 0), y: makerNum(c.y, 0), value: clamp(Math.round(makerNum(c.value, 25)), 0, 999) })),
     walkers: list('walkers', (w) => ({ x: makerNum(w.x, 0), y: makerNum(w.y, 0), range: clamp(makerNum(w.range, 6), 1, 30), speed: clamp(makerNum(w.speed, 3.2), 0.5, 10), direction: w.direction === 1 ? 1 : -1, value: 5 })),
     coins: list('coins', (c) => ({ x: makerNum(c.x, 0), y: makerNum(c.y, 2), value: 1 })),
@@ -7921,6 +7922,7 @@ function starterDraft(kind = 'starter') {
         { x: 75, y: 18 }, { x: 88, y: 16 }, { x: 101, y: 19 }, { x: 114, y: 17 }, { x: 127, y: 20 }, { x: 140, y: 18 },
       ],
       pads: [{ x: 92, y: 2, w: 9 }],
+      blackHoles: [{ x: 75, y: 11, radius: 20, core: 2.1, strength: 120 }],
     });
   }
   if (kind === 'snow') {
@@ -7980,6 +7982,7 @@ function draftToLevel(draftRaw, publishedInfo = null) {
       : d.snowy ? 'My snowy level! Ride the WIND CURRENTS up and forwards!'
         : rises ? 'This level climbs UP! Swing anchor to anchor into the sky and reach the FINISH high above!'
           : drops ? 'This level drops DOWN! Dive from anchor to anchor and swoop into the FINISH far below!'
+            : d.blackHoles.length ? 'My level has a 🕳️ BLACK HOLE! Its gravity pulls you in — orbit it, or dive at the core to slingshot out!'
             : d.moonZones.length ? 'My level has 🌙 MOON GRAVITY zones! Inside them gravity is weak — you float!'
             : (d.walkers.length || d.questionBlocks.length) ? 'My Game World level! Stomp glitchbugs on their backs, bonk Bonus Blocks from below and grab the coins!'
             : d.portals.length ? 'My level has MAGIC PORTALS! Fly into a ring, pop out of its twin!'
@@ -7993,7 +7996,7 @@ function draftToLevel(draftRaw, publishedInfo = null) {
       { x: d.finish.x, y: d.finish.y, w: 36 },
     ],
     anchors: d.anchors, pads: d.pads, boosts: d.boosts,
-    windZones: d.windZones, slowZones: d.slowZones, moonZones: d.moonZones, coinCaches: d.coinCaches, archers: d.archers,
+    windZones: d.windZones, slowZones: d.slowZones, moonZones: d.moonZones, blackHoles: d.blackHoles, coinCaches: d.coinCaches, archers: d.archers,
     walkers: d.walkers, questionBlocks: d.questionBlocks, coins: d.coins,
     ziplines: d.ziplines.map((z) => ({ start: { ...z.start }, end: { ...z.end }, startBaseY: z.start.y - 10, endBaseY: z.end.y - 10, radius: 5 })),
     portals: d.portals.map((p) => ({ a: { ...p.a }, b: { ...p.b }, radius: p.radius })),
@@ -8062,6 +8065,7 @@ function makerFitView() {
   for (const c of makerDraft.coins) add(c.x, c.y);
   for (const b of makerDraft.questionBlocks) { add(b.x - 1.2, b.y - 1.2); add(b.x + 1.2, b.y + 1.2); }
   for (const key of ['windZones', 'slowZones', 'moonZones']) for (const z of makerDraft[key]) { add(z.x - z.w / 2, z.y - z.h / 2); add(z.x + z.w / 2, z.y + z.h / 2); }
+  for (const h of makerDraft.blackHoles) { add(h.x - h.radius, h.y - h.radius); add(h.x + h.radius, h.y + h.radius); }
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
   minX -= 14; maxX += 14; minY -= 10; maxY += 12;
@@ -8103,6 +8107,7 @@ function makerBBox(type, obj) {
     case 'coin': return { cx: obj.x, cy: obj.y, w: 1.4, h: 1.4 };
     case 'question': return { cx: obj.x, cy: obj.y, w: obj.w || 2.3, h: obj.h || 2.3 };
     case 'wind': case 'slow': case 'moon': return { cx: obj.x, cy: obj.y, w: obj.w, h: obj.h };
+    case 'blackhole': return { cx: obj.x, cy: obj.y, w: obj.radius * 2, h: obj.radius * 2 };
     case 'cache': return { cx: obj.x, cy: obj.y + 0.5, w: 3.2, h: 2.8 };
     case 'archer': return { cx: obj.x, cy: obj.y + 1.1, w: 3.6, h: 4.6 };
     case 'zipline': return { cx: (obj.start.x + obj.end.x) / 2, cy: (obj.start.y + obj.end.y) / 2, w: Math.abs(obj.end.x - obj.start.x) + 2, h: Math.abs(obj.end.y - obj.start.y) + 2 };
@@ -8178,6 +8183,23 @@ function drawMaker() {
       ctx.lineTo(c.x + Math.cos(a) * 0.8 * s, c.y - Math.sin(a) * 0.8 * s);
       ctx.stroke();
     }
+  }
+  // black holes: pull circle, black core, glowing rim and a swirl arc
+  for (const h of makerDraft.blackHoles) {
+    const c = makerWorldToScreen(h.x, h.y);
+    const rr = Math.max(10, h.radius * s), cr = Math.max(4, h.core * s);
+    ctx.fillStyle = 'rgba(90,42,255,0.16)';
+    ctx.beginPath(); ctx.arc(c.x, c.y, rr, 0, Math.PI * 2); ctx.fill();
+    ctx.setLineDash([6, 5]); ctx.strokeStyle = '#b79aff'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(c.x, c.y, rr, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#ff9d5c'; ctx.lineWidth = Math.max(2, 0.2 * s);
+    ctx.beginPath(); ctx.arc(c.x, c.y, cr * 1.9, 0.4, 2.8); ctx.stroke();
+    ctx.beginPath(); ctx.arc(c.x, c.y, cr * 1.9, 3.6, 5.6); ctx.stroke();
+    ctx.fillStyle = '#050510';
+    ctx.beginPath(); ctx.arc(c.x, c.y, cr * 0.75, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#c368ff'; ctx.lineWidth = Math.max(2, 0.22 * s);
+    ctx.beginPath(); ctx.arc(c.x, c.y, cr, 0, Math.PI * 2); ctx.stroke();
   }
   // ziplines
   for (const z of makerDraft.ziplines) {
@@ -8372,6 +8394,7 @@ function makerHitTest(w) {
     || tryList('pad', (p) => Math.abs(w.x - p.x) <= p.w / 2 && w.y >= p.y - 1.1 && w.y <= p.y + 0.4)
     || tryList('portal', (p) => makerDistPx(w.x, w.y, p.a.x, p.a.y) < Math.max(near, p.radius * makerView.scale) || makerDistPx(w.x, w.y, p.b.x, p.b.y) < Math.max(near, p.radius * makerView.scale))
     || tryList('zipline', (z) => makerSegmentPx(z, w.x, w.y) < near)
+    || tryList('blackhole', (h) => makerDistPx(w.x, w.y, h.x, h.y) < Math.max(near, h.radius * makerView.scale))
     || tryList('wind', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
     || tryList('slow', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
     || tryList('moon', (z) => Math.abs(w.x - z.x) <= z.w / 2 && Math.abs(w.y - z.y) <= z.h / 2)
@@ -8389,6 +8412,7 @@ function makerCreateAt(tool, p) {
     wind: () => ({ x: p.x, y: p.y, w: 20, h: 30, forceX: 8, forceY: 52 }),
     slow: () => ({ x: p.x, y: p.y, w: 26, h: 32, scale: 0.45 }),
     moon: () => ({ x: p.x, y: p.y, w: 30, h: 26, scale: 0.32 }),
+    blackhole: () => ({ x: p.x, y: p.y, radius: 20, core: 2.1, strength: 120 }),
     cache: () => ({ x: p.x, y: p.y, value: 25 }),
     walker: () => ({ x: p.x, y: p.y, range: 6, speed: 3.2, direction: -1, value: 5 }),
     coin: () => ({ x: p.x, y: p.y, value: 1 }),
@@ -8532,7 +8556,7 @@ function refreshMakerProps() {
     makerPropsEl.innerHTML = '<p class="maker-prop-note">Click something with the ✋ Select tool to move it or change its settings here.</p>';
     return;
   }
-  const names = { start: 'START flag', finish: 'FINISH gate', anchor: 'Anchor ◆', platform: 'Platform', pad: 'Trampoline', boost: 'Boost ring', wind: 'Wind zone', slow: 'Slow-mo zone', moon: 'Moon gravity 🌙', cache: 'Coin cache', archer: 'Archer', zipline: 'Zipline', portal: 'Magic portal 🔮', walker: 'Glitchbug 👾', coin: 'Coin', question: 'Bonus Block ★' };
+  const names = { start: 'START flag', finish: 'FINISH gate', anchor: 'Anchor ◆', platform: 'Platform', pad: 'Trampoline', boost: 'Boost ring', wind: 'Wind zone', slow: 'Slow-mo zone', moon: 'Moon gravity 🌙', blackhole: 'Black hole 🕳️', cache: 'Coin cache', archer: 'Archer', zipline: 'Zipline', portal: 'Magic portal 🔮', walker: 'Glitchbug 👾', coin: 'Coin', question: 'Bonus Block ★' };
   let html = `<p class="maker-prop-note"><b style="color:#ffe45c">${names[makerSel.type]}</b> — drag it to move it.</p>`;
   if (makerSel.type === 'zipline') {
     const len = Math.round(Math.hypot(obj.end.x - obj.start.x, obj.end.y - obj.start.y));
@@ -8568,6 +8592,7 @@ function refreshMakerProps() {
   if (makerSel.type === 'wind') html += makerRangeRow('Width', 'w', 4, 50, 1, obj.w) + makerRangeRow('Height', 'h', 6, 50, 1, obj.h) + makerRangeRow('Push rightwards', 'forceX', -20, 25, 1, obj.forceX) + makerRangeRow('Lift upwards', 'forceY', -10, 70, 1, obj.forceY);
   if (makerSel.type === 'slow') html += makerRangeRow('How slow? (smaller = slower)', 'scale', 0.15, 0.9, 0.05, obj.scale) + makerRangeRow('Width', 'w', 6, 50, 1, obj.w) + makerRangeRow('Height', 'h', 8, 50, 1, obj.h);
   if (makerSel.type === 'moon') html += makerRangeRow('Gravity here? (smaller = floatier)', 'scale', 0.12, 0.8, 0.02, obj.scale) + makerRangeRow('Width', 'w', 6, 55, 1, obj.w) + makerRangeRow('Height', 'h', 8, 50, 1, obj.h);
+  if (makerSel.type === 'blackhole') html += makerRangeRow('Pull zone size (how far its gravity reaches)', 'radius', 6, 40, 1, obj.radius) + makerRangeRow('Pull strength (bigger = stronger pull)', 'strength', 20, 300, 5, obj.strength) + makerRangeRow('Core size (dive inside it to slingshot out)', 'core', 1, 5, 0.1, obj.core) + '<p class="maker-prop-note">Fly close to orbit it — or dive at the glowing core to get flung out at high speed!</p>';
   if (makerSel.type === 'cache') html += makerRangeRow('Coins inside', 'value', 5, 200, 5, obj.value);
   if (makerSel.type === 'walker') {
     html += `<label>First direction…</label><select data-field="direction">`
@@ -8865,6 +8890,7 @@ function publishedBadges(draft) {
   if (draft.windZones?.length) badges.push('WIND CURRENTS');
   if (draft.slowZones?.length) badges.push(`${draft.slowZones.length} SLOW ZONE${draft.slowZones.length === 1 ? '' : 'S'}`);
   if (draft.moonZones?.length) badges.push('🌙 MOON GRAVITY');
+  if (draft.blackHoles?.length) badges.push('🕳️ BLACK HOLES');
   if (draft.walkers?.length) badges.push(`👾 ${draft.walkers.length} GLITCHBUG${draft.walkers.length === 1 ? '' : 'S'}`);
   if (draft.questionBlocks?.length) badges.push(`? ${draft.questionBlocks.length} BLOCK${draft.questionBlocks.length === 1 ? '' : 'S'}`);
   if (draft.coins?.length) badges.push(`🪙 ${draft.coins.length} COINS`);
