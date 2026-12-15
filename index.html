@@ -55,6 +55,8 @@
   #touch-toggle.off { opacity: 0.55; }
   body.touch-on #speedo { display: none; }
   body.touch-on #hint { bottom: 128px; }
+  #rotate-hint { display: none; position: absolute; top: 104px; left: 50%; transform: translateX(-50%); padding: 6px 14px; font-size: 15px; font-weight: 900; color: #1b2a6b; background: rgba(255, 228, 92, 0.92); border: 2px solid #1b2a6b; border-radius: 20px; white-space: nowrap; }
+  @media (orientation: portrait) and (max-width: 760px) { #rotate-hint { display: block; } }
   .gamepad-focus { outline: 4px solid #ffe45c !important; outline-offset: 2px; filter: brightness(1.15); }
   #best { position: absolute; top: 20px; right: 22px; font-size: 20px; font-weight: 800; color: #ffe45c; }
   .coin { display: inline-block; box-sizing: border-box; width: 0.85em; height: 0.85em; margin-right: 0.25em; border-radius: 50%; border: 0.12em solid #1b2a6b; background: radial-gradient(circle at 35% 35%, #fff6b0, #ffc21a 60%, #d99400); vertical-align: -0.08em; }
@@ -486,6 +488,7 @@
     </div>
   </div>
   <button id="touch-toggle" type="button">🎮 Touch: ON</button>
+  <div id="rotate-hint">⟳ Rotate your phone sideways for a bigger view!</div>
   <div id="overlay" class="hidden">
     <h1 id="overlay-title"></h1>
     <p id="overlay-text"></p>

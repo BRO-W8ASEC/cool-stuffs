@@ -54,7 +54,7 @@ do not change the live game.
 | `1`, `2`, ... | Pick that level (locked levels say no) |
 | `N` | Music on / off |
 | `M` | Mute all sound |
-| **Touch controls** | On phones/tablets/handhelds: **◀ ▶ D-pad** and a draggable **joystick** (bottom-left) steer, **HOOK** (bottom-right, hold) swings, **JUMP ↓** jumps. Tap the 🎮 button (top-left) to show/hide them. Touching the screen elsewhere also hooks. |
+| **Touch controls** | On phones/tablets/handhelds: **◀ ▶ D-pad** and a draggable **joystick** (bottom-left) steer, **HOOK** (bottom-right, hold) swings, **JUMP ↓** jumps. Tap the 🎮 button (top-left) to show/hide them. Touching the screen elsewhere also hooks. Portrait phones get a closer camera (so the stickman stays readable), a rotate-for-a-bigger-view hint, and scaled lookahead; landscape is unchanged and best. |
 | **Gamepad** (incl. Anbernic & other handhelds) | A trusted gamepad works in any browser: hold **A / RB / RT** to hook, **B / X / Y** or D-pad Down to jump, **D-pad ←/→** or the **left stick** to steer, **Start** for menus/next level, **Select** for the shop. In menus the D-pad/stick moves a gold highlight and **A** picks, **B** goes back. |
 
 ## Levels

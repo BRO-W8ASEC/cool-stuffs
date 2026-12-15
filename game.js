@@ -3475,7 +3475,12 @@ function createCameraRig(level) {
 }
 
 function updateCameraRig(cam, sim, level, dt) {
-  const targetX = sim.x + 7 + clamp(sim.vx * 0.22, -6, 10);   // look ahead in the direction of travel
+  // Look ahead, scaled to how much width the screen can show: on narrow
+  // (portrait) screens a fixed +7 lookahead would push the stickman off
+  // the left edge, because less course fits on screen.
+  const halfW = viewHalfHeight * camera.aspect;
+  const lookAhead = Math.min(clamp(halfW * 0.38, 3, 10) + clamp(sim.vx * 0.18, -3, 6), Math.max(1.5, halfW * 0.75));
+  const targetX = sim.x + lookAhead;   // look ahead in the direction of travel
   const targetY = Math.max(level.camMinY, sim.y + 4);           // keep some sky above the stickman
   const rateY = targetY > cam.y ? 5 : 3.5;                      // follow quickly upwards, slower downwards
   cam.x += (targetX - cam.x) * (1 - Math.exp(-6 * dt));
@@ -7117,10 +7122,16 @@ function resize() {
   const scale = Math.min(1, RETRO_HEIGHT / h);                 // never draw more pixels than the retro height
   renderer.setSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), false);
   camera.aspect = w / h;
-  // On narrow (portrait) screens move the camera back so the same width of level stays visible.
+  // On narrow (portrait) screens, move back a little so more of the course
+  // fits widthways — but only a little: fully matching the landscape width
+  // made portrait phones pull the camera ~100 units back, leaving the
+  // stickman about 13 pixels tall (invisible!). Cap the height instead: the
+  // character stays readable, the camera lookahead shrinks to fit, and a
+  // "rotate your phone" hint shows in portrait. Landscape is unchanged.
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-  viewDistance = Math.max(CAMERA_DISTANCE, 19 / (tanHalf * camera.aspect));
-  viewHalfHeight = tanHalf * viewDistance;
+  const halfHeightForWidth = 19 / Math.max(0.2, camera.aspect);
+  viewHalfHeight = Math.min(Math.max(tanHalf * CAMERA_DISTANCE, halfHeightForWidth), 17.5);
+  viewDistance = viewHalfHeight / tanHalf;
   camera.position.z = viewDistance;
   camera.updateProjectionMatrix();
 }
