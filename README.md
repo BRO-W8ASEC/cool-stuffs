@@ -220,9 +220,14 @@ trampolines, and stronger wind/moon effects — with the finale packing 62 ancho
 10 archers. The usual gadgets join in gradually, the same way they do in the main adventure:
 
 - **Boost rings** (from level 204), **archers** (from 203), **magic portals** (from 205),
+  **black holes** (from 206) — gravity wells that pull you into an orbit, with a
+  slingshot bounce if you dive at the core,
   **ziplines** and **moon gravity** (from 207/208), **wind currents** (from 209) and
   **slow zones** (from 210) — plus trampolines and coin caches floating along the route
   in almost every level. The extreme half of the set mixes them all harder.
+- **Wrapping rope** (every level): if your taut rope line would cut through an
+  island, it catches the island's corner and bends there — swing around the corner
+  and it unwraps itself. The rope is drawn bent, and your swing pivots on the corner.
 - **Jump is the same as every other level:** ↓ (or the on-screen/gamepad jump button)
   jumps — on the ground, off a swing/zipline, or once in mid-air — and holding
   SPACE/mouse/touch grabs hooks. No special jump rules in the Game World.
@@ -230,7 +235,7 @@ trampolines, and stronger wind/moon effects — with the finale packing 62 ancho
 ### 👑 The Everything Fortress (Level 251)
 
 The last Game World level throws **everything** in at once: a zipline, portals, boost rings,
-wind currents, moon gravity, slow zones, 10 archers, trampolines and eight treasure
+wind currents, moon gravity, slow zones, 3 black holes, 10 archers, trampolines and eight treasure
 chests. It is the hardest level in the game — but beating it grants the ultimate unbuyable
 outfit (**KING OF EVERYTHING** skin, **Crown of Everything** hat, **Regalia of Everything**
 shirt, **Pants of Everything** pants and dance, all auto-equipped) plus the

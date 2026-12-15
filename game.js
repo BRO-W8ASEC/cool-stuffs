@@ -2754,12 +2754,33 @@ function makeMushroomLevels() {
       coinCaches.push({ x: round1(a.x + 3), y: round1(a.y - 7), value: 25 + Math.floor(difficulty * 6) * 5 });
     }
 
+    // Black holes from level 206 on: gravity wells straddling the swing
+    // route. Fly past for an orbit, or dive at the core for a slingshot.
+    const blackHoles = [];
+    if (index >= 5) {
+      const holeCount = isFinalLevel ? 3 : index >= 20 && index % 3 === 0 ? 2 : 1;
+      for (let k = 0; k < holeCount; k++) {
+        let placed = null;
+        for (let attempt = 0; attempt < 8 && !placed; attempt++) {
+          const frac = (k + 1) / (holeCount + 1);
+          const ai = 3 + ((Math.floor(frac * (count - 9)) + attempt * 2) % Math.max(4, count - 8));
+          const a2 = anchors[Math.min(count - 5, ai)];
+          const cand = { x: round1(a2.x + 2), y: round1(a2.y - 5) };
+          let clear = true;
+          for (const pp of portals) for (const pt of [pp.a, pp.b]) if (Math.hypot(cand.x - pt.x, cand.y - pt.y) < 11) clear = false;
+          if (clear) placed = cand;
+        }
+        if (!placed) continue;
+        blackHoles.push({ x: placed.x, y: placed.y, radius: round1(18 + difficulty * 4), core: 2.1, strength: round1(105 + difficulty * 35) });
+      }
+    }
+
     const gold = Math.round(26 + finishLine / 6.2);
     return {
       name,
       bestKey: GAME_WORLD_SAVE_KEYS[index],   // old name, so saved times survive the rename
       tip: isFinalLevel
-        ? '👑 THE EVERYTHING FORTRESS! Ziplines, portals, boosts, wind, moon gravity, slow zones, archers and trampolines — EVERYTHING at once! Beat it and win the KING OF EVERYTHING skin, Crown of Everything hat, Regalia shirt, Pants of Everything, special dance AND the Everything Conquered achievement!'
+        ? '👑 THE EVERYTHING FORTRESS! Ziplines, portals, boosts, wind, moon gravity, slow zones, black holes, archers and trampolines — EVERYTHING at once! Beat it and win the KING OF EVERYTHING skin, Crown of Everything hat, Regalia shirt, Pants of Everything, special dance AND the Everything Conquered achievement!'
         : index === 0
           ? '🎮 INSIDE THE GAME! Swing from gold anchor to gold anchor — there is hardly any land now! HOLD to hook, let go to fly, bounce on trampolines, and land on the few islands. Press ↓ to jump! (On touch screens use the JUMP button; on a gamepad use B/X/Y.)'
           : climbsUp
@@ -2770,7 +2791,9 @@ function makeMushroomLevels() {
                 ? 'Tip: fly through a glowing BOOST RING to get a big forward launch across the gaps!'
                 : index === 4
                   ? 'NEW: fly into a MAGIC PORTAL ring and pop out of its twin further ahead — it keeps your speed and works both ways! Mind the archers below!'
-                  : index === 6
+                  : index === 5
+                    ? '🕳️ BLACK HOLE! Its gravity pulls you in — swing past the edge to orbit it, or dive at the core to get slingshot out the other side!'
+                    : index === 6
                     ? 'Hold SPACE and swing through the golden ZIPLINE handle to grab on and ride. Let go or press ↓ to jump off early!'
                     : index === 7
                       ? '🌙 MOON GRAVITY zones: gravity is weak inside the purple bubbles, so you float and drift. Swing gently and fly far!'
@@ -2790,7 +2813,7 @@ function makeMushroomLevels() {
       camMinY: 8,
       start: { x: -2, y: startY },
       platforms,
-      anchors, pads, boosts, portals, ziplines, windZones, moonZones, slowZones, archers, coinCaches,
+      anchors, pads, boosts, portals, ziplines, windZones, moonZones, slowZones, archers, coinCaches, blackHoles,
       finishGateX: gateX,                                // FINISH sign near the far end of the finish island
       ...(vertical ? { finishPoint: { x: gateX, y: finishY + 1.5 }, finishRadius: 5, vertical: true } : {}),
       ...(isFinalLevel ? { finalMushroom: true } : {}),   // 👑 beating THIS level grants the ultimate rewards
@@ -2829,6 +2852,8 @@ function createSim(level) {
     grounded: true,    // standing on the ground? (the stickman starts on the start island)
     portalCooldown: 0,  // seconds until a magic portal ring can teleport us again
     airJumpReady: true, // is the one bonus mid-air jump (↓) available? Landing or grabbing a hook/zipline refills it
+    wrap: null,          // wrapping rope: bend point {x, y, pi} where the rope rests on a block, or null
+    blackHole: -1, blackHoleCooldowns: (level.blackHoles || []).map(() => 0),
     target: -1,        // the anchor we would grab if we pressed the button now
     lastHook: -1,      // the anchor we let go of most recently
     sinceRelease: 99,  // seconds since we last let go
@@ -3083,6 +3108,107 @@ function stepArchers(sim, level, dt) {
   }
 }
 
+// --- Wrapping rope helpers ---
+// Platforms are one-way floors for the player, but for the ROPE they are
+// solid blocks: if the straight line from anchor to player cuts through a
+// block while the rope is taut, the rope catches the block's nearest
+// corner and bends there. You then swing around the corner (the rope
+// unwraps itself when your straight line clears the block again).
+function ropeRect(p) {
+  if (p.kind === 'pipe') return { x1: p.x - 2.2, x2: p.x + 2.2, y1: p.baseY ?? p.y - 4, y2: p.y };
+  if (p.kind === 'brick') return { x1: p.x - p.w / 2, x2: p.x + p.w / 2, y1: p.y - 1.5, y2: p.y };
+  if (p.kind === 'block') return { x1: p.x - p.w / 2, x2: p.x + p.w / 2, y1: p.y - 1.15, y2: p.y };
+  return { x1: p.x - p.w / 2, x2: p.x + p.w / 2, y1: p.y - 1.7, y2: p.y };   // island: grass + dirt block
+}
+
+// Does the segment pass through the rect's interior (shrunk a touch so that
+// running exactly along an edge or into a corner does not count)?
+function segCrossesRect(x1, y1, x2, y2, r) {
+  const rx1 = r.x1 + 0.03, rx2 = r.x2 - 0.03, ry1 = r.y1 + 0.03, ry2 = r.y2 - 0.03;
+  if (rx2 <= rx1 || ry2 <= ry1) return false;
+  let tmin = 0, tmax = 1;
+  const dx = x2 - x1, dy = y2 - y1;
+  if (Math.abs(dx) < 1e-9) { if (x1 < rx1 || x1 > rx2) return false; }
+  else {
+    let ta = (rx1 - x1) / dx, tb = (rx2 - x1) / dx;
+    if (ta > tb) { const t = ta; ta = tb; tb = t; }
+    tmin = Math.max(tmin, ta); tmax = Math.min(tmax, tb);
+    if (tmin >= tmax) return false;
+  }
+  if (Math.abs(dy) < 1e-9) { if (y1 < ry1 || y1 > ry2) return false; }
+  else {
+    let ta = (ry1 - y1) / dy, tb = (ry2 - y1) / dy;
+    if (ta > tb) { const t = ta; ta = tb; tb = t; }
+    tmin = Math.max(tmin, ta); tmax = Math.min(tmax, tb);
+    if (tmin >= tmax) return false;
+  }
+  return true;
+}
+
+// The rope's bend point (or null when the rope runs straight).
+// Persistent: once the rope catches a corner it stays there until the
+// straight anchor->player line clears that block again (the rope unwraps
+// itself as you swing back around the corner). A corner is only caught
+// when the rope is already taut in a straight line, so the bend engages
+// with barely any snap: by then you are right at the corner. sim.wrap
+// keeps {pi, x, y} of the corner being used this step.
+function ropeWrapPivot(sim, level, a) {
+  const rects = level.platforms.map(ropeRect);
+  const segClear = (x1, y1, x2, y2) => {
+    for (const r of rects) if (segCrossesRect(x1, y1, x2, y2, r)) return false;
+    return true;
+  };
+  if (sim.wrap) {
+    const wr = rects[sim.wrap.pi];
+    const stillCrosses = wr && segCrossesRect(a.x, a.y, sim.x, sim.y, wr);
+    const bendStillClear = wr && segClear(a.x, a.y, sim.wrap.x, sim.wrap.y);
+    if (!wr || !stillCrosses || !bendStillClear) sim.wrap = null;
+  }
+  if (!sim.wrap) {
+    const straight = Math.hypot(sim.x - a.x, sim.y - a.y);
+    if (straight >= sim.rope - 0.05) {   // only behind a taut rope: no sudden yanks
+      let best = null, bestLen = Infinity;
+      for (let pi = 0; pi < rects.length; pi++) {
+        const r = rects[pi];
+        if (!segCrossesRect(a.x, a.y, sim.x, sim.y, r)) continue;
+        for (const [cx, cy] of [[r.x1, r.y2], [r.x2, r.y2], [r.x1, r.y1], [r.x2, r.y1]]) {
+          const path = Math.hypot(cx - a.x, cy - a.y) + Math.hypot(sim.x - cx, sim.y - cy);
+          if (path >= bestLen || path > sim.rope + 4) continue;
+          if (!segClear(a.x, a.y, cx, cy)) continue;
+          if (!segClear(cx, cy, sim.x, sim.y)) continue;
+          best = { pi, x: cx, y: cy };
+          bestLen = path;
+        }
+      }
+      if (best) sim.wrap = best;
+    }
+  }
+  return sim.wrap;
+}
+
+// --- Black holes: gravity wells ---
+// Inside the influence radius, pull towards the centre (stronger nearer it).
+// Returns the nearest hole index the player is inside, or -1. dt may be 0
+// to only measure/affect nothing (still reports the nearest hole).
+function blackHolePull(sim, level, dt) {
+  const holes = level.blackHoles || [];
+  let nearest = -1, best = Infinity;
+  const cx = sim.x, cy = sim.y + 0.65;   // pull the player's middle, like portals
+  for (let i = 0; i < holes.length; i++) {
+    const h = holes[i];
+    const dx = h.x - cx, dy = h.y - cy;
+    const d = Math.hypot(dx, dy);
+    if (d < (h.radius || 18) && d < best) { best = d; nearest = i; }
+    if (dt > 0 && d < (h.radius || 18) && d > 0.05) {
+      const fall = Math.pow(Math.max(0, 1 - d / (h.radius || 18)), 1.5);
+      const pull = (h.strength || 110) * fall;
+      sim.vx += (dx / d) * pull * dt;
+      sim.vy += (dy / d) * pull * dt;
+    }
+  }
+  return nearest;
+}
+
 // Touch a portal ring and pop out of its twin. Returns true if it teleported.
 // Any hook or zipline is let go (a rope to a far-away anchor would yank you
 // straight back), but your velocity is kept exactly as it was.
@@ -3182,6 +3308,7 @@ function stepPhysics(sim, level, input, dt) {
       sim.vx += windZone.forceX * sim.windGust * dt;
       sim.vy += windZone.forceY * sim.windGust * dt;
     }
+    sim.blackHole = blackHolePull(sim, level, dt);   // gravity wells tug even potion flight
     sim.x += sim.vx * dt;
     sim.y += sim.vy * dt;
     sim.flightTime = Math.max(0, sim.flightTime - dt);
@@ -3263,6 +3390,7 @@ function stepPhysics(sim, level, input, dt) {
     const a = anchorAt(level.anchors[sim.target], sim.t, anchorNow);
     const d = Math.hypot(a.x - sim.x, a.y - sim.y);
     sim.hook = sim.target;
+    sim.wrap = null;
     sim.rope = d;
     sim.ropeGoal = clamp(d * S.reelFraction, S.ropeMin, S.ropeMax);
     // Standing on the ground? Then reel in far enough to lift the stickman off it.
@@ -3295,6 +3423,7 @@ function stepPhysics(sim, level, input, dt) {
     sim.vx += windZone.forceX * sim.windGust * dt;
     sim.vy += windZone.forceY * sim.windGust * dt;
   }
+  sim.blackHole = sim.grounded ? -1 : blackHolePull(sim, level, dt);   // black holes pull airborne players
 
   if (sim.grounded) {
     const targetVx = input.move * (mushroomRules ? S.gameRunSpeed : S.runSpeed);
@@ -3312,9 +3441,10 @@ function stepPhysics(sim, level, input, dt) {
       sim.vx = targetVx;
     }
   } else if (sim.hook >= 0 && sim.taut) {
-    // Swinging: push along the arc.
+    // Swinging: push along the arc (around the bend point when the rope wraps a block).
     const a = anchorAt(level.anchors[sim.hook], sim.t, anchorNow);
-    const dx = sim.x - a.x, dy = sim.y - a.y, d = Math.hypot(dx, dy) || 1;
+    const px = sim.wrap ? sim.wrap.x : a.x, py = sim.wrap ? sim.wrap.y : a.y;
+    const dx = sim.x - px, dy = sim.y - py, d = Math.hypot(dx, dy) || 1;
     const tx = -dy / d, ty = dx / d;                      // direction along the arc
     const push = input.move * S.pumpAccel * tx;           // a sideways push only works where the arc runs sideways
     sim.vx += tx * push * dt;
@@ -3339,16 +3469,27 @@ function stepPhysics(sim, level, input, dt) {
   sim.y += sim.vy * dt;
 
   // --- Rope: it can pull but never push, and it never stretches ---
+  // Wrapping: if the straight line to the anchor cuts through a block, the
+  // rope bends where it first touches the block and the swing pivot moves
+  // to that contact point (length anchor->bend is spent rope, so the swing
+  // radius is what is left). The bend slides along edges and corners and
+  // unwraps itself when the line clears the block again.
   if (sim.hook >= 0) {
     const a = anchorAt(level.anchors[sim.hook], sim.t, anchorNow);
     if (sim.rope > sim.ropeGoal) sim.rope = Math.max(sim.ropeGoal, sim.rope - S.reelSpeed * dt);
-    const dx = sim.x - a.x, dy = sim.y - a.y, d = Math.hypot(dx, dy);
-    if (d > sim.rope) {
-      const nx = dx / d, ny = dy / d;                     // unit vector from the anchor to the stickman
-      sim.x = a.x + nx * sim.rope;                        // pull the stickman back onto the circle
-      sim.y = a.y + ny * sim.rope;
-      // Speed directly away from the anchor, compared with the anchor's own movement.
-      const rvx = sim.vx - a.vx, rvy = sim.vy - a.vy;
+    sim.wrap = ropeWrapPivot(sim, level, a);
+    let px = a.x, py = a.y, pvx = a.vx, pvy = a.vy, radius = sim.rope;
+    if (sim.wrap) {
+      px = sim.wrap.x; py = sim.wrap.y; pvx = 0; pvy = 0;
+      radius = Math.max(0.5, sim.rope - Math.hypot(px - a.x, py - a.y));
+    }
+    const dx = sim.x - px, dy = sim.y - py, d = Math.hypot(dx, dy);
+    if (d > radius) {
+      const nx = dx / d, ny = dy / d;                     // unit vector from the pivot to the stickman
+      sim.x = px + nx * radius;                        // pull the stickman back onto the circle
+      sim.y = py + ny * radius;
+      // Speed directly away from the pivot, compared with the pivot's own movement.
+      const rvx = sim.vx - pvx, rvy = sim.vy - pvy;
       const outward = rvx * nx + rvy * ny;
       if (outward > 0) {
         const before = Math.hypot(rvx, rvy);
@@ -3356,11 +3497,11 @@ function stepPhysics(sim, level, input, dt) {
         sim.vy -= outward * ny;
         if (!sim.taut) {
           // The rope just snapped tight: turn most of the speed into swing speed.
-          const after = Math.hypot(sim.vx - a.vx, sim.vy - a.vy);
+          const after = Math.hypot(sim.vx - pvx, sim.vy - pvy);
           if (after > 0.25 * before) {
             const k = before * S.catchKeep / after;
-            sim.vx = a.vx + (sim.vx - a.vx) * k;
-            sim.vy = a.vy + (sim.vy - a.vy) * k;
+            sim.vx = pvx + (sim.vx - pvx) * k;
+            sim.vy = pvy + (sim.vy - pvy) * k;
           }
           sim.events.push('catch');
         }
@@ -3429,6 +3570,33 @@ function stepPhysics(sim, level, input, dt) {
     sim.vy = Math.max(sim.vy, b.vy || 10);
     sim.boostCooldowns[i] = 0.8;
     sim.events.push('boost:' + i);
+  }
+
+  // --- Black hole cores: hit the singularity and get slingshot out ---
+  const holes = level.blackHoles || [];
+  for (let i = 0; i < holes.length; i++) {
+    sim.blackHoleCooldowns[i] = Math.max(0, (sim.blackHoleCooldowns[i] || 0) - dt);
+    const h = holes[i];
+    const dx = sim.x - h.x, dy = (sim.y + 0.65) - h.y;
+    const d = Math.hypot(dx, dy);
+    if (sim.blackHoleCooldowns[i] > 0 || d >= (h.core || 2.1)) continue;
+    let nx = 1, ny = 0;
+    if (d > 0.05) { nx = dx / d; ny = dy / d; }
+    const outward = sim.vx * nx + sim.vy * ny;   // already flying back out: don't bounce twice
+    if (outward >= 0 && d > 0.05) continue;
+    // Reflect across the tangent at the contact point, boosted to slingshot speed.
+    sim.vx -= 2 * outward * nx;
+    sim.vy -= 2 * outward * ny;
+    const sp = Math.hypot(sim.vx, sim.vy);
+    const want = Math.max(sp, 34);
+    if (sp > 0.01) { sim.vx = sim.vx / sp * want; sim.vy = sim.vy / sp * want; }
+    else { sim.vx = nx * want; sim.vy = ny * want; }
+    if (sim.hook >= 0) { sim.lastHook = sim.hook; sim.sinceRelease = 0; sim.hook = -1; sim.taut = false; sim.wrap = null; }
+    if (sim.zip >= 0) { sim.zip = -1; sim.zipCooldown = 0.55; }
+    sim.grounded = false;
+    sim.airJumpReady = true;
+    sim.blackHoleCooldowns[i] = 0.5;
+    sim.events.push('blackhole:' + i);
   }
 
   // --- Mushroom walkers, loose coins, ? blocks, coin caches, archers ---
@@ -4228,6 +4396,58 @@ function makeSlowZone(zone) {
 // A moon-gravity zone is a glowing purple bubble over the course. Little
 // crescent moons drift inside it and tiny stars twinkle. It brightens
 // while you float inside — and gravity there is only a fraction of normal.
+function makeBlackHole(hole) {
+  const group = new THREE.Group();
+  group.position.set(hole.x, hole.y, -0.3);
+  const radius = hole.radius || 18;
+  const coreR = hole.core || 2.1;
+  // Faint disc showing the pull zone (brightens when the player is inside).
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(radius, 28),
+    new THREE.MeshBasicMaterial({ color: 0x5a2aff, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  group.add(disc);
+  // Dashed-feeling edge: two arc rings at the influence boundary.
+  const edgeMat = new THREE.MeshBasicMaterial({ color: 0xb79aff, transparent: true, opacity: 0.4, fog: false });
+  for (const rot of [0.4, 2.8]) {
+    const edge = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.12, 4, 24, 2.4), edgeMat);
+    edge.position.z = 0.9;
+    edge.rotation.z = rot;
+    group.add(edge);
+  }
+  // The singularity itself: a black core with a glowing rim.
+  const core = new THREE.Mesh(new THREE.SphereGeometry(coreR * 0.72, 10, 8), new THREE.MeshBasicMaterial({ color: 0x050510, fog: false }));
+  core.position.z = 0.6;
+  group.add(core);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(coreR * 0.95, 0.2, 5, 16), new THREE.MeshBasicMaterial({ color: 0xc368ff, fog: false }));
+  rim.position.z = 0.7;
+  group.add(rim);
+  // Partial accretion arcs that visibly spin.
+  const rings = [];
+  for (const [rr, tube, color, arc, tilt] of [[coreR * 1.9, 0.3, 0x8f7bff, 4.4, 1.15], [coreR * 2.9, 0.22, 0xff9d5c, 3.6, 1.35]]) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(rr, tube, 5, 20, arc),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, fog: false }),
+    );
+    ring.position.z = 0.5;
+    ring.rotation.x = tilt;
+    group.add(ring);
+    rings.push(ring);
+  }
+  // Debris bits orbiting in the pull zone (spun in updateWorld).
+  const bits = [];
+  const bitColors = [0xc368ff, 0xff9d5c, 0xffffff, 0x8f7bff];
+  for (let i = 0; i < 16; i++) {
+    const bit = new THREE.Mesh(new THREE.OctahedronGeometry(0.22 + Math.random() * 0.2, 0), mat(bitColors[i % bitColors.length]));
+    const angle = Math.random() * Math.PI * 2;
+    const orbitR = coreR * 1.6 + Math.random() * (radius * 0.8 - coreR * 1.6);
+    bit.position.set(Math.cos(angle) * orbitR, Math.sin(angle) * orbitR, 0.8);
+    group.add(bit);
+    bits.push({ mesh: bit, angle, radius: orbitR, speed: (14 / orbitR) * (0.7 + Math.random() * 0.6) });
+  }
+  return { group, disc, rings, bits, core };
+}
+
 function makeMoonZone(zone) {
   const group = new THREE.Group();
   group.position.set(zone.x, zone.y, -0.3);
@@ -4565,6 +4785,7 @@ let arrowViews = [];
 let slowZoneViews = [];
 let windZoneViews = [];
 let moonZoneViews = [];
+let blackHoleViews = [];
 let portalViews = [];
 let cacheViews = [];
 let walkerViews = [];
@@ -4586,6 +4807,7 @@ function buildLevel(level) {
   slowZoneViews = [];
   windZoneViews = [];
   moonZoneViews = [];
+  blackHoleViews = [];
   portalViews = [];
   cacheViews = [];
   walkerViews = [];
@@ -4648,6 +4870,11 @@ function buildLevel(level) {
     const view = makeMoonZone(zone);
     levelGroup.add(view.group);
     moonZoneViews.push(view);
+  }
+  for (const hole of level.blackHoles || []) {
+    const view = makeBlackHole(hole);
+    levelGroup.add(view.group);
+    blackHoleViews.push(view);
   }
   (level.walkers || []).forEach((walker, i) => {
     const view = makeWalker(walker, i);
@@ -5275,8 +5502,9 @@ const lavaView = buildLavaWall();
 // The rope and its little hook.
 const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 5), new THREE.MeshBasicMaterial({ color: 0xe5352b }));
 const hookHead = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 5), mat(0x2a2d45));
-rope.visible = hookHead.visible = false;
-scene.add(rope, hookHead);
+const ropeBendSeg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 5), new THREE.MeshBasicMaterial({ color: 0xe5352b }));
+rope.visible = hookHead.visible = ropeBendSeg.visible = false;
+scene.add(rope, hookHead, ropeBendSeg);
 
 // ============================================================
 // 6. EFFECTS (particles and sounds)
@@ -5874,6 +6102,7 @@ const hud = {
   slowmoStatus: document.getElementById('slowmo-status'),
   windStatus: document.getElementById('wind-status'),
   moonStatus: document.getElementById('moon-status'),
+  blackHoleStatus: document.getElementById('blackhole-status'),
   potionStatus: document.getElementById('potion-status'),
   levelSelect: document.getElementById('level-select'),
   levelList: document.getElementById('level-list'),
@@ -6308,6 +6537,7 @@ function renderLevelCards() {
       + (lv.ziplines?.length ? '<span class="mechanic">MASSIVE ZIPLINE</span>' : '')
       + (lv.archers?.length ? `<span class="mechanic">${lv.archers.length} ARCHER${lv.archers.length === 1 ? '' : 'S'}</span>` : '')
       + (lv.moonZones?.length ? `<span class="mechanic">🌙 MOON GRAVITY</span>` : '')
+      + (lv.blackHoles?.length ? `<span class="mechanic">🕳️ BLACK HOLES (${lv.blackHoles.length})</span>` : '')
       + (lv[FINAL_LEVEL_FLAG] ? '<span class="mechanic">👑 FINAL LEVEL · EVERYTHING · BEAT IT FOR THE ULTIMATE OUTFIT + ACHIEVEMENT</span>' : '')
       + (lv.jumpOnly ? '<span class="mechanic">🎮 JUMPING ONLY</span>' : lv.mushroom ? '<span class="mechanic">🎮 INSIDE THE GAME · RUN + JUMP + SWING</span>' : '')
       + (lv.walkers?.length ? `<span class="mechanic">${lv.walkers.length} GLITCHBUG${lv.walkers.length === 1 ? '' : 'S'}</span>` : '')
@@ -6632,6 +6862,11 @@ function handleEvents() {
       burst(sim.x, sim.y + 0.65, 0x36ffe1, 10, 7, 0.45);
       showNotice('PORTAL!', 0.8);
       sounds.portal();
+    } else if (e.startsWith('blackhole:')) {
+      burst(sim.x, sim.y + 0.65, 0xc368ff, 18, 12, 0.7);
+      burst(sim.x, sim.y + 0.65, 0xffffff, 8, 8, 0.5);
+      showNotice('🕳️ BLACK HOLE SLINGSHOT!', 1.2);
+      sounds.boost();
     } else if (e.startsWith('bounce:')) {
       const i = Number(e.slice(7));
       padViews[i].squash = 1;
@@ -6836,7 +7071,8 @@ function updateStickman(dt) {
   } else if (sim.hook >= 0) {
     // Swinging: the body hangs from the rope and leans back against the swing.
     const a = anchorAt(level.anchors[sim.hook], sim.t, probe);
-    const dx = a.x - sim.x, dy = a.y - sim.y, d = Math.hypot(dx, dy) || 1;
+    const pivotX = sim.wrap ? sim.wrap.x : a.x, pivotY = sim.wrap ? sim.wrap.y : a.y;
+    const dx = pivotX - sim.x, dy = pivotY - sim.y, d = Math.hypot(dx, dy) || 1;
     const ropeAngle = Math.atan2(-dx, dy);                     // direction from the stickman up to the anchor
     const turn = (dy * sim.vx - dx * sim.vy) / (d * d);        // how fast the rope is rotating
     const lean = clamp(-turn * 0.2, -0.55, 0.55);
@@ -6926,9 +7162,26 @@ function updateFlightAura(dt) {
 }
 
 function updateRope(dt) {
-  if (sim.hook < 0) { rope.visible = hookHead.visible = false; return; }
+  if (sim.hook < 0) { rope.visible = hookHead.visible = ropeBendSeg.visible = false; return; }
   const a = anchorAt(level.anchors[sim.hook], sim.t, probe);
   const hx = hand.x, hy = hand.y;
+  const drawSeg = (mesh, x1, y1, x2, y2) => {
+    const dx = x2 - x1, dy = y2 - y1;
+    mesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0);
+    mesh.scale.set(1, Math.max(Math.hypot(dx, dy), 0.001), 1);
+    mesh.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+  };
+  if (sim.wrap) {
+    // Rope bent around a block: hand -> bend -> anchor, two straight pieces.
+    ropeShown = 999;
+    drawSeg(rope, hx, hy, sim.wrap.x, sim.wrap.y);
+    drawSeg(ropeBendSeg, sim.wrap.x, sim.wrap.y, a.x, a.y);
+    rope.visible = ropeBendSeg.visible = hookHead.visible = true;
+    hookHead.position.set(a.x, a.y, 0);
+    hookHead.rotation.z = Math.atan2(sim.wrap.y - a.y, sim.wrap.x - a.x) - Math.PI / 2;
+    return;
+  }
+  ropeBendSeg.visible = false;
   const dx = a.x - hx, dy = a.y - hy, d = Math.hypot(dx, dy);
   ropeShown = Math.min(d, ropeShown + 160 * dt);                // the rope shoots out quickly when thrown
   const t = d > 0.001 ? ropeShown / d : 1;
@@ -6999,6 +7252,19 @@ function updateWorld(dt) {
       v.moons[j].scale.setScalar(1 + Math.sin(clock * 2.4 + j * 1.7) * 0.08);
     }
     for (let j = 0; j < v.stars.length; j++) v.stars[j].scale.setScalar(0.8 + Math.sin(clock * 3 + j * 2.1) * 0.35);
+  }
+  for (let i = 0; i < blackHoleViews.length; i++) {
+    const v = blackHoleViews[i];
+    const active = sim.blackHole === i;
+    const targetOpacity = active ? 0.16 : 0.07;
+    v.disc.material.opacity += (targetOpacity - v.disc.material.opacity) * (1 - Math.exp(-8 * dt));
+    for (let j = 0; j < v.rings.length; j++) v.rings[j].rotation.z += dt * (active ? 2.2 : 0.8) * (j % 2 ? -1 : 1);
+    for (const bit of v.bits) {
+      bit.angle += dt * bit.speed * (active ? 1.9 : 1);
+      bit.mesh.position.set(Math.cos(bit.angle) * bit.radius, Math.sin(bit.angle) * bit.radius, 0.8);
+      bit.mesh.rotation.z += dt * 3;
+    }
+    v.core.scale.setScalar(1 + Math.sin(clock * 5 + i * 1.3) * (active ? 0.16 : 0.07));
   }
   for (let i = 0; i < windZoneViews.length; i++) {
     const v = windZoneViews[i], zone = level.windZones[i];
@@ -7212,6 +7478,9 @@ function frame(now) {
   const moonActive = state === 'playing' && sim.moonZone >= 0;
   hud.moonStatus.classList.toggle('hidden', !moonActive);
   if (moonActive) hud.moonStatus.textContent = `🌙 MOON GRAVITY · ${Math.round((sim.gravityScale || 1) * 100)}% GRAVITY`;
+  const holeActive = state === 'playing' && sim.blackHole >= 0;
+  hud.blackHoleStatus.classList.toggle('hidden', !holeActive);
+  if (holeActive) hud.blackHoleStatus.textContent = '🕳️ BLACK HOLE · GRAVITY PULL';
   const showPotion = state === 'playing' && !level.jumpOnly && (profile.flightPotion > 0 || sim.flightTime > 0);
   hud.potionStatus.classList.toggle('hidden', !showPotion);
   hud.potionStatus.classList.toggle('active', sim.flightTime > 0);

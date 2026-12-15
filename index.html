@@ -33,6 +33,8 @@
   #wind-status.hidden { display: none; }
   #moon-status { position: absolute; top: 150px; left: 22px; font-size: 17px; font-weight: 900; color: #d9c8ff; text-shadow: 0 2px 0 rgba(40, 20, 90, 0.55), 0 0 10px rgba(190, 170, 255, 0.7); }
   #moon-status.hidden { display: none; }
+  #blackhole-status { position: absolute; top: 183px; left: 22px; font-size: 17px; font-weight: 900; color: #e0b3ff; text-shadow: 0 2px 0 rgba(40, 20, 90, 0.7), 0 0 10px rgba(195, 104, 255, 0.8); }
+  #blackhole-status.hidden { display: none; }
   #slowmo-status.hidden { display: none; }
   #potion-status { position: absolute; top: 88px; right: 22px; padding: 6px 12px; border: 3px solid #9ffff3; border-radius: 12px; color: #10285d; background: linear-gradient(#d9ffff, #70e9ff); font-family: inherit; font-size: 15px; font-weight: 900; text-shadow: none; box-shadow: 0 4px 0 #1b2a6b; pointer-events: auto; cursor: pointer; }
   #potion-status.active { color: #fff; background: linear-gradient(#c368ff, #663399); border-color: #ffe45c; animation: potion-hud-pulse 0.6s ease-in-out infinite alternate; }
@@ -440,6 +442,7 @@
   <div id="slowmo-status" class="hidden">SLOW MOTION</div>
   <div id="wind-status" class="hidden">WIND CURRENT</div>
   <div id="moon-status" class="hidden">🌙 MOON GRAVITY</div>
+  <div id="blackhole-status" class="hidden">🕳️ BLACK HOLE</div>
   <button id="potion-status" class="hidden" type="button" aria-label="Drink flight potion">FLIGHT POTION · F</button>
   <div id="timer">0.00</div>
   <div id="level-progress" class="hidden" role="progressbar" aria-label="Level progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0% complete">
@@ -499,7 +502,7 @@
   <div id="level-select" class="hidden">
     <h1>STICKMAN SWING</h1>
     <p>Hold <span class="key">SPACE</span> or the mouse button to throw your hook. Let go to fly!</p>
-    <p>🎮 <b>Inside the Game</b> (levels 201–251) is part of the same adventure now: one unlock chain, and you can <b>run, jump AND swing</b> — gold ◆ anchors float over every course inside the video game! Swing like the other levels — hardly any land, up-and-down courses, ziplines, portals, boosts, wind currents and moon gravity! The last level, 👑 The Everything Fortress, has EVERYTHING — beat it for the ultimate outfit + achievement!</p>
+    <p>🎮 <b>Inside the Game</b> (levels 201–251) is part of the same adventure now: one unlock chain, and you can <b>run, jump AND swing</b> — gold ◆ anchors float over every course inside the video game! Swing like the other levels — hardly any land, up-and-down courses, ziplines, portals, boosts, wind currents, moon gravity and black holes! The last level, 👑 The Everything Fortress, has EVERYTHING — beat it for the ultimate outfit + achievement!</p>
     <p>Finish quickly to earn coins for skins, clothes and victory dances!</p>
     <div id="level-list"></div>
     <p id="level-select-message"></p>
