@@ -209,11 +209,17 @@ pixel-block stepping stones, sparse trampolines underneath, and the finish islan
 Like levels 1–200, there are no walkers, no coin blocks and no loose coins scattered on the
 ground — coins come from finishing fast and from treasure chests.
 
-Courses go **up and down**: rolling waves, climbs UP to a sky-high finish, drops DOWN to a
-low finish, big swooping waves, and peak-then-plunge levels. The usual gadgets join in
-gradually, the same way they do in the main adventure:
+Courses go **up and down**, honestly: rolling waves, **climbs UP** that really rise
+42–62 units to a sky-high finish, **drops DOWN** that start on a high island (38–50 up)
+and plunge to a low finish, big swooping waves, and peak-then-plunge levels whose anchors
+soar 20+ units over the middle before dropping back. Level cards label them CLIMBS UP /
+DROPS DOWN / UP & DOWN to match. These courses are also **much harder** than the old
+walking-style ones: wider anchor gaps (spacing 13.2–16.2, like the castle/space endgame),
+bigger waves, faster and wider sliding anchors from level 202, fewer mid islands and
+trampolines, and stronger wind/moon effects — with the finale packing 62 anchors and
+10 archers. The usual gadgets join in gradually, the same way they do in the main adventure:
 
-- **Boost rings** (from level 204), **magic portals** and **archers** (from 205),
+- **Boost rings** (from level 204), **archers** (from 203), **magic portals** (from 205),
   **ziplines** and **moon gravity** (from 207/208), **wind currents** (from 209) and
   **slow zones** (from 210) — plus trampolines and coin caches floating along the route
   in almost every level. The extreme half of the set mixes them all harder.
@@ -224,7 +230,7 @@ gradually, the same way they do in the main adventure:
 ### 👑 The Everything Fortress (Level 251)
 
 The last Game World level throws **everything** in at once: a zipline, portals, boost rings,
-wind currents, moon gravity, slow zones, eight archers, trampolines and eight treasure
+wind currents, moon gravity, slow zones, 10 archers, trampolines and eight treasure
 chests. It is the hardest level in the game — but beating it grants the ultimate unbuyable
 outfit (**KING OF EVERYTHING** skin, **Crown of Everything** hat, **Regalia of Everything**
 shirt, **Pants of Everything** pants and dance, all auto-equipped) plus the

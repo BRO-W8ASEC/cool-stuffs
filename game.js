@@ -2560,43 +2560,48 @@ function makeMushroomLevels() {
     const isFinalLevel = index === GAME_LEVEL_NAMES.length - 1;
     const isExtremeSet = index >= 10;
     const extreme = isExtremeSet ? (index - 10) / (GAME_LEVEL_NAMES.length - 11) : 0;   // 0 → 1
-    const difficulty = index < 10 ? (index / 9) * 0.55 : 0.55 + 0.45 * extreme;          // 0 → 1 overall
+    const difficulty = index < 10 ? 0.25 + (index / 9) * 0.5 : 0.75 + 0.25 * extreme;   // 0.25 -> 1: even the gentle set starts meaningful (way harder than before)          // 0 → 1 overall
 
     // Course shape: anchor count and spacing like the castle/space sets.
-    const count = isFinalLevel ? 56
-      : isExtremeSet ? 38 + Math.round(extreme * 16)
-        : 26 + index * 2;                                                              // gentle set: 26–44 anchors
-    const spacing = 11.6 + difficulty * 2.4;
+    const count = isFinalLevel ? 62
+      : isExtremeSet ? 42 + Math.round(extreme * 16)
+        : 30 + index * 2;                                                              // gentle set: 26–44 anchors
+    const spacing = 13.2 + difficulty * 3.0;
     const pattern = index % 5;   // 0 rolling waves, 1 climbs UP, 2 drops DOWN, 3 big waves, 4 peak then plunge
     const climbsUp = pattern === 1;
     const dropsDown = pattern === 2;
     const vertical = climbsUp || dropsDown || pattern === 4;
-    const finishY = climbsUp ? 16 + Math.round(difficulty * 18)
+    // Vertical courses really go vertical (the badges must be honest):
+    // climbs finish high in the sky, drops START high and finish near the
+    // ground, peak-then-plunge courses finish low again.
+    const startY = dropsDown ? 38 + Math.round(difficulty * 12) : 0;
+    const finishY = climbsUp ? 42 + Math.round(difficulty * 20)
       : dropsDown ? Math.max(2, 6 - Math.round(difficulty * 4))
-        : Math.round(8 + Math.sin(index * 0.9) * 3 + difficulty * 6);
+        : pattern === 4 ? 4 + Math.round(difficulty * 6)
+          : Math.round(8 + Math.sin(index * 0.9) * 3 + difficulty * 6);
 
     const anchors = [];
     let ax = 5;
     for (let i = 0; i < count; i++) {
       if (i > 0) ax += spacing + (rnd() - 0.5) * 3;
       const progress = i / (count - 1);
-      const amp = 1.2 + difficulty * 0.7;
+      const amp = 1.5 + difficulty * 1.0;
       let normalY;
-      if (pattern === 0) normalY = 10 + Math.sin(i * 0.7) * 3 * amp + Math.sin(progress * Math.PI) * difficulty * 6;
+      if (pattern === 0) normalY = 10 + Math.sin(i * 0.7) * 4 * amp + Math.sin(progress * Math.PI) * difficulty * 6;
       else if (pattern === 1) normalY = 10 + progress * (finishY - 8) + Math.sin(i * 0.6) * 1.5 * amp;
-      else if (pattern === 2) normalY = 12 + Math.sin(Math.min(1, progress * 1.35) * Math.PI) * (12 + difficulty * 10) + Math.sin(i * 0.6) * 1.5 * amp - progress * 6;
-      else if (pattern === 3) normalY = 11 + Math.sin(i * 0.45) * 5 * amp + Math.sin(progress * Math.PI) * difficulty * 5;
-      else normalY = 11 + Math.sin(progress * Math.PI) * (10 + difficulty * 12) + Math.sin(i * 0.8) * 2.5 * amp;
-      normalY += (rnd() - 0.5) * 2;
+      else if (pattern === 2) normalY = (startY + 6) - progress * ((startY + 6) - (finishY + 8)) + Math.sin(i * 0.6) * 1.8 * amp;
+      else if (pattern === 3) normalY = 11 + Math.sin(i * 0.45) * 6 * amp + Math.sin(progress * Math.PI) * difficulty * 5;
+      else normalY = 11 + Math.sin(progress * Math.PI) * (22 + difficulty * 18) + Math.sin(i * 0.8) * 2.5 * amp;
+      normalY += (rnd() - 0.5) * 3;
       const finalBlend = Math.max(0, (progress - 0.82) / 0.18);
       const y = normalY * (1 - finalBlend) + (finishY + 8) * finalBlend;
       const anchor = { x: round1(ax), y: Math.max(7.5, Math.round(y * 2) / 2) };
       // Moving anchors join in from the 3rd level of the set, like the other sets.
-      const moveEvery = index < 12 ? 3 : 2;
-      if (index >= 2 && i > 3 && i < count - 2 && i % moveEvery === 0) {
+      const moveEvery = index < 6 ? 3 : 2;
+      if (index >= 1 && i > 3 && i < count - 2 && i % moveEvery === 0) {
         anchor.move = index % 2
-          ? { dx: 1.9 + difficulty * 1.6, dy: 0, seconds: Math.max(2, 3.4 - difficulty * 1.3), start: i * 0.4 }
-          : { dx: 0, dy: 1.6 + difficulty * 1.3, seconds: Math.max(2.2, 3.6 - difficulty * 1.3), start: i * 0.35 };
+          ? { dx: 2.4 + difficulty * 2.2, dy: 0, seconds: Math.max(1.7, 3.2 - difficulty * 1.5), start: i * 0.4 }
+          : { dx: 0, dy: 2.0 + difficulty * 1.8, seconds: Math.max(1.9, 3.4 - difficulty * 1.5), start: i * 0.35 };
       }
       anchors.push(anchor);
     }
@@ -2606,12 +2611,12 @@ function makeMushroomLevels() {
     // WAY LESS LAND: the start island, a few small mid islands to land on,
     // the odd floating pixel-block stepping stone, and the finish island
     // LAST (buildLevel puts the gate on the last platform).
-    const platforms = [{ x: -3, y: 0, w: 12, kind: 'ground' }];
-    for (let i = 6; i < count - 4; i += 9 + Math.floor(difficulty * 3)) {
+    const platforms = [{ x: -3, y: startY, w: 12, kind: 'ground' }];   // drop courses start on a high island
+    for (let i = 6; i < count - 4; i += 12 + Math.floor(difficulty * 4)) {
       const a = anchors[i];
       platforms.push({ x: round1(a.x + 4), y: Math.max(-2, round1(a.y - 13)), w: 9 + Math.floor(rnd() * 4), kind: 'ground' });
     }
-    for (let i = 4; i < count - 5; i += 13) {
+    for (let i = 4; i < count - 5; i += 18) {
       const a = anchors[i];
       platforms.push({ x: round1(a.x + 6), y: Math.max(0, round1(a.y - 9)), w: 6, kind: 'brick' });
     }
@@ -2619,8 +2624,8 @@ function makeMushroomLevels() {
 
     // Trampolines float under the route as a sparse safety net, like other levels.
     const pads = [];
-    for (let i = 6; i < anchors.length - 2; i += 7 + Math.floor(difficulty * 4)) {
-      pads.push({ x: anchors[i].x + 5, y: Math.max(-2, anchors[i].y - 15), w: 8 });
+    for (let i = 6; i < anchors.length - 2; i += 9 + Math.floor(difficulty * 5)) {
+      pads.push({ x: anchors[i].x + 5, y: Math.max(-2, anchors[i].y - 17), w: 8 });
     }
 
     // Boost rings from the 4th level on.
@@ -2634,7 +2639,7 @@ function makeMushroomLevels() {
     // Magic portals from the 5th level on, at swing bottoms ahead of the route.
     const portals = [];
     if (index >= 4) {
-      const pairCount = 1 + Math.floor(difficulty * 2);   // 1 early, up to 3 in the finale
+      const pairCount = isFinalLevel ? 3 : 1 + Math.floor(difficulty * 1);   // fewer shortcuts = harder
       const spanBase = 3 + Math.floor(difficulty * 2);
       const swingBottom = (a, b) => ({
         x: round1((a.x + b.x) / 2),
@@ -2698,7 +2703,7 @@ function makeMushroomLevels() {
     if (index >= 8) {
       for (let x = 48, n = 0; x < finishLine - 40; x += 122, n++) {
         const near = anchors[Math.min(anchors.length - 1, Math.max(0, Math.round((x - anchors[0].x) / spacing)))];
-        windZones.push({ x, y: Math.max(12, near.y - 1), w: n % 2 ? 17 : 20, h: 30, forceX: 6 + difficulty * 6, forceY: 42 + (n % 3) * 3 });
+        windZones.push({ x, y: Math.max(12, near.y - 1), w: n % 2 ? 17 : 20, h: 30, forceX: 8 + difficulty * 8, forceY: 44 + (n % 3) * 4 });
       }
     }
 
@@ -2711,7 +2716,7 @@ function makeMushroomLevels() {
           x: round1((a.x + b.x) / 2),
           y: round1((a.y + b.y) / 2 - 3),
           w: round1(38 + difficulty * 8), h: 27,
-          scale: difficulty > 0.9 ? 0.24 : index < 16 ? 0.34 : 0.27,
+          scale: difficulty > 0.9 ? 0.21 : index < 16 ? 0.3 : 0.24,
         });
       }
     }
@@ -2719,7 +2724,7 @@ function makeMushroomLevels() {
     // Slow-motion zones near the middle stretches of the course.
     const slowZones = [];
     if (index >= 9) {
-      const slowCount = isFinalLevel ? 3 : 1 + Math.floor(difficulty * 2);
+      const slowCount = isFinalLevel ? 3 : 1 + Math.floor(difficulty * 1);
       for (let k = 0; k < slowCount; k++) {
         const a = anchors[Math.floor((k + 1) * (count - 4) / (slowCount + 1)) + 1];
         if (a) slowZones.push({ x: a.x, y: round1(a.y - 2), w: 26, h: 31, scale: 0.5 });
@@ -2728,14 +2733,14 @@ function makeMushroomLevels() {
 
     // Archers on little towers under the route, from the 5th level on.
     const archers = [];
-    if (index >= 4) {
-      const archerCount = isFinalLevel ? 8 : 2 + Math.floor(difficulty * 5);
+    if (index >= 2) {
+      const archerCount = isFinalLevel ? 10 : 3 + Math.floor(difficulty * 6);
       for (let i = 0; i < archerCount; i++) {
         const a = anchors[2 + Math.floor((i + 1) * (count - 4) / (archerCount + 1))];
         archers.push({
           x: round1(a.x - 2), y: Math.max(-1, round1(a.y - 13)),
-          range: round1(27 + difficulty * 6), delay: round1(1.7 - difficulty * 0.5),
-          interval: round1(3.8 - difficulty * 1.2), speed: round1(23 + difficulty * 5),
+          range: round1(29 + difficulty * 7), delay: round1(1.55 - difficulty * 0.55),
+          interval: round1(3.4 - difficulty * 1.4), speed: round1(25 + difficulty * 6),
           aimLead: 0.7, direction: i % 4 === 3 ? 1 : -1,
         });
       }
@@ -2783,7 +2788,7 @@ function makeMushroomLevels() {
       mushroom: true,                                    // ← Game World rules in stepPhysics: fast running, sticky landings, solid pipes — PLUS normal jumping and full swinging!
       theme: MUSHROOM_THEMES[index % MUSHROOM_THEMES.length],
       camMinY: 8,
-      start: { x: -2, y: 0 },
+      start: { x: -2, y: startY },
       platforms,
       anchors, pads, boosts, portals, ziplines, windZones, moonZones, slowZones, archers, coinCaches,
       finishGateX: gateX,                                // FINISH sign near the far end of the finish island
@@ -6296,7 +6301,7 @@ function renderLevelCards() {
       + (lv.custom && !lv.publishedId ? '<span class="mechanic">★ MY LEVEL</span>' : '')
       + (lv.snowy ? '<span class="mechanic">SNOWY</span>' : '')
       + (lv.castle ? '<span class="mechanic">CASTLE</span>' : '')
-      + (lv.vertical ? `<span class="mechanic">${lv.finishY > lv.start.y + 10 ? '⬆ CLIMBS UP' : '⬆⬇ UP & DOWN'}</span>` : (lv.finishPoint && lv.finishY > lv.start.y + 10 ? '<span class="mechanic">⬆ CLIMBS UP</span>' : ''))
+      + (lv.vertical ? `<span class="mechanic">${lv.finishY > lv.start.y + 10 ? '⬆ CLIMBS UP' : lv.finishY < lv.start.y - 10 ? '⬇ DROPS DOWN' : '⬆⬇ UP & DOWN'}</span>` : (lv.finishPoint && lv.finishY > lv.start.y + 10 ? '<span class="mechanic">⬆ CLIMBS UP</span>' : ''))
       + (!lv.vertical && lv.finishPoint && lv.finishY < lv.start.y - 10 ? '<span class="mechanic">⬇ DROPS DOWN</span>' : '')
       + (lv.portals?.length ? '<span class="mechanic">MAGIC PORTALS</span>' : '')
       + (lv.boosts?.length ? '<span class="mechanic">BOOST RINGS</span>' : '')
